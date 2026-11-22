@@ -23,11 +23,72 @@ class BookingController extends Controller
     use AuthorizesRequests;
 
     /**
-     * Helper query builder untuk pemisahan layanan booking.
+     * Endpoint JSON ringan untuk lazy-load data modal Buat Booking saat modal dibuka.
      */
-    private function buildScopedBookingQuery(Request $request, string $kategori)
+    public function modalData(Request $request)
     {
-        $query = Booking::with([
+        $user = auth()->user();
+
+        $clientQuery = Client::select([
+            'id', 'name', 'pic_name', 'company_name', 'jenis', 'phone', 'email',
+            'occupation', 'gender', 'birth_place', 'dob', 'education', 'religion', 'address', 'notes', 'created_at',
+        ])->with(['clientForms' => function ($q) {
+            $q->select(['id', 'client_id', 'form_type', 'created_at'])->latest();
+        }])->latest();
+
+        if ($user->isPsikolog()) {
+            $clientQuery->visibleToUser($user);
+        }
+
+        $clients = $clientQuery->get()->map(function (Client $client) {
+            $latestForm = $client->clientForms->first();
+            $jobTitle = $client->occupation;
+            if ($jobTitle && str_contains($jobTitle, ' - ')) {
+                $parts = explode(' - ', $jobTitle);
+                $jobTitle = trim($parts[0]);
+            }
+            $formattedDob = ($client->birth_place ?? '-') . ($client->dob ? ', ' . $client->dob->locale('id')->isoFormat('D MMMM Y') : '');
+
+            return [
+                'id' => $client->id,
+                'name' => $client->name,
+                'pic_name' => $client->pic_name,
+                'company_name' => $client->company_name,
+                'company_name_display' => $client->company_name ?? ($client->pic_name ?? '-'),
+                'jenis' => $client->jenis,
+                'phone' => $client->phone,
+                'email' => $client->email,
+                'occupation' => $client->occupation,
+                'occupation_display' => $jobTitle ?: '-',
+                'gender_display' => $client->gender_label ?: '-',
+                'formatted_dob' => $formattedDob ?: '-',
+                'education_display' => $client->education_label ?? ($client->education ?? '-'),
+                'religion_display' => $client->religion_label ?: '-',
+                'address_display' => $client->address ?? '-',
+                'latest_form_type_label' => $latestForm ? $latestForm->form_type_label : null,
+                'latest_form_date' => $latestForm && $latestForm->created_at ? $latestForm->created_at->locale('id')->isoFormat('D MMMM Y, HH:mm') : null,
+                'latest_form_raw_type' => $latestForm ? $latestForm->form_type : null,
+            ];
+        })->values();
+
+        $counselors = Counselor::where('status', 'active')->orderBy('name')->get(['id', 'name']);
+        $staffs = User::whereIn('role', ['staff', 'admin'])->orderBy('name')->get(['id', 'name']);
+        $companies = \App\Models\Company::where('is_active', true)->orderBy('name')->get(['id', 'name', 'pic_name', 'category']);
+
+        return response()->json([
+            'clients' => $clients,
+            'counselors' => $counselors,
+            'staffs' => $staffs,
+            'companies' => $companies,
+        ]);
+    }
+
+    /**
+     * Helper query builder ringan untuk halaman daftar layanan booking.
+     */
+    private function buildScopedBookingQuery(Request $request, string $kategori, ?array $with = null)
+    {
+        $relations = $with ?? [
             'company',
             'client.pairings.counselor',
             'client.clientParticipants',
@@ -49,7 +110,9 @@ class BookingController extends Controller
             'participants',
             'paymentTransaction',
             'googleCalendarEvents',
-        ])->where('kategori', $kategori);
+        ];
+
+        $query = Booking::with($relations)->where('kategori', $kategori);
 
         $user = auth()->user();
         if ($user->isPsikolog()) {
@@ -65,12 +128,13 @@ class BookingController extends Controller
             }
         }
 
-        // Filter pencarian nama klien, perusahaan, PIC, atau kandidat
+        // Filter pencarian nama klien, perusahaan, PIC, kandidat, atau nama pasangan pada formulir
         if ($request->filled('search')) {
             $search = $request->search;
             $query->where(function ($q) use ($search) {
                 $q->where('pic_name', 'like', "%{$search}%")
                   ->orWhereHas('client', fn ($cq) => $cq->where('name', 'like', "%{$search}%"))
+                  ->orWhereHas('clientForm', fn ($fq) => $fq->where('client_name', 'like', "%{$search}%"))
                   ->orWhereHas('company', fn ($coq) => $coq->where('name', 'like', "%{$search}%"))
                   ->orWhereHas('candidates', fn ($kq) => $kq->where('candidate_name', 'like', "%{$search}%"));
             });
@@ -89,7 +153,11 @@ class BookingController extends Controller
      */
     public function counseling(Request $request)
     {
-        $query = $this->buildScopedBookingQuery($request, 'konseling');
+        $query = $this->buildScopedBookingQuery($request, 'konseling', [
+            'client:id,name,counseling_type,notes',
+            'counselor:id,name',
+            'clientForm:id,form_type,client_name',
+        ]);
 
         $cSort = $request->input('c_sort');
         $cDir = strtolower($request->input('c_dir', 'desc')) === 'asc' ? 'asc' : 'desc';
@@ -120,15 +188,12 @@ class BookingController extends Controller
                   ->orderBy('bookings.id', $cDir);
         }
 
-        $counselingBookings = $query->paginate(15)->withQueryString();
-        $clients = Client::orderBy('name')->get();
-        $counselors = Counselor::where('status', 'active')->orderBy('name')->get();
-        $staffs = User::whereIn('role', ['staff', 'admin'])->orderBy('name')->get();
+        $counselingBookings = $query->get();
         $pendingBiographyCount = auth()->user()->isAdmin()
             ? Booking::where('kategori', 'pending')->where('status', '!=', 'batal')->count()
             : 0;
 
-        return view('bookings.booking-counseling-list', compact('counselingBookings', 'clients', 'counselors', 'staffs', 'cSort', 'cDir', 'pendingBiographyCount'));
+        return view('bookings.booking-counseling-list', compact('counselingBookings', 'cSort', 'cDir', 'pendingBiographyCount'));
     }
 
     /**
@@ -136,7 +201,14 @@ class BookingController extends Controller
      */
     public function psychotest(Request $request)
     {
-        $query = $this->buildScopedBookingQuery($request, 'psikotes');
+        $query = $this->buildScopedBookingQuery($request, 'psikotes', [
+            'company:id,name',
+            'client:id,name,pic_name,notes',
+            'candidates:id,booking_id,assigned_psikolog_id,is_kilat,kilat_sent_at,step_kirim_at,attendance_status',
+            'candidates.assignedPsikolog:id,name',
+            'assignees:id,booking_id,counselor_id,role_type',
+            'assignees.counselor:id,name',
+        ]);
 
         $pSort = $request->input('p_sort');
         $pDir = strtolower($request->input('p_dir', 'desc')) === 'asc' ? 'asc' : 'desc';
@@ -153,13 +225,10 @@ class BookingController extends Controller
                   ->orderBy('bookings.id', $pDir);
         }
 
-        $psikotesBookings = $query->paginate(15)->withQueryString();
-        $clients = Client::orderBy('name')->get();
-        $counselors = Counselor::where('status', 'active')->orderBy('name')->get();
-        $staffs = User::where('role', 'staff')->orderBy('name')->get();
+        $psikotesBookings = $query->get();
 
         // Panel Prioritas KILAT (Opsi A)
-        $kilatQuery = BookingCandidate::with(['booking.company', 'booking.client', 'assignedPsikolog', 'assignedEditor'])
+        $kilatQuery = BookingCandidate::with(['booking.company:id,name', 'booking.client:id,name', 'assignedPsikolog:id,name'])
             ->where('is_kilat', true)
             ->where('attendance_status', '!=', 'absen')
             ->whereNull('kilat_sent_at')
@@ -180,9 +249,6 @@ class BookingController extends Controller
 
         return view('bookings.booking-psychotest-list', compact(
             'psikotesBookings',
-            'clients',
-            'counselors',
-            'staffs',
             'pSort',
             'pDir',
             'kilatQueue',
@@ -244,7 +310,7 @@ class BookingController extends Controller
             $query->where('status', $request->status);
         }
 
-        $bookings = $query->paginate(15)->withQueryString();
+        $bookings = $query->get();
         $clients = Client::orderBy('name')->get();
         $counselors = Counselor::where('status', 'active')->orderBy('name')->get();
         $staffs = User::whereIn('role', ['staff', 'admin'])->orderBy('name')->get();
@@ -298,22 +364,6 @@ class BookingController extends Controller
             'price' => 'nullable|numeric',
             'overtime_price' => 'nullable|numeric',
         ]);
-
-        if (
-            $validated['kategori'] === 'psikotes'
-            && $request->boolean('is_kilat')
-            && !empty($validated['counselor_id'])
-            && !empty($validated['tanggal_dijadwalkan'])
-        ) {
-            $slaService = app(PsychotestSlaService::class);
-            $scheduledStr = Carbon::parse($validated['tanggal_dijadwalkan'])->toDateString();
-            if ($slaService->countKilatForPsychologistOnDate((int) $validated['counselor_id'], $scheduledStr) >= 1) {
-                $counselorName = Counselor::find($validated['counselor_id'])?->name ?? 'Psikolog';
-                return back()->withInput()->with('booking_modal_error', true)->withErrors([
-                    'counselor_id' => "{$counselorName} sudah memegang peserta KILAT lain pada tanggal {$scheduledStr}.",
-                ]);
-            }
-        }
 
         if (!empty($validated['company_id']) && empty($validated['pic_name'])) {
             $validated['pic_name'] = \App\Models\Company::find($validated['company_id'])?->pic_name;
@@ -647,6 +697,7 @@ class BookingController extends Controller
             'actual_duration_minutes' => 'nullable|integer|min:0',
             'is_overtime' => 'nullable|boolean',
             'payment_workflow_status' => 'nullable|string|max:60',
+            'billing_scheme' => 'nullable|in:v,I,R,-',
             'va_number' => 'nullable|string|max:50',
             'finance_invoice_number' => 'nullable|string|max:100',
             'payment_proof_notes' => 'nullable|string|max:2000',
@@ -1108,7 +1159,7 @@ class BookingController extends Controller
             'session_start' => $validated['session_start'],
             'session_end' => $validated['session_end'],
             'session_type' => $sessionTypeMapped,
-            'location' => !empty($validated['location']) ? $validated['location'] : ($sessionTypeMapped === 'tatap_muka' ? 'Ruang Layanan UC PSC' : 'Online Video Conference'),
+            'location' => !empty($validated['location']) ? $validated['location'] : ($sessionTypeMapped === 'tatap_muka' ? 'Ruang 2133' : 'Online Video Conference'),
             'counselor_id' => !empty($validated['counselor_id']) ? $validated['counselor_id'] : null,
             'staff_penguji_id' => !empty($validated['staff_penguji_id']) ? $validated['staff_penguji_id'] : null,
             'notes' => !empty($validated['notes']) ? $validated['notes'] : null,

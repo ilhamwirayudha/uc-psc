@@ -25,7 +25,7 @@
             const data = await res.json().catch(() => ({}));
             if (res.ok && data.redirect) {
                 window.location.replace(data.redirect);
-            } else if (res.status === 422) {
+            } else if (res.status === 422 || res.status === 429) {
                 this.errorMessage = data.errors?.email?.[0] || data.message || 'Email atau password yang Anda masukkan salah.';
                 this.isLoading = false;
             } else {
@@ -36,17 +36,7 @@
             form.submit();
         });
     }
-}" class="min-h-screen flex flex-col items-center justify-center bg-[#F3EBF9] px-6 py-12 relative overflow-hidden selection:bg-purple-light selection:text-white">
-    
-    {{-- ===== HIGH-PERFORMANCE STATIC AURORA MESH BACKGROUND (0% CPU/GPU OVERHEAD) ===== --}}
-    {{-- Top-Left Purple / Lavender Gradient Glow --}}
-    <div class="absolute -top-[20%] -left-[15%] w-[850px] h-[850px] bg-gradient-to-br from-[#8E51E8]/35 via-[#B07DF5]/25 to-transparent rounded-full blur-[100px] pointer-events-none transform-gpu"></div>
-    
-    {{-- Bottom-Right Warm Peach / Orange Glow --}}
-    <div class="absolute -bottom-[20%] -right-[15%] w-[900px] h-[900px] bg-gradient-to-tl from-[#FB923C]/30 via-[#FDBA74]/25 to-[#C084FC]/15 rounded-full blur-[110px] pointer-events-none transform-gpu"></div>
-    
-    {{-- Subtle Center Atmospheric Tint --}}
-    <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[700px] h-[700px] bg-gradient-to-tr from-[#E9D5FF]/25 via-[#FED7AA]/15 to-transparent rounded-full blur-[90px] pointer-events-none transform-gpu"></div>
+}" class="min-h-screen flex flex-col items-center justify-center aurora-canvas px-6 py-12 relative overflow-hidden selection:bg-purple-light selection:text-white">
 
     <div class="max-w-md w-full relative z-10">
         
@@ -57,10 +47,7 @@
 
         {{-- ===== TRANSLUCENT GLASSMORPHISM CARD CONTAINER (GPU OPTIMIZED) ===== --}}
         <div class="relative">
-            {{-- Soft Outer Ambient Glow --}}
-            <div class="absolute -inset-2 bg-gradient-to-br from-white/70 via-purple-200/30 to-orange/20 rounded-[2.8rem] blur-xl opacity-70 pointer-events-none"></div>
-
-            <div class="relative bg-white/45 backdrop-blur-xl rounded-[2.5rem] shadow-[0_30px_70px_rgba(74,35,128,0.15),0_0_0_1px_rgba(255,255,255,0.9)_inset,0_20px_40px_rgba(255,255,255,0.7)_inset] p-8 sm:p-10 border border-white/80 overflow-hidden transform-gpu">
+            <div class="relative bg-white/90 rounded-[2.5rem] shadow-[0_30px_70px_rgba(74,35,128,0.15),0_0_0_1px_rgba(255,255,255,0.9)_inset] p-8 sm:p-10 border border-white/80 overflow-hidden">
                 
                 {{-- Specular Top Highlight Edge --}}
                 <div class="absolute top-0 inset-x-12 h-[1.5px] bg-gradient-to-r from-transparent via-white to-transparent pointer-events-none"></div>
@@ -168,7 +155,7 @@
                     {{-- Tombol Masuk --}}
                     <button 
                         type="submit" 
-                        class="w-full bg-gradient-to-r from-[#4A2380] via-[#5B2C98] to-[#7C4DBE] hover:from-[#260E45] hover:via-[#35145E] hover:to-[#451B78] text-white font-bold py-3.5 px-6 rounded-xl active:scale-[0.98] transition-all duration-200 shadow-[0_12px_28px_rgba(74,35,128,0.3),0_1px_2px_rgba(255,255,255,0.4)_inset] hover:shadow-[0_12px_28px_rgba(38,14,69,0.45)] cursor-pointer flex items-center justify-center gap-2 mt-2 focus:outline-none focus-visible:ring-4 focus-visible:ring-purple-light/30 min-h-[48px] relative overflow-hidden border border-white/25"
+                        class="w-full bg-purple-deep hover:bg-purple-deep/90 text-white font-bold py-3.5 px-6 rounded-xl active:scale-[0.98] transition-all duration-200 shadow-[0_12px_28px_rgba(92,62,138,0.28)] hover:shadow-[0_12px_28px_rgba(92,62,138,0.4)] cursor-pointer flex items-center justify-center gap-2 mt-2 focus:outline-none focus-visible:ring-4 focus-visible:ring-purple-light/30 min-h-[48px] relative overflow-hidden"
                     >
                         {{-- Gloss Light Sheen Reflection --}}
                         <div class="absolute top-0 inset-x-0 h-1/2 bg-gradient-to-b from-white/30 via-white/10 to-transparent pointer-events-none rounded-t-xl"></div>

@@ -63,8 +63,9 @@
 - **Dilarang Keras**: Menggunakan badge, pill, chip, background warna (`bg-purple-50`, `bg-slate-100`, dll.), border box, atau rounded container pada nilai data di dalam sel tabel.
 - **Format Standar**: Nilai data disajikan langsung sebagai teks netral (`text-black text-xs font-medium whitespace-nowrap`).
 - **Wajib Siklus 3-Mode Sorting (Dilarang Toggle Biner 2-Arah)**:
-  - **State Awal (Default)**: Saat halaman pertama kali dimuat, indikator sort wajib **non-aktif / netral (`sortCol = null`)** dengan ikon netral abu-abu (`↕`). Dilarang langsung aktif dengan background ungu atau panah satu arah.
-  - **Siklus Klik**: Klik 1 = Arah 1 (aktif `bg-purple-100 text-purple-deep`), Klik 2 = Arah 2 (berbalik arah), Klik 3 = **Kembali Netral / Reset (`sortCol = null`)**.
+  - **State Awal (Default)**: Saat halaman pertama kali dimuat, indikator sort wajib **non-aktif / netral (`sortCol = null`)** dengan ikon netral (`↕`, `text-white/70` pada header tabel ungu). Dilarang langsung aktif dengan panah satu arah.
+  - **Siklus Klik**: Klik 1 = Arah 1 (aktif `bg-white/20 text-white font-bold`), Klik 2 = Arah 2 (berbalik arah), Klik 3 = **Kembali Netral / Reset (`sortCol = null`)**.
+- **Warna Header Kolom Tabel Wajib Seragam (`bg-purple-deep/95 text-white`)**: Seluruh `<thead>` tabel di website ini wajib menggunakan `tr` dengan `bg-purple-deep/95 text-white` (persis seperti tabel Daftar Klien); bila `sticky`, wajib tambahkan `bg-white` pada `<thead>` agar tidak tembus saat di-scroll.
 - **Efek Hover Baris Tabel Clickable**: Baris tabel yang dapat diklik (*clickable row*) **wajib menggelap saat kursor hover melewatinya** (`table-row-clickable hover:bg-slate-100 active:bg-slate-200 transition-colors duration-150 cursor-pointer`) untuk memberi indikasi interaktif seperti tombol.
 - Rujukan aturan lengkap tersedia pada [table-data-styling.md](file:///.agents/rules/table-data-styling.md).
 
@@ -110,3 +111,14 @@
   - **Judul Head Card Modal**: Wajib menggunakan nama jenis formulir/layanan (misal: "Konseling Pra-Nikah"), bukan nama klien.
   - **Waktu Pengisian Form**: Diletakkan di subcard Lembar Persetujuan pada sisi kanan dengan teks hitam pekat (`text-black text-base font-medium`).
 - Rujukan aturan lengkap tersedia pada [client-form-sync-and-dossier.md](file:///.agents/rules/client-form-sync-and-dossier.md).
+
+### 11. Standarisasi Konsistensi Warna Global & Guard Otomatis (Strict Rule)
+- **Header Kolom Tabel (`<thead>`) Wajib `bg-purple-deep/95 text-white`**: Seluruh tabel internal wajib menggunakan warna ungu lembut `bg-purple-deep/95 text-white` (persis seperti tabel **Daftar Klien**). **Dilarang keras** menggunakan `bg-purple-deep` solid, `bg-slate-50`, `bg-[#F7F5FB]`, atau warna sel `<th>` campur (biru/pink/amber/rose). Untuk `<thead>` yang `sticky`, wajib menambahkan `bg-white` pada tag `<thead>` agar baris data tidak tembus saat di-scroll.
+- **Anti Double-Purple Wall (Title Bar Kartu di Atas Tabel)**: Jika terdapat *card header* tepat di atas tabel, *card header* tersebut wajib menggunakan `bg-white border-b border-[#EDE1FA]` dengan teks judul `text-purple-deep` (bukan blok ungu yang bertumpuk langsung dengan `<thead>` ungu).
+- **Header Modal, Kartu Dossier, Tab Bar, & Hero Banner**:
+  - Seluruh header modal, kartu dossier, dan tab bar wajib menggunakan `bg-purple-deep/95 text-white` (bukan `bg-purple-deep` solid).
+  - Seluruh hero banner halaman detail wajib menggunakan `bg-purple-deep/92 backdrop-blur-lg` (dilarang gradien hex kustom).
+  - Seluruh kartu pilihan/kategori wajib memakai aksen brand `purple-deep` (dilarang kartu warna-warni pelangi `amber`/`rose`/`teal`/`indigo`).
+- **Larangan Token Hex Ungu Legacy**: Dilarang keras memakai `#4A2380`, `#3D1D69`, `#4E2F8E`, `#6B42B8`, `#5B2C98`, `#7C4DBE`, atau `#260E45` pada kelas warna Tailwind. Gunakan token resmi `purple-deep`.
+- **Terkunci Secara Otomatis**: Aturan ini dikunci oleh automated test `tests/Feature/ColorConsistencyGuardTest.php` (`php artisan test --filter=ColorConsistencyGuardTest`) yang wajib lulus pada setiap pengembangan fitur/komponen baru.
+- Rujukan aturan lengkap tersedia pada [color-consistency-standards.md](file:///.agents/rules/color-consistency-standards.md).

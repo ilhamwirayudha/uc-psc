@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="id" class="h-full bg-[#FAF9FD]">
+<html lang="id" class="h-full bg-[#ECEFF4]">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
@@ -23,7 +23,7 @@
         }
         body { 
             font-family: 'Plus Jakarta Sans', 'Montserrat', sans-serif; 
-            background-color: #FAF9FD;
+            background-color: #ECEFF4;
             font-size: 16px;
         }
         [x-cloak] { display: none !important; }
@@ -80,13 +80,17 @@
         p.text-rose-600 {
             font-size: 0.775rem !important;
         }
+            textarea {
+            field-sizing: content;
+            min-height: 4.25rem;
+        }
     </style>
 </head>
 <body class="min-h-full flex flex-col text-slate-800 antialiased selection:bg-purple-deep selection:text-white pb-16 relative">
 
     {{-- Ambient UC PSC Brand Background Atmosphere --}}
     <div class="fixed inset-0 pointer-events-none -z-10 overflow-hidden">
-        <div class="absolute -top-40 left-1/2 -translate-x-1/2 w-[1000px] h-[450px] bg-gradient-to-b from-[#F3EAFB] via-[#FAF9FD]/80 to-transparent rounded-full blur-3xl opacity-90"></div>
+        <div class="absolute -top-40 left-1/2 -translate-x-1/2 w-[1000px] h-[450px] bg-gradient-to-b from-[#E5DCF2]/70 via-[#ECEFF4]/60 to-transparent rounded-full blur-3xl opacity-90"></div>
         <div class="absolute top-48 -right-24 w-96 h-96 bg-purple-200/20 rounded-full blur-3xl"></div>
         <div class="absolute top-96 -left-20 w-80 h-80 bg-orange-100/25 rounded-full blur-3xl"></div>
     </div>
@@ -99,12 +103,14 @@
         totalPages: 6,
         errors: {},
 
-        // Safety Draft State
+        // Safety Draft & Informed Consent State
         draftSaved: false,
         hasRestoredDraft: false,
+        hasUserInput: false,
         formSubmitted: false,
         draftTimer: null,
         lastSavedTime: '',
+        consentScrolledToBottom: @js(old('consent_agree') === 'Setuju'),
 
         // Form Fields
         consent_agree: '{{ old('consent_agree', '') }}',
@@ -115,6 +121,7 @@
         urutan_kelahiran: '{{ old('urutan_kelahiran', '') }}',
         alamat: '{{ old('alamat', '') }}',
         phone: '{{ old('phone', '') }}',
+        email: '{{ old('email', '') }}',
         agama: '{{ old('agama', '') }}',
         suku_bangsa: '{{ old('suku_bangsa', '') }}',
         pendidikan_terakhir: '{{ old('pendidikan_terakhir', '') }}',
@@ -134,71 +141,109 @@
         relasi_saudara: '{{ old('relasi_saudara', '') }}',
         relasi_teman: '{{ old('relasi_teman', '') }}',
 
-        nama_ayah: '{{ old('nama_ayah', '') }}',
-        jenis_kelamin_ayah: '{{ old('jenis_kelamin_ayah', 'Laki-Laki') }}',
-        usia_ayah: '{{ old('usia_ayah', '') }}',
-        pendidikan_ayah: '{{ old('pendidikan_ayah', '') }}',
-        pekerjaan_ayah: '{{ old('pekerjaan_ayah', '') }}',
-        agama_ayah: '{{ old('agama_ayah', '') }}',
-        urutan_kelahiran_ayah: '{{ old('urutan_kelahiran_ayah', '') }}',
-        alamat_ayah: '{{ old('alamat_ayah', '') }}',
-        phone_ayah: '{{ old('phone_ayah', '') }}',
-        pernikahan_ayah_ke: '{{ old('pernikahan_ayah_ke', '1') }}',
-        jumlah_anak_ayah: '{{ old('jumlah_anak_ayah', '') }}',
-        status_nikah_ayah: '{{ old('status_nikah_ayah', '') }}',
+        nama_ayah: @js(old('nama_ayah', '')),
+        jenis_kelamin_ayah: @js(old('jenis_kelamin_ayah', '')),
+        usia_ayah: @js(old('usia_ayah', '')),
+        pendidikan_ayah: @js(old('pendidikan_ayah', '')),
+        pekerjaan_ayah: @js(old('pekerjaan_ayah', '')),
+        agama_ayah: @js(old('agama_ayah', '')),
+        urutan_kelahiran_ayah: @js(old('urutan_kelahiran_ayah', '')),
+        alamat_ayah: @js(old('alamat_ayah', '')),
+        phone_ayah: @js(old('phone_ayah', '')),
+        pernikahan_ayah_ke: @js(old('pernikahan_ayah_ke', '')),
+        jumlah_anak_ayah: @js(old('jumlah_anak_ayah', '')),
+        status_nikah_ayah: @js(old('status_nikah_ayah', '')),
 
-        nama_ibu: '{{ old('nama_ibu', '') }}',
-        jenis_kelamin_ibu: '{{ old('jenis_kelamin_ibu', 'Perempuan') }}',
-        usia_ibu: '{{ old('usia_ibu', '') }}',
-        pendidikan_ibu: '{{ old('pendidikan_ibu', '') }}',
-        pekerjaan_ibu: '{{ old('pekerjaan_ibu', '') }}',
-        agama_ibu: '{{ old('agama_ibu', '') }}',
-        urutan_kelahiran_ibu: '{{ old('urutan_kelahiran_ibu', '') }}',
-        alamat_ibu: '{{ old('alamat_ibu', '') }}',
-        phone_ibu: '{{ old('phone_ibu', '') }}',
-        pernikahan_ibu_ke: '{{ old('pernikahan_ibu_ke', '1') }}',
-        jumlah_anak_ibu: '{{ old('jumlah_anak_ibu', '') }}',
-        status_nikah_ibu: '{{ old('status_nikah_ibu', '') }}',
+        nama_ibu: @js(old('nama_ibu', '')),
+        jenis_kelamin_ibu: @js(old('jenis_kelamin_ibu', '')),
+        usia_ibu: @js(old('usia_ibu', '')),
+        pendidikan_ibu: @js(old('pendidikan_ibu', '')),
+        pekerjaan_ibu: @js(old('pekerjaan_ibu', '')),
+        agama_ibu: @js(old('agama_ibu', '')),
+        urutan_kelahiran_ibu: @js(old('urutan_kelahiran_ibu', '')),
+        alamat_ibu: @js(old('alamat_ibu', '')),
+        phone_ibu: @js(old('phone_ibu', '')),
+        pernikahan_ibu_ke: @js(old('pernikahan_ibu_ke', '')),
+        jumlah_anak_ibu: @js(old('jumlah_anak_ibu', '')),
+        status_nikah_ibu: @js(old('status_nikah_ibu', '')),
 
-        pernah_konseling: '{{ old('pernah_konseling', 'Tidak') }}',
-        kontak_darurat: '{{ old('kontak_darurat', '') }}',
-        sumber_info: '{{ old('sumber_info', '') }}',
-        preferensi_konseling: '{{ old('preferensi_konseling', '') }}',
+        pernah_konseling: @js(old('pernah_konseling', '')),
+        nama_konselor_lama: @js(old('nama_konselor_lama', '')),
+        kontak_darurat: @js(old('kontak_darurat', '')),
+        sumber_info: @js(is_array(old('sumber_info')) ? old('sumber_info') : (old('sumber_info') ? [old('sumber_info')] : [])),
+        sumber_info_lainnya: @js(old('sumber_info_lainnya', '')),
+        preferensi_konseling: @js(old('preferensi_konseling', '')),
 
         init() {
-            this.restoreDraft();
+            @if(!session('error') && !$errors->any())
+                this.restoreDraft();
+            this.$nextTick(() => { this.syncDomToState(); });
+            @else
+                this.$nextTick(() => { this.refreshUserInputState(); });
+            @endif
+            this.checkConsentOverflow();
 
             // Auto-save ketika pengguna berpindah tab, membuka WA, layar mati, atau meminimalkan browser
             document.addEventListener('visibilitychange', () => {
-                if (document.visibilityState === 'hidden' && !this.formSubmitted) {
-                    this.saveDraft();
+                if (document.visibilityState === 'hidden' && !this.formSubmitted && this.hasBeyondPageOneInput()) {
+                    this.saveDraft(true);
                 }
             });
 
-            // Auto-save sebelum browser direfresh atau ditutup
-            window.addEventListener('beforeunload', () => {
-                if (!this.formSubmitted) {
-                    this.saveDraft();
+            // Auto-save + konfirmasi ketika browser tidak sengaja direfresh atau ditutup saat sudah mengisi field
+            window.addEventListener('beforeunload', (e) => {
+                if (!this.formSubmitted && this.hasBeyondPageOneInput()) {
+                    this.saveDraft(true);
+                    e.preventDefault();
+                    e.returnValue = '';
                 }
             });
         },
 
-        saveDraft() {
+        handleConsentScroll(el) {
+            if (!el) return;
+            if (el.scrollTop + el.clientHeight >= el.scrollHeight - 16) {
+                this.consentScrolledToBottom = true;
+                if (this.errors['consent_agree'] && this.errors['consent_agree'].includes('scroll')) {
+                    delete this.errors['consent_agree'];
+                }
+            }
+        },
+
+        checkConsentOverflow() {
+            this.$nextTick(() => {
+                const el = this.$refs.consentBox;
+                if (el && el.scrollHeight > 0 && el.scrollHeight <= el.clientHeight + 8) {
+                    this.consentScrolledToBottom = true;
+                }
+            });
+        },
+
+        saveDraft(silent = false) {
             if (this.formSubmitted) return;
+            if (!this.hasBeyondPageOneInput()) {
+                this.hasUserInput = false;
+                this.hasRestoredDraft = false;
+                this.draftSaved = false;
+                try { localStorage.removeItem('ucpsc_draft_anak'); } catch (e) {}
+                return;
+            }
+            this.hasUserInput = true;
             const formEl = document.getElementById('anakUCPSCForm');
             if (!formEl) return;
+            this.syncDomToState();
 
             const draft = {};
             const formData = new FormData(formEl);
             for (const [key, value] of formData.entries()) {
-                if (key === '_token') continue;
+                if (key === '_token' || key === 'website_url' || key === 'sumber_info[]') continue;
                 draft[key] = value;
             }
 
             // Simpan seluruh state Alpine secara eksplisit
             const fieldKeys = [
                 'consent_agree', 'nama_lengkap', 'jenis_kelamin', 'tempat_lahir', 'tanggal_lahir',
-                'urutan_kelahiran', 'alamat', 'phone', 'agama', 'suku_bangsa', 'pendidikan_terakhir',
+                'urutan_kelahiran', 'alamat', 'phone', 'email', 'agama', 'suku_bangsa', 'pendidikan_terakhir',
                 'status_pernikahan_ortu', 'alasan_konseling', 'kondisi_anak_saat_ini', 'hal_ingin_ditingkatkan',
                 'karakter_anak', 'prestasi_anak', 'ketakutan_phobia', 'riwayat_trauma', 'riwayat_kesehatan',
                 'relasi_ayah', 'relasi_ibu', 'relasi_saudara', 'relasi_teman', 'nama_ayah', 'jenis_kelamin_ayah',
@@ -206,28 +251,34 @@
                 'alamat_ayah', 'phone_ayah', 'pernikahan_ayah_ke', 'jumlah_anak_ayah', 'status_nikah_ayah',
                 'nama_ibu', 'jenis_kelamin_ibu', 'usia_ibu', 'pendidikan_ibu', 'pekerjaan_ibu',
                 'agama_ibu', 'urutan_kelahiran_ibu', 'alamat_ibu', 'phone_ibu', 'pernikahan_ibu_ke',
-                'jumlah_anak_ibu', 'status_nikah_ibu', 'pernah_konseling', 'kontak_darurat',
-                'sumber_info', 'preferensi_konseling'
+                'jumlah_anak_ibu', 'status_nikah_ibu', 'pernah_konseling', 'nama_konselor_lama', 'kontak_darurat',
+                'sumber_info', 'sumber_info_lainnya', 'preferensi_konseling'
             ];
 
             fieldKeys.forEach(k => {
-                if (this[k] !== undefined && this[k] !== null && this[k] !== '') {
+                if (Array.isArray(this[k])) {
+                    if (this[k].length > 0) draft[k] = [...this[k]];
+                } else if (this[k] !== undefined && this[k] !== null && this[k] !== '') {
                     draft[k] = this[k];
                 }
             });
 
             draft['_saved_page'] = this.page;
             draft['_saved_at'] = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+            draft['_has_user_input'] = true;
+            draft['_consent_read'] = this.consentScrolledToBottom;
 
             try {
                 localStorage.setItem('ucpsc_draft_anak', JSON.stringify(draft));
-                this.draftSaved = true;
                 this.hasRestoredDraft = true;
                 this.lastSavedTime = draft['_saved_at'];
-                clearTimeout(this.draftTimer);
-                this.draftTimer = setTimeout(() => {
-                    this.draftSaved = false;
-                }, 3000);
+                if (!silent) {
+                    this.draftSaved = true;
+                    clearTimeout(this.draftTimer);
+                    this.draftTimer = setTimeout(() => {
+                        this.draftSaved = false;
+                    }, 3000);
+                }
             } catch (err) {
                 console.warn('Gagal menyimpan draf:', err);
             }
@@ -243,11 +294,20 @@
                 const keys = Object.keys(draft).filter(k => !k.startsWith('_'));
                 if (keys.length === 0) return;
 
+                if (!this.hasBeyondPageOneInput(draft)) {
+                    try { localStorage.removeItem('ucpsc_draft_anak'); } catch (e) {}
+                    return;
+                }
+
                 // Pulihkan data ke state Alpine
                 keys.forEach(key => {
-                    if (this.hasOwnProperty(key)) {
+                    if ((key in this && typeof this[key] !== 'function')) {
                         if (draft[key] !== undefined && draft[key] !== null) {
-                            this[key] = draft[key];
+                            if (key === 'sumber_info') {
+                                this[key] = Array.isArray(draft[key]) ? [...draft[key]] : (String(draft[key]).trim() ? [String(draft[key]).trim()] : []);
+                            } else {
+                                this[key] = String(draft[key]);
+                            }
                         }
                     }
                 });
@@ -255,21 +315,33 @@
                 // Sinkronkan ke elemen DOM yang tidak menggunakan x-model
                 this.$nextTick(() => {
                     const formEl = document.getElementById('anakUCPSCForm');
-                    if (formEl) {
-                        keys.forEach(key => {
+                    keys.forEach(key => {
+                        if ((key in this && typeof this[key] !== 'function') && draft[key] !== undefined && draft[key] !== null) {
+                            if (key === 'sumber_info') {
+                                this[key] = Array.isArray(draft[key]) ? [...draft[key]] : (String(draft[key]).trim() ? [String(draft[key]).trim()] : []);
+                            } else {
+                                this[key] = String(draft[key]);
+                            }
+                        }
+                        if (formEl && key !== 'sumber_info') {
                             const field = formEl.elements[key];
-                            if (field && !(field instanceof RadioNodeList) && field.type !== 'radio') {
+                            if (field && !(field instanceof RadioNodeList) && field.type !== 'radio' && field.type !== 'checkbox') {
                                 field.value = draft[key];
                             }
-                        });
-                    }
+                        }
+                    });
                 });
+
+                if (draft._consent_read === true || draft.consent_agree === 'Setuju') {
+                    this.consentScrolledToBottom = true;
+                }
 
                 // Kembalikan ke halaman langkah terakhir yang sedang diisi
                 if (draft._saved_page && draft._saved_page >= 1 && draft._saved_page <= this.totalPages) {
                     this.page = draft._saved_page;
                 }
 
+                this.hasUserInput = true;
                 this.hasRestoredDraft = true;
                 this.lastSavedTime = draft._saved_at || '';
             } catch (err) {
@@ -277,12 +349,43 @@
             }
         },
 
-        resetDraft() {
-            if (confirm('Apakah Anda yakin ingin mengosongkan draf dan mengulang pengisian formulir dari awal?')) {
-                try {
-                    localStorage.removeItem('ucpsc_draft_anak');
-                } catch(e) {}
-                window.location.reload();
+
+        hasBeyondPageOneInput(sourceObj = null) {
+            const defaults = {};
+            if (sourceObj && typeof sourceObj === 'object') {
+                return Object.keys(sourceObj).some(k => {
+                    if (k.startsWith('_') || k === 'consent_agree' || k === 'website_url') return false;
+                    if (Array.isArray(sourceObj[k])) return sourceObj[k].length > 0;
+                    const v = String(sourceObj[k] ?? '').trim();
+                    return v !== '' && defaults[k] !== v;
+                });
+            }
+            if (Array.isArray(this.sumber_info) && this.sumber_info.length > 0) return true;
+            const formEl = document.getElementById('anakUCPSCForm');
+            if (!formEl) return false;
+            const formData = new FormData(formEl);
+            for (const [k, value] of formData.entries()) {
+                if (k === '_token' || k === 'website_url' || k === 'consent_agree') continue;
+                const v = String(value ?? '').trim();
+                if (v !== '' && defaults[k] !== v) return true;
+            }
+            for (const el of formEl.elements) {
+                const k = el && el.name;
+                if (!k || k === '_token' || k === 'website_url' || k === 'consent_agree' || k.endsWith('[]')) continue;
+                if (k in this && typeof this[k] !== 'function') {
+                    const v = String(this[k] ?? '').trim();
+                    if (v !== '' && defaults[k] !== v) return true;
+                }
+            }
+            return false;
+        },
+
+        refreshUserInputState() {
+            this.hasUserInput = this.hasBeyondPageOneInput();
+            if (!this.hasUserInput) {
+                this.draftSaved = false;
+                this.hasRestoredDraft = false;
+                try { localStorage.removeItem('ucpsc_draft_anak'); } catch (e) {}
             }
         },
 
@@ -296,6 +399,7 @@
         copyAlamatToAyah() {
             if (this.alamat) {
                 this.alamat_ayah = this.alamat;
+                this.refreshUserInputState();
                 delete this.errors['alamat_ayah'];
                 this.saveDraft();
             }
@@ -304,16 +408,35 @@
         copyAlamatToIbu() {
             if (this.alamat) {
                 this.alamat_ibu = this.alamat;
+                this.refreshUserInputState();
                 delete this.errors['alamat_ibu'];
                 this.saveDraft();
             }
         },
 
+        syncDomToState() {
+            const formEl = document.getElementById('anakUCPSCForm');
+            if (!formEl) return;
+            const formData = new FormData(formEl);
+            for (const [key, value] of formData.entries()) {
+                if (key === '_token' || key === 'website_url' || key.endsWith('[]')) continue;
+                if (key in this && typeof this[key] !== 'function' && !Array.isArray(this[key])) {
+                    const domVal = String(value ?? '');
+                    if (domVal !== '' && String(this[key] ?? '').trim() === '') {
+                        this[key] = domVal;
+                    }
+                }
+            }
+        },
+
         validateCurrentPage() {
+            this.syncDomToState();
             this.errors = {};
 
             if (this.page === 1) {
-                if (!this.consent_agree || this.consent_agree !== 'Setuju') {
+                if (!this.consentScrolledToBottom) {
+                    this.errors['consent_agree'] = 'Silakan baca dan scroll teks INFORMED CONSENT di atas hingga bagian paling bawah terlebih dahulu sebelum memilih Setuju.';
+                } else if (!this.consent_agree || this.consent_agree !== 'Setuju') {
                     this.errors['consent_agree'] = 'Anda wajib memilih opsi \'Setuju\' pada Lembar Persetujuan untuk dapat melanjutkan.';
                 }
             } else if (this.page === 2) {
@@ -324,6 +447,11 @@
                 if (!this.urutan_kelahiran.trim()) this.errors['urutan_kelahiran'] = 'Pertanyaan ini wajib diisi';
                 if (!this.alamat.trim()) this.errors['alamat'] = 'Pertanyaan ini wajib diisi';
                 if (!this.phone.trim()) this.errors['phone'] = 'Pertanyaan ini wajib diisi';
+                if (!this.email.trim()) {
+                    this.errors['email'] = 'Alamat email aktif wajib diisi';
+                } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(this.email.trim())) {
+                    this.errors['email'] = 'Format alamat email tidak valid';
+                }
                 if (!this.agama.trim()) this.errors['agama'] = 'Pertanyaan ini wajib diisi';
                 if (!this.suku_bangsa.trim()) this.errors['suku_bangsa'] = 'Pertanyaan ini wajib diisi';
                 if (!this.pendidikan_terakhir.trim()) this.errors['pendidikan_terakhir'] = 'Pertanyaan ini wajib diisi';
@@ -365,7 +493,11 @@
             } else if (this.page === 6) {
                 if (!this.pernah_konseling) this.errors['pernah_konseling'] = 'Pertanyaan ini wajib diisi';
                 if (!this.kontak_darurat.trim()) this.errors['kontak_darurat'] = 'Pertanyaan ini wajib diisi';
-                if (!this.sumber_info) this.errors['sumber_info'] = 'Pertanyaan ini wajib diisi';
+                if (!Array.isArray(this.sumber_info) || this.sumber_info.length === 0) {
+                    this.errors['sumber_info'] = 'Pertanyaan ini wajib diisi';
+                } else if (this.sumber_info.includes('Yang lain') && !this.sumber_info_lainnya.trim()) {
+                    this.errors['sumber_info_lainnya'] = 'Mohon tuliskan keterangan pada kolom Yang lain';
+                }
                 if (!this.preferensi_konseling) this.errors['preferensi_konseling'] = 'Pertanyaan ini wajib diisi';
             }
 
@@ -398,43 +530,53 @@
     }">
         <div class="max-w-3xl mx-auto space-y-4">
 
+            @include('public.client-forms.partials.progress-bar', ['formTitle' => 'Formulir Riwayat Hidup Konseling - Anak'])
+            @include('public.client-forms.partials.server-errors')
 
             {{-- FORM START --}}
             <form action="{{ route('public.client-form.anak.store') }}" 
                   method="POST" 
                   id="anakUCPSCForm" 
-                  @input.debounce.400ms="saveDraft()" 
-                  @change="saveDraft()"
+                  novalidate 
+                  @input="refreshUserInputState()"
+                  @input.debounce.300ms="saveDraft()" 
+                  @change="refreshUserInputState(); saveDraft()"
                   @submit="if(!validateCurrentPage()){ $event.preventDefault(); } else { clearDraftOnSubmit(); }">
                 @csrf
+                <div class="hidden" aria-hidden="true">
+                    <input type="text" name="website_url" tabindex="-1" autocomplete="off" value="">
+                </div>
 
                 {{-- ============================================================== --}}
                 {{-- HALAMAN 1 DARI 6: INFORMED CONSENT                             --}}
                 {{-- ============================================================== --}}
                 <div x-show="page === 1" class="space-y-4">
-                    {{-- Kartu Judul Banner Utama (Gradien Khas UC PSC) --}}
-                    <div class="bg-gradient-to-r from-purple-deep via-[#4A2F85] to-purple-light rounded-xl p-6 sm:p-8 text-white shadow-md relative overflow-hidden">
-                        <div class="absolute -right-8 -bottom-8 w-44 h-44 bg-white/10 rounded-full blur-2xl pointer-events-none"></div>
-                        <div class="relative z-10 space-y-2">
-
-                            <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight">Formulir Riwayat Hidup Konseling - Anak</h1>
-                            <p class="text-white/90 text-sm sm:text-base leading-relaxed max-w-2xl">
-                                Formulir Riwayat Hidup ini digunakan untuk memberikan informasi lengkap tentang diri anak Anda. Segala data yang Anda berikan dalam Formulir Riwayat Hidup ini akan terjamin kerahasiaannya dan hanya akan digunakan untuk keperluan konseling semata.
-                            </p>
-                            <div class="pt-3 border-t border-white/20 text-xs sm:text-sm text-rose-200 font-medium">
-                                * Menunjukkan pertanyaan yang wajib diisi
-                            </div>
-                        </div>
-                    </div>
+                    @include('public.client-forms.partials.hero-card', [
+                        'title' => 'Formulir Riwayat Hidup Konseling - Anak',
+                        'description' => 'Formulir Riwayat Hidup ini digunakan untuk memberikan informasi lengkap tentang diri anak Anda. Segala data yang Anda berikan dalam Formulir Riwayat Hidup ini akan terjamin kerahasiaannya dan hanya akan digunakan untuk keperluan konseling semata.',
+                    ])
 
                     {{-- Kartu Teks Lembar Persetujuan --}}
                     <div class="bg-white rounded-xl border border-[#EDE1FA] shadow-xs p-6 space-y-4">
-                        <div class="pb-3 border-b border-slate-100">
-                            <h2 class="text-lg sm:text-xl font-bold text-slate-900">INFORMED CONSENT</h2>
-                            <p class="text-xs sm:text-sm text-slate-500 mt-0.5">Lembar Persetujuan Layanan Konseling Universitas Ciputra PSC</p>
+                        <div class="pb-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                                <h2 class="text-lg sm:text-xl font-bold text-slate-900">INFORMED CONSENT</h2>
+                                <p class="text-xs sm:text-sm text-slate-500 mt-0.5">Lembar Persetujuan Layanan Konseling Universitas Ciputra PSC</p>
+                            </div>
+                            <span x-show="!consentScrolledToBottom"
+                                  class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200 text-slate-600 text-xs font-medium">
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg>
+                                <span>Scroll ke bawah untuk membaca</span>
+                            </span>
+                            <span x-show="consentScrolledToBottom" x-cloak
+                                  class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-medium">
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+                                <span>Selesai dibaca</span>
+                            </span>
                         </div>
 
-                        <div class="text-sm sm:text-base text-slate-700 leading-relaxed space-y-4 max-h-[380px] overflow-y-auto pr-3 custom-scrollbar border border-slate-100 rounded-lg p-4 sm:p-5 bg-slate-50/50">
+                        <div x-ref="consentBox" @scroll="handleConsentScroll($event.target)"
+                             class="text-sm sm:text-base text-slate-700 leading-relaxed space-y-4 max-h-[340px] overflow-y-auto pr-3 custom-scrollbar border border-slate-100 rounded-lg p-4 sm:p-5 bg-slate-50/50">
                             <div>
                                 <h4 class="font-bold text-purple-deep text-base sm:text-lg">Layanan Konseling</h4>
                                 <p class="mt-1">Layanan konseling bertujuan untuk membantu Anda mengatasi permasalahan yang sedang dihadapi, memahami diri sendiri, dan mencapai tujuan yang diinginkan dalam kehidupan pribadi, profesional, atau sosial. Namun, hasil dari konseling dapat bervariasi, tergantung pada partisipasi aktif Anda.</p>
@@ -500,6 +642,17 @@
                                     <li>Interaksi Anda dengan konselor terbatas pada konteks konseling.</li>
                                 </ul>
                             </div>
+
+                            <div class="pt-3 mt-2 border-t border-slate-200 text-center text-xs text-slate-400 font-medium">
+                                — Akhir Lembar Persetujuan (Informed Consent) —
+                            </div>
+                        </div>
+
+                        <div x-show="!consentScrolledToBottom" class="flex items-center gap-2 text-xs font-medium text-slate-500">
+                            <span class="flex items-center gap-1.5">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+                                <span>Silakan scroll teks INFORMED CONSENT di atas sampai bagian paling bawah untuk mengaktifkan tombol Setuju.</span>
+                            </span>
                         </div>
                     </div>
 
@@ -515,10 +668,11 @@
                         </ul>
 
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
-                            <label class="p-3.5 rounded-lg border-2 transition cursor-pointer flex items-center gap-3 font-semibold text-base"
-                                   :class="consent_agree === 'Setuju' ? 'border-2 border-purple-deep bg-[#F3EAFB] text-purple-deep ring-2 ring-purple-deep/15 font-semibold' : 'border-[#EDE1FA] text-slate-700 hover:bg-[#FAF9FD] hover:border-purple-light/40'">
-                                <input type="radio" name="consent_agree" value="Setuju" x-model="consent_agree" @change="delete errors['consent_agree']"
-                                       class="w-4 h-4 text-purple-deep focus:ring-purple-deep">
+                            <label class="p-3.5 rounded-lg border-2 transition flex items-center gap-3 font-semibold text-base"
+                                   @click="if(!consentScrolledToBottom){ $event.preventDefault(); errors['consent_agree'] = 'Silakan baca dan scroll teks INFORMED CONSENT di atas hingga bagian paling bawah terlebih dahulu sebelum memilih Setuju.'; $refs.consentBox?.scrollIntoView({ behavior: 'smooth', block: 'center' }); }"
+                                   :class="!consentScrolledToBottom ? 'border-slate-200 bg-slate-100/80 text-slate-400 cursor-not-allowed opacity-70 select-none' : (consent_agree === 'Setuju' ? 'border-2 border-purple-deep bg-[#F3EAFB] text-purple-deep ring-2 ring-purple-deep/15 font-semibold cursor-pointer' : 'border-[#EDE1FA] text-slate-700 hover:bg-[#FAF9FD] hover:border-purple-light/40 cursor-pointer')">
+                                <input type="radio" name="consent_agree" value="Setuju" x-model="consent_agree" :disabled="!consentScrolledToBottom" @change="delete errors['consent_agree']"
+                                       class="w-4 h-4 text-purple-deep focus:ring-purple-deep disabled:cursor-not-allowed">
                                 <span>Setuju</span>
                             </label>
                             <label class="p-3.5 rounded-lg border-2 transition cursor-pointer flex items-center gap-3 font-semibold text-base"
@@ -537,9 +691,9 @@
                     {{-- Navigation Bottom Bar --}}
                     <div class="flex items-center justify-between pt-3">
                         <div></div>
-                        <button type="button" @click="nextPage()" class="px-7 py-3.5 rounded-lg bg-purple-deep hover:bg-[#3D1D66] text-white font-bold text-base shadow-md shadow-purple-deep/20 transition flex items-center gap-2">
+                        <button type="button" @click="nextPage()" class="px-6 py-3 rounded-lg bg-purple-deep hover:bg-[#3D1D66] text-white font-semibold text-sm shadow-xs transition flex items-center gap-2 cursor-pointer">
                             <span>Berikutnya</span>
-                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
                         </button>
                     </div>
                 </div>
@@ -549,10 +703,13 @@
                 {{-- ============================================================== --}}
                 <div x-show="page === 2" x-cloak class="space-y-4">
                     {{-- Section Header Card --}}
-                    <div class="bg-white rounded-xl border border-[#EDE1FA] shadow-xs p-6">
-                        <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900">DATA DIRI ANAK</h2>
-                        <p class="text-sm text-slate-500 mt-1">Silakan lengkapi informasi identitas anak secara urut di bawah ini.</p>
-                    </div>
+                    <div class="bg-gradient-to-r from-purple-deep via-[#4A2F85] to-purple-light rounded-2xl p-6 text-white shadow-md relative overflow-hidden">
+    <div class="absolute -right-8 -bottom-8 w-36 h-36 bg-white/10 rounded-full blur-2xl pointer-events-none"></div>
+    <div class="relative z-10 space-y-1.5">
+<h2 class="text-xl sm:text-2xl font-extrabold text-white">DATA DIRI ANAK</h2>
+                        <p class="text-sm text-white/90 mt-1">Silakan lengkapi informasi identitas anak secara urut di bawah ini.</p>
+    </div>
+</div>
 
                     {{-- 1. Nama Lengkap --}}
                     <div id="card_nama_lengkap" class="bg-white rounded-xl border shadow-xs p-5 sm:p-6 space-y-2 transition"
@@ -569,23 +726,18 @@
                     </div>
 
                     {{-- 2. Jenis Kelamin --}}
-                    <div id="card_jenis_kelamin" class="bg-white rounded-xl border shadow-xs p-5 sm:p-6 space-y-3 transition"
+                    <div id="card_jenis_kelamin" class="bg-white rounded-xl border shadow-xs p-5 sm:p-6 space-y-2 transition"
                          :class="errors['jenis_kelamin'] ? 'border-rose-400 bg-rose-50/20' : 'border-[#EDE1FA]'">
                         <label class="block text-sm sm:text-base font-bold text-slate-900">
                             Jenis Kelamin <span class="text-rose-500">*</span>
                         </label>
-                        <div class="grid grid-cols-2 gap-3">
-                            <label class="p-3 rounded-lg border-2 transition cursor-pointer font-semibold text-sm flex items-center justify-center gap-2"
-                                   :class="jenis_kelamin === 'Laki-Laki' ? 'border-2 border-purple-deep bg-[#F3EAFB] text-purple-deep ring-2 ring-purple-deep/15 font-semibold' : 'border-[#EDE1FA] text-slate-700 hover:bg-[#FAF9FD] hover:border-purple-light/40'">
-                                <input type="radio" name="jenis_kelamin" value="Laki-Laki" x-model="jenis_kelamin" @change="delete errors['jenis_kelamin']" class="sr-only">
-                                <span>Laki-Laki</span>
-                            </label>
-                            <label class="p-3 rounded-lg border-2 transition cursor-pointer font-semibold text-sm flex items-center justify-center gap-2"
-                                   :class="jenis_kelamin === 'Perempuan' ? 'border-2 border-purple-deep bg-[#F3EAFB] text-purple-deep ring-2 ring-purple-deep/15 font-semibold' : 'border-[#EDE1FA] text-slate-700 hover:bg-[#FAF9FD] hover:border-purple-light/40'">
-                                <input type="radio" name="jenis_kelamin" value="Perempuan" x-model="jenis_kelamin" @change="delete errors['jenis_kelamin']" class="sr-only">
-                                <span>Perempuan</span>
-                            </label>
-                        </div>
+                        <select name="jenis_kelamin" x-model="jenis_kelamin" @change="delete errors['jenis_kelamin']"
+                                class="w-full px-4 py-2.5 rounded-lg border border-[#E4D2F5] focus:border-purple-deep focus:ring-4 focus:ring-purple-deep/10 text-sm outline-none transition bg-[#FAF9FD]/40 focus:bg-white">
+                            <option value="">-- Pilih Jenis Kelamin --</option>
+                            @foreach(config('form_options.id.gender') as $opt)
+                                <option value="{{ $opt }}">{{ $opt }}</option>
+                            @endforeach
+                        </select>
                         <template x-if="errors['jenis_kelamin']">
                             <p class="text-xs text-rose-600 font-medium" x-text="errors['jenis_kelamin']"></p>
                         </template>
@@ -607,7 +759,7 @@
                                     <p class="text-xs text-rose-600 font-medium mt-1" x-text="errors['tempat_lahir']"></p>
                                 </template>
                             </div>
-                            <div>
+                            <div id="card_tanggal_lahir">
                                 <span class="text-xs text-slate-500 block mb-1">Tanggal Lahir:</span>
                                 <input type="date" name="tanggal_lahir" x-model="tanggal_lahir" @change="delete errors['tanggal_lahir']"
                                        class="w-full px-4 py-2.5 rounded-lg border border-[#E4D2F5] focus:border-purple-deep focus:ring-4 focus:ring-purple-deep/10 text-sm outline-none transition bg-[#FAF9FD]/40 focus:bg-white">
@@ -648,18 +800,33 @@
                         </template>
                     </div>
 
-                    {{-- 6. No. Telepon --}}
+                    {{-- 6. No. Telp/HP --}}
                     <div id="card_phone" class="bg-white rounded-xl border shadow-xs p-5 sm:p-6 space-y-2 transition"
                          :class="errors['phone'] ? 'border-rose-400 bg-rose-50/20' : 'border-[#EDE1FA]'">
                         <label class="block text-sm sm:text-base font-bold text-slate-900">
-                            No. Telepon <span class="text-rose-500">*</span>
+                            No. Telp/HP <span class="text-rose-500">*</span>
                         </label>
-                        <p class="text-xs text-slate-500">Nomor telepon anak atau kontak utama</p>
-                        <input type="text" name="phone" x-model="phone" inputmode="numeric" pattern="[0-9]+" title="Hanya boleh diisi angka (0-9)" @input="phone = $el.value.replace(/[^0-9]/g, ''); $el.value = phone; delete errors['phone']" @keydown="if (!/[0-9]/.test($event.key) && !['Backspace', 'Delete', 'ArrowLeft', 'ArrowRight', 'Tab', 'Home', 'End', 'Enter'].includes($event.key) && !$event.ctrlKey && !$event.metaKey) $event.preventDefault()"
+                        <p class="text-xs text-slate-500">Nomor aktif orang tua/wali (atau anak) untuk konfirmasi jadwal konseling</p>
+                        <input type="tel" name="phone" x-model="phone" inputmode="numeric" pattern="[0-9]+" title="Hanya boleh diisi angka (0-9)" @input="phone = $el.value.replace(/[^0-9]/g, ''); $el.value = phone; delete errors['phone']" @keydown="if (!/[0-9]/.test($event.key) && !['Backspace', 'Delete', 'ArrowLeft', 'ArrowRight', 'Tab', 'Home', 'End', 'Enter'].includes($event.key) && !$event.ctrlKey && !$event.metaKey) $event.preventDefault()"
                                placeholder="08xxxxxxxxxx" 
                                class="w-full px-4 py-2.5 rounded-lg border border-[#E4D2F5] focus:border-purple-deep focus:ring-4 focus:ring-purple-deep/10 text-sm outline-none transition bg-[#FAF9FD]/40 focus:bg-white">
                         <template x-if="errors['phone']">
                             <p class="text-xs text-rose-600 font-medium" x-text="errors['phone']"></p>
+                        </template>
+                    </div>
+
+                    {{-- 6b. Alamat Email Aktif --}}
+                    <div id="card_email" class="bg-white rounded-xl border shadow-xs p-5 sm:p-6 space-y-2 transition"
+                         :class="errors['email'] ? 'border-rose-400 bg-rose-50/20' : 'border-[#EDE1FA]'">
+                        <label class="block text-sm sm:text-base font-bold text-slate-900">
+                            Alamat Email Aktif <span class="text-rose-500">*</span>
+                        </label>
+                        <p class="text-xs text-slate-500">Email aktif orang tua/wali atau pendaftar untuk konfirmasi layanan</p>
+                        <input type="email" name="email" x-model="email" @input="delete errors['email']"
+                               placeholder="nama@email.com"
+                               class="w-full px-4 py-2.5 rounded-lg border border-[#E4D2F5] focus:border-purple-deep focus:ring-4 focus:ring-purple-deep/10 text-sm outline-none transition bg-[#FAF9FD]/40 focus:bg-white">
+                        <template x-if="errors['email']">
+                            <p class="text-xs text-rose-600 font-medium" x-text="errors['email']"></p>
                         </template>
                     </div>
 
@@ -669,9 +836,13 @@
                         <label class="block text-sm sm:text-base font-bold text-slate-900">
                             Agama/Kepercayaan <span class="text-rose-500">*</span>
                         </label>
-                        <input type="text" name="agama" x-model="agama" @input="delete errors['agama']"
-                               placeholder="Contoh: Kristen, Islam, Katolik, dll." 
-                               class="w-full px-4 py-2.5 rounded-lg border border-[#E4D2F5] focus:border-purple-deep focus:ring-4 focus:ring-purple-deep/10 text-sm outline-none transition bg-[#FAF9FD]/40 focus:bg-white">
+                        <select name="agama" x-model="agama" @change="delete errors['agama']"
+                                class="w-full px-4 py-2.5 rounded-lg border border-[#E4D2F5] focus:border-purple-deep focus:ring-4 focus:ring-purple-deep/10 text-sm outline-none transition bg-[#FAF9FD]/40 focus:bg-white">
+                            <option value="">-- Pilih Agama / Kepercayaan --</option>
+                            @foreach(config('form_options.id.religion') as $opt)
+                                <option value="{{ $opt }}">{{ $opt }}</option>
+                            @endforeach
+                        </select>
                         <template x-if="errors['agama']">
                             <p class="text-xs text-rose-600 font-medium" x-text="errors['agama']"></p>
                         </template>
@@ -697,32 +868,31 @@
                         <label class="block text-sm sm:text-base font-bold text-slate-900">
                             Pendidikan Terakhir <span class="text-rose-500">*</span>
                         </label>
-                        <input type="text" name="pendidikan_terakhir" x-model="pendidikan_terakhir" @input="delete errors['pendidikan_terakhir']"
-                               placeholder="Contoh: SD Kelas 4 / TK B" 
-                               class="w-full px-4 py-2.5 rounded-lg border border-[#E4D2F5] focus:border-purple-deep focus:ring-4 focus:ring-purple-deep/10 text-sm outline-none transition bg-[#FAF9FD]/40 focus:bg-white">
+                        <select name="pendidikan_terakhir" x-model="pendidikan_terakhir" @change="delete errors['pendidikan_terakhir']"
+                                class="w-full px-4 py-2.5 rounded-lg border border-[#E4D2F5] focus:border-purple-deep focus:ring-4 focus:ring-purple-deep/10 text-sm outline-none transition bg-[#FAF9FD]/40 focus:bg-white">
+                            <option value="">-- Pilih Pendidikan Terakhir --</option>
+                            @foreach(config('form_options.id.education_child') as $opt)
+                                <option value="{{ $opt }}">{{ $opt }}</option>
+                            @endforeach
+                        </select>
                         <template x-if="errors['pendidikan_terakhir']">
                             <p class="text-xs text-rose-600 font-medium" x-text="errors['pendidikan_terakhir']"></p>
                         </template>
                     </div>
 
                     {{-- 10. Status Pernikahan Orang Tua --}}
-                    <div id="card_status_pernikahan_ortu" class="bg-white rounded-xl border shadow-xs p-5 sm:p-6 space-y-3 transition"
+                    <div id="card_status_pernikahan_ortu" class="bg-white rounded-xl border shadow-xs p-5 sm:p-6 space-y-2 transition"
                          :class="errors['status_pernikahan_ortu'] ? 'border-rose-400 bg-rose-50/20' : 'border-[#EDE1FA]'">
                         <label class="block text-sm sm:text-base font-bold text-slate-900">
                             Status Pernikahan Orang Tua <span class="text-rose-500">*</span>
                         </label>
-                        <div class="grid grid-cols-2 gap-3">
-                            <label class="p-3 rounded-lg border-2 transition cursor-pointer font-semibold text-sm flex items-center justify-center gap-2"
-                                   :class="status_pernikahan_ortu === 'Menikah' ? 'border-2 border-purple-deep bg-[#F3EAFB] text-purple-deep ring-2 ring-purple-deep/15 font-semibold' : 'border-[#EDE1FA] text-slate-700 hover:bg-[#FAF9FD] hover:border-purple-light/40'">
-                                <input type="radio" name="status_pernikahan_ortu" value="Menikah" x-model="status_pernikahan_ortu" @change="delete errors['status_pernikahan_ortu']" class="sr-only">
-                                <span>Menikah</span>
-                            </label>
-                            <label class="p-3 rounded-lg border-2 transition cursor-pointer font-semibold text-sm flex items-center justify-center gap-2"
-                                   :class="status_pernikahan_ortu === 'Bercerai' ? 'border-2 border-purple-deep bg-[#F3EAFB] text-purple-deep ring-2 ring-purple-deep/15 font-semibold' : 'border-[#EDE1FA] text-slate-700 hover:bg-[#FAF9FD] hover:border-purple-light/40'">
-                                <input type="radio" name="status_pernikahan_ortu" value="Bercerai" x-model="status_pernikahan_ortu" @change="delete errors['status_pernikahan_ortu']" class="sr-only">
-                                <span>Bercerai</span>
-                            </label>
-                        </div>
+                        <select name="status_pernikahan_ortu" x-model="status_pernikahan_ortu" @change="delete errors['status_pernikahan_ortu']"
+                                class="w-full px-4 py-2.5 rounded-lg border border-[#E4D2F5] focus:border-purple-deep focus:ring-4 focus:ring-purple-deep/10 text-sm outline-none transition bg-[#FAF9FD]/40 focus:bg-white">
+                            <option value="">-- Pilih Status Pernikahan Orang Tua --</option>
+                            @foreach(config('form_options.id.parent_marital_status') as $opt)
+                                <option value="{{ $opt }}">{{ $opt }}</option>
+                            @endforeach
+                        </select>
                         <template x-if="errors['status_pernikahan_ortu']">
                             <p class="text-xs text-rose-600 font-medium" x-text="errors['status_pernikahan_ortu']"></p>
                         </template>
@@ -759,10 +929,13 @@
                 {{-- ============================================================== --}}
                 <div x-show="page === 3" x-cloak class="space-y-4">
                     {{-- Section Header Card --}}
-                    <div class="bg-white rounded-xl border border-[#EDE1FA] shadow-xs p-6">
-                        <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900">DATA KONDISI PSIKOLOGIS ANAK</h2>
-                        <p class="text-sm text-slate-500 mt-1">Bantu psikolog memahami kepribadian dan kondisi psikologis anak.</p>
-                    </div>
+                    <div class="bg-gradient-to-r from-purple-deep via-[#4A2F85] to-purple-light rounded-2xl p-6 text-white shadow-md relative overflow-hidden">
+    <div class="absolute -right-8 -bottom-8 w-36 h-36 bg-white/10 rounded-full blur-2xl pointer-events-none"></div>
+    <div class="relative z-10 space-y-1.5">
+<h2 class="text-xl sm:text-2xl font-extrabold text-white">DATA KONDISI PSIKOLOGIS ANAK</h2>
+                        <p class="text-sm text-white/90 mt-1">Bantu psikolog memahami kepribadian dan kondisi psikologis anak.</p>
+    </div>
+</div>
 
                     {{-- 12. Gambaran Kondisi Anak Saat Ini --}}
                     <div id="card_kondisi_anak_saat_ini" class="bg-white rounded-xl border shadow-xs p-5 sm:p-6 space-y-2 transition"
@@ -798,9 +971,9 @@
                         <label class="block text-sm sm:text-base font-bold text-slate-900">
                             Karakter Kepribadian Anak <span class="text-rose-500">*</span>
                         </label>
-                        <input type="text" name="karakter_anak" x-model="karakter_anak" @input="delete errors['karakter_anak']"
-                               placeholder="Contoh: Pemalu, ceria, aktif, keras kepala..." 
-                               class="w-full px-4 py-2.5 rounded-lg border border-[#E4D2F5] focus:border-purple-deep focus:ring-4 focus:ring-purple-deep/10 text-sm outline-none transition bg-[#FAF9FD]/40 focus:bg-white">
+                        <textarea name="karakter_anak" x-model="karakter_anak" rows="2" @input="delete errors['karakter_anak']"
+                                  placeholder="Contoh: Pemalu, ceria, aktif, keras kepala..." 
+                                  class="w-full px-4 py-2.5 rounded-lg border border-[#E4D2F5] focus:border-purple-deep focus:ring-4 focus:ring-purple-deep/10 text-sm outline-none transition bg-[#FAF9FD]/40 focus:bg-white"></textarea>
                         <template x-if="errors['karakter_anak']">
                             <p class="text-xs text-rose-600 font-medium" x-text="errors['karakter_anak']"></p>
                         </template>
@@ -811,9 +984,9 @@
                         <label class="block text-sm sm:text-base font-bold text-slate-900">
                             Prestasi Anak
                         </label>
-                        <input type="text" name="prestasi_anak" x-model="prestasi_anak"
-                               placeholder="Prestasi akademik maupun non-akademik (bisa dikosongkan jika tidak ada)" 
-                               class="w-full px-4 py-2.5 rounded-lg border border-[#E4D2F5] focus:border-purple-deep focus:ring-4 focus:ring-purple-deep/10 text-sm outline-none transition bg-[#FAF9FD]/40 focus:bg-white">
+                        <textarea name="prestasi_anak" x-model="prestasi_anak" rows="2"
+                                  placeholder="Prestasi akademik maupun non-akademik (bisa dikosongkan jika tidak ada)" 
+                                  class="w-full px-4 py-2.5 rounded-lg border border-[#E4D2F5] focus:border-purple-deep focus:ring-4 focus:ring-purple-deep/10 text-sm outline-none transition bg-[#FAF9FD]/40 focus:bg-white"></textarea>
                     </div>
 
                     {{-- 16. Ketakutan/Phobia yang Dimiliki Anak --}}
@@ -821,9 +994,9 @@
                         <label class="block text-sm sm:text-base font-bold text-slate-900">
                             Ketakutan/Phobia yang Dimiliki Anak
                         </label>
-                        <input type="text" name="ketakutan_phobia" x-model="ketakutan_phobia"
-                               placeholder="Contoh: Takut gelap, suara petir/keras..." 
-                               class="w-full px-4 py-2.5 rounded-lg border border-[#E4D2F5] focus:border-purple-deep focus:ring-4 focus:ring-purple-deep/10 text-sm outline-none transition bg-[#FAF9FD]/40 focus:bg-white">
+                        <textarea name="ketakutan_phobia" x-model="ketakutan_phobia" rows="2"
+                                  placeholder="Contoh: Takut gelap, suara petir/keras..." 
+                                  class="w-full px-4 py-2.5 rounded-lg border border-[#E4D2F5] focus:border-purple-deep focus:ring-4 focus:ring-purple-deep/10 text-sm outline-none transition bg-[#FAF9FD]/40 focus:bg-white"></textarea>
                     </div>
 
                     {{-- 17. Riwayat Hidup Anak yang Menimbulkan Trauma --}}
@@ -861,10 +1034,13 @@
                 {{-- ============================================================== --}}
                 <div x-show="page === 4" x-cloak class="space-y-4">
                     {{-- Section Header Card --}}
-                    <div class="bg-white rounded-xl border border-[#EDE1FA] shadow-xs p-6">
-                        <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900">GAMBARAN RELASI ANAK</h2>
-                        <p class="text-sm text-slate-500 mt-1">Hubungan dan interaksi anak dengan anggota keluarga dan lingkungan sekitar.</p>
-                    </div>
+                    <div class="bg-gradient-to-r from-purple-deep via-[#4A2F85] to-purple-light rounded-2xl p-6 text-white shadow-md relative overflow-hidden">
+    <div class="absolute -right-8 -bottom-8 w-36 h-36 bg-white/10 rounded-full blur-2xl pointer-events-none"></div>
+    <div class="relative z-10 space-y-1.5">
+<h2 class="text-xl sm:text-2xl font-extrabold text-white">GAMBARAN RELASI ANAK</h2>
+                        <p class="text-sm text-white/90 mt-1">Hubungan dan interaksi anak dengan anggota keluarga dan lingkungan sekitar.</p>
+    </div>
+</div>
 
                     {{-- 19. Gambarkan Relasi Anak Anda dengan Ayah --}}
                     <div id="card_relasi_ayah" class="bg-white rounded-xl border shadow-xs p-5 sm:p-6 space-y-2 transition"
@@ -929,10 +1105,13 @@
                 {{-- ============================================================== --}}
                 <div x-show="page === 5" x-cloak class="space-y-4">
                     {{-- Section Header Card --}}
-                    <div class="bg-white rounded-xl border border-[#EDE1FA] shadow-xs p-6">
-                        <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900">DATA ORANG TUA</h2>
-                        <p class="text-sm text-slate-500 mt-1">Data profil ayah dan ibu dari anak.</p>
-                    </div>
+                    <div class="bg-gradient-to-r from-purple-deep via-[#4A2F85] to-purple-light rounded-2xl p-6 text-white shadow-md relative overflow-hidden">
+    <div class="absolute -right-8 -bottom-8 w-36 h-36 bg-white/10 rounded-full blur-2xl pointer-events-none"></div>
+    <div class="relative z-10 space-y-1.5">
+<h2 class="text-xl sm:text-2xl font-extrabold text-white">DATA ORANG TUA</h2>
+                        <p class="text-sm text-white/90 mt-1">Silakan lengkapi data profil ayah dan ibu dari anak secara lengkap di bawah ini.</p>
+    </div>
+</div>
 
                     {{-- SUB-SECTION: PROFIL AYAH --}}
                     <div class="pt-2">
@@ -959,23 +1138,18 @@
                     </div>
 
                     {{-- 24. Jenis Kelamin Ayah --}}
-                    <div id="card_jenis_kelamin_ayah" class="bg-white rounded-xl border shadow-xs p-5 sm:p-6 space-y-3 transition"
+                    <div id="card_jenis_kelamin_ayah" class="bg-white rounded-xl border shadow-xs p-5 sm:p-6 space-y-2 transition"
                          :class="errors['jenis_kelamin_ayah'] ? 'border-rose-400 bg-rose-50/20' : 'border-[#EDE1FA]'">
                         <label class="block text-sm sm:text-base font-bold text-slate-900">
                             Jenis Kelamin Ayah <span class="text-rose-500">*</span>
                         </label>
-                        <div class="grid grid-cols-2 gap-3">
-                            <label class="p-3 rounded-lg border-2 transition cursor-pointer font-semibold text-sm flex items-center justify-center gap-2"
-                                   :class="jenis_kelamin_ayah === 'Laki-Laki' ? 'border-2 border-purple-deep bg-[#F3EAFB] text-purple-deep ring-2 ring-purple-deep/15 font-semibold' : 'border-[#EDE1FA] text-slate-700 hover:bg-[#FAF9FD] hover:border-purple-light/40'">
-                                <input type="radio" name="jenis_kelamin_ayah" value="Laki-Laki" x-model="jenis_kelamin_ayah" @change="delete errors['jenis_kelamin_ayah']" class="sr-only">
-                                <span>Laki-Laki</span>
-                            </label>
-                            <label class="p-3 rounded-lg border-2 transition cursor-pointer font-semibold text-sm flex items-center justify-center gap-2"
-                                   :class="jenis_kelamin_ayah === 'Perempuan' ? 'border-2 border-purple-deep bg-[#F3EAFB] text-purple-deep ring-2 ring-purple-deep/15 font-semibold' : 'border-[#EDE1FA] text-slate-700 hover:bg-[#FAF9FD] hover:border-purple-light/40'">
-                                <input type="radio" name="jenis_kelamin_ayah" value="Perempuan" x-model="jenis_kelamin_ayah" @change="delete errors['jenis_kelamin_ayah']" class="sr-only">
-                                <span>Perempuan</span>
-                            </label>
-                        </div>
+                        <select name="jenis_kelamin_ayah" x-model="jenis_kelamin_ayah" @change="delete errors['jenis_kelamin_ayah']"
+                                class="w-full px-4 py-2.5 rounded-lg border border-[#E4D2F5] focus:border-purple-deep focus:ring-4 focus:ring-purple-deep/10 text-sm outline-none transition bg-[#FAF9FD]/40 focus:bg-white">
+                            <option value="">-- Pilih Jenis Kelamin --</option>
+                            @foreach(config('form_options.id.gender') as $opt)
+                                <option value="{{ $opt }}">{{ $opt }}</option>
+                            @endforeach
+                        </select>
                         <template x-if="errors['jenis_kelamin_ayah']">
                             <p class="text-xs text-rose-600 font-medium" x-text="errors['jenis_kelamin_ayah']"></p>
                         </template>
@@ -1001,9 +1175,13 @@
                         <label class="block text-sm sm:text-base font-bold text-slate-900">
                             Pendidikan Terakhir Ayah <span class="text-rose-500">*</span>
                         </label>
-                        <input type="text" name="pendidikan_ayah" x-model="pendidikan_ayah" @input="delete errors['pendidikan_ayah']"
-                               placeholder="Contoh: S1 Teknik / SMA" 
-                               class="w-full px-4 py-2.5 rounded-lg border border-[#E4D2F5] focus:border-purple-deep focus:ring-4 focus:ring-purple-deep/10 text-sm outline-none transition bg-[#FAF9FD]/40 focus:bg-white">
+                        <select name="pendidikan_ayah" x-model="pendidikan_ayah" @change="delete errors['pendidikan_ayah']"
+                                class="w-full px-4 py-2.5 rounded-lg border border-[#E4D2F5] focus:border-purple-deep focus:ring-4 focus:ring-purple-deep/10 text-sm outline-none transition bg-[#FAF9FD]/40 focus:bg-white">
+                            <option value="">-- Pilih Pendidikan Terakhir --</option>
+                            @foreach(config('form_options.id.education_adult') as $opt)
+                                <option value="{{ $opt }}">{{ $opt }}</option>
+                            @endforeach
+                        </select>
                         <template x-if="errors['pendidikan_ayah']">
                             <p class="text-xs text-rose-600 font-medium" x-text="errors['pendidikan_ayah']"></p>
                         </template>
@@ -1029,9 +1207,13 @@
                         <label class="block text-sm sm:text-base font-bold text-slate-900">
                             Agama/Kepercayaan Ayah <span class="text-rose-500">*</span>
                         </label>
-                        <input type="text" name="agama_ayah" x-model="agama_ayah" @input="delete errors['agama_ayah']"
-                               placeholder="Agama/kepercayaan ayah" 
-                               class="w-full px-4 py-2.5 rounded-lg border border-[#E4D2F5] focus:border-purple-deep focus:ring-4 focus:ring-purple-deep/10 text-sm outline-none transition bg-[#FAF9FD]/40 focus:bg-white">
+                        <select name="agama_ayah" x-model="agama_ayah" @change="delete errors['agama_ayah']"
+                                class="w-full px-4 py-2.5 rounded-lg border border-[#E4D2F5] focus:border-purple-deep focus:ring-4 focus:ring-purple-deep/10 text-sm outline-none transition bg-[#FAF9FD]/40 focus:bg-white">
+                            <option value="">-- Pilih Agama / Kepercayaan --</option>
+                            @foreach(config('form_options.id.religion') as $opt)
+                                <option value="{{ $opt }}">{{ $opt }}</option>
+                            @endforeach
+                        </select>
                         <template x-if="errors['agama_ayah']">
                             <p class="text-xs text-rose-600 font-medium" x-text="errors['agama_ayah']"></p>
                         </template>
@@ -1062,21 +1244,21 @@
                                 Salin Alamat Anak
                             </button>
                         </div>
-                        <input type="text" name="alamat_ayah" x-model="alamat_ayah" @input="delete errors['alamat_ayah']"
+                        <textarea rows="2" name="alamat_ayah" x-model="alamat_ayah" @input="delete errors['alamat_ayah']"
                                placeholder="Alamat tinggal ayah" 
-                               class="w-full px-4 py-2.5 rounded-lg border border-[#E4D2F5] focus:border-purple-deep focus:ring-4 focus:ring-purple-deep/10 text-sm outline-none transition bg-[#FAF9FD]/40 focus:bg-white">
+                               class="w-full px-4 py-2.5 rounded-lg border border-[#E4D2F5] focus:border-purple-deep focus:ring-4 focus:ring-purple-deep/10 text-sm outline-none transition bg-[#FAF9FD]/40 focus:bg-white"></textarea>
                         <template x-if="errors['alamat_ayah']">
                             <p class="text-xs text-rose-600 font-medium" x-text="errors['alamat_ayah']"></p>
                         </template>
                     </div>
 
-                    {{-- 31. No. Telepon Ayah --}}
+                    {{-- 31. No. Telp/HP Ayah --}}
                     <div id="card_phone_ayah" class="bg-white rounded-xl border shadow-xs p-5 sm:p-6 space-y-2 transition"
                          :class="errors['phone_ayah'] ? 'border-rose-400 bg-rose-50/20' : 'border-[#EDE1FA]'">
                         <label class="block text-sm sm:text-base font-bold text-slate-900">
-                            No. Telepon Ayah <span class="text-rose-500">*</span>
+                            No. Telp/HP Ayah <span class="text-rose-500">*</span>
                         </label>
-                        <input type="text" name="phone_ayah" x-model="phone_ayah" inputmode="numeric" pattern="[0-9]+" title="Hanya boleh diisi angka (0-9)" @input="phone_ayah = $el.value.replace(/[^0-9]/g, ''); $el.value = phone_ayah; delete errors['phone_ayah']" @keydown="if (!/[0-9]/.test($event.key) && !['Backspace', 'Delete', 'ArrowLeft', 'ArrowRight', 'Tab', 'Home', 'End', 'Enter'].includes($event.key) && !$event.ctrlKey && !$event.metaKey) $event.preventDefault()"
+                        <input type="tel" name="phone_ayah" x-model="phone_ayah" inputmode="numeric" pattern="[0-9]+" title="Hanya boleh diisi angka (0-9)" @input="phone_ayah = $el.value.replace(/[^0-9]/g, ''); $el.value = phone_ayah; delete errors['phone_ayah']" @keydown="if (!/[0-9]/.test($event.key) && !['Backspace', 'Delete', 'ArrowLeft', 'ArrowRight', 'Tab', 'Home', 'End', 'Enter'].includes($event.key) && !$event.ctrlKey && !$event.metaKey) $event.preventDefault()"
                                placeholder="08xxxxxxxxxx" 
                                class="w-full px-4 py-2.5 rounded-lg border border-[#E4D2F5] focus:border-purple-deep focus:ring-4 focus:ring-purple-deep/10 text-sm outline-none transition bg-[#FAF9FD]/40 focus:bg-white">
                         <template x-if="errors['phone_ayah']">
@@ -1113,23 +1295,18 @@
                     </div>
 
                     {{-- 34. Status Pernikahan Ayah dengan Ibu --}}
-                    <div id="card_status_nikah_ayah" class="bg-white rounded-xl border shadow-xs p-5 sm:p-6 space-y-3 transition"
+                    <div id="card_status_nikah_ayah" class="bg-white rounded-xl border shadow-xs p-5 sm:p-6 space-y-2 transition"
                          :class="errors['status_nikah_ayah'] ? 'border-rose-400 bg-rose-50/20' : 'border-[#EDE1FA]'">
                         <label class="block text-sm sm:text-base font-bold text-slate-900">
                             Status Pernikahan Ayah dengan Ibu <span class="text-rose-500">*</span>
                         </label>
-                        <div class="grid grid-cols-2 gap-3">
-                            <label class="p-3 rounded-lg border-2 transition cursor-pointer font-semibold text-sm flex items-center justify-center gap-2"
-                                   :class="status_nikah_ayah === 'Menikah' ? 'border-2 border-purple-deep bg-[#F3EAFB] text-purple-deep ring-2 ring-purple-deep/15 font-semibold' : 'border-[#EDE1FA] text-slate-700 hover:bg-[#FAF9FD] hover:border-purple-light/40'">
-                                <input type="radio" name="status_nikah_ayah" value="Menikah" x-model="status_nikah_ayah" @change="delete errors['status_nikah_ayah']" class="sr-only">
-                                <span>Menikah</span>
-                            </label>
-                            <label class="p-3 rounded-lg border-2 transition cursor-pointer font-semibold text-sm flex items-center justify-center gap-2"
-                                   :class="status_nikah_ayah === 'Bercerai' ? 'border-2 border-purple-deep bg-[#F3EAFB] text-purple-deep ring-2 ring-purple-deep/15 font-semibold' : 'border-[#EDE1FA] text-slate-700 hover:bg-[#FAF9FD] hover:border-purple-light/40'">
-                                <input type="radio" name="status_nikah_ayah" value="Bercerai" x-model="status_nikah_ayah" @change="delete errors['status_nikah_ayah']" class="sr-only">
-                                <span>Bercerai</span>
-                            </label>
-                        </div>
+                        <select name="status_nikah_ayah" x-model="status_nikah_ayah" @change="delete errors['status_nikah_ayah']"
+                                class="w-full px-4 py-2.5 rounded-lg border border-[#E4D2F5] focus:border-purple-deep focus:ring-4 focus:ring-purple-deep/10 text-sm outline-none transition bg-[#FAF9FD]/40 focus:bg-white">
+                            <option value="">-- Pilih Status Pernikahan --</option>
+                            @foreach(config('form_options.id.parent_marital_status') as $opt)
+                                <option value="{{ $opt }}">{{ $opt }}</option>
+                            @endforeach
+                        </select>
                         <template x-if="errors['status_nikah_ayah']">
                             <p class="text-xs text-rose-600 font-medium" x-text="errors['status_nikah_ayah']"></p>
                         </template>
@@ -1160,23 +1337,18 @@
                     </div>
 
                     {{-- 36. Jenis Kelamin Ibu --}}
-                    <div id="card_jenis_kelamin_ibu" class="bg-white rounded-xl border shadow-xs p-5 sm:p-6 space-y-3 transition"
+                    <div id="card_jenis_kelamin_ibu" class="bg-white rounded-xl border shadow-xs p-5 sm:p-6 space-y-2 transition"
                          :class="errors['jenis_kelamin_ibu'] ? 'border-rose-400 bg-rose-50/20' : 'border-[#EDE1FA]'">
                         <label class="block text-sm sm:text-base font-bold text-slate-900">
                             Jenis Kelamin Ibu <span class="text-rose-500">*</span>
                         </label>
-                        <div class="grid grid-cols-2 gap-3">
-                            <label class="p-3 rounded-lg border-2 transition cursor-pointer font-semibold text-sm flex items-center justify-center gap-2"
-                                   :class="jenis_kelamin_ibu === 'Laki-Laki' ? 'border-2 border-purple-deep bg-[#F3EAFB] text-purple-deep ring-2 ring-purple-deep/15 font-semibold' : 'border-[#EDE1FA] text-slate-700 hover:bg-[#FAF9FD] hover:border-purple-light/40'">
-                                <input type="radio" name="jenis_kelamin_ibu" value="Laki-Laki" x-model="jenis_kelamin_ibu" @change="delete errors['jenis_kelamin_ibu']" class="sr-only">
-                                <span>Laki-Laki</span>
-                            </label>
-                            <label class="p-3 rounded-lg border-2 transition cursor-pointer font-semibold text-sm flex items-center justify-center gap-2"
-                                   :class="jenis_kelamin_ibu === 'Perempuan' ? 'border-2 border-purple-deep bg-[#F3EAFB] text-purple-deep ring-2 ring-purple-deep/15 font-semibold' : 'border-[#EDE1FA] text-slate-700 hover:bg-[#FAF9FD] hover:border-purple-light/40'">
-                                <input type="radio" name="jenis_kelamin_ibu" value="Perempuan" x-model="jenis_kelamin_ibu" @change="delete errors['jenis_kelamin_ibu']" class="sr-only">
-                                <span>Perempuan</span>
-                            </label>
-                        </div>
+                        <select name="jenis_kelamin_ibu" x-model="jenis_kelamin_ibu" @change="delete errors['jenis_kelamin_ibu']"
+                                class="w-full px-4 py-2.5 rounded-lg border border-[#E4D2F5] focus:border-purple-deep focus:ring-4 focus:ring-purple-deep/10 text-sm outline-none transition bg-[#FAF9FD]/40 focus:bg-white">
+                            <option value="">-- Pilih Jenis Kelamin --</option>
+                            @foreach(config('form_options.id.gender') as $opt)
+                                <option value="{{ $opt }}">{{ $opt }}</option>
+                            @endforeach
+                        </select>
                         <template x-if="errors['jenis_kelamin_ibu']">
                             <p class="text-xs text-rose-600 font-medium" x-text="errors['jenis_kelamin_ibu']"></p>
                         </template>
@@ -1202,9 +1374,13 @@
                         <label class="block text-sm sm:text-base font-bold text-slate-900">
                             Pendidikan Terakhir Ibu <span class="text-rose-500">*</span>
                         </label>
-                        <input type="text" name="pendidikan_ibu" x-model="pendidikan_ibu" @input="delete errors['pendidikan_ibu']"
-                               placeholder="Contoh: S1 / SMA" 
-                               class="w-full px-4 py-2.5 rounded-lg border border-[#E4D2F5] focus:border-purple-deep focus:ring-4 focus:ring-purple-deep/10 text-sm outline-none transition bg-[#FAF9FD]/40 focus:bg-white">
+                        <select name="pendidikan_ibu" x-model="pendidikan_ibu" @change="delete errors['pendidikan_ibu']"
+                                class="w-full px-4 py-2.5 rounded-lg border border-[#E4D2F5] focus:border-purple-deep focus:ring-4 focus:ring-purple-deep/10 text-sm outline-none transition bg-[#FAF9FD]/40 focus:bg-white">
+                            <option value="">-- Pilih Pendidikan Terakhir --</option>
+                            @foreach(config('form_options.id.education_adult') as $opt)
+                                <option value="{{ $opt }}">{{ $opt }}</option>
+                            @endforeach
+                        </select>
                         <template x-if="errors['pendidikan_ibu']">
                             <p class="text-xs text-rose-600 font-medium" x-text="errors['pendidikan_ibu']"></p>
                         </template>
@@ -1230,9 +1406,13 @@
                         <label class="block text-sm sm:text-base font-bold text-slate-900">
                             Agama/Kepercayaan Ibu <span class="text-rose-500">*</span>
                         </label>
-                        <input type="text" name="agama_ibu" x-model="agama_ibu" @input="delete errors['agama_ibu']"
-                               placeholder="Agama/kepercayaan ibu" 
-                               class="w-full px-4 py-2.5 rounded-lg border border-[#E4D2F5] focus:border-purple-deep focus:ring-4 focus:ring-purple-deep/10 text-sm outline-none transition bg-[#FAF9FD]/40 focus:bg-white">
+                        <select name="agama_ibu" x-model="agama_ibu" @change="delete errors['agama_ibu']"
+                                class="w-full px-4 py-2.5 rounded-lg border border-[#E4D2F5] focus:border-purple-deep focus:ring-4 focus:ring-purple-deep/10 text-sm outline-none transition bg-[#FAF9FD]/40 focus:bg-white">
+                            <option value="">-- Pilih Agama / Kepercayaan --</option>
+                            @foreach(config('form_options.id.religion') as $opt)
+                                <option value="{{ $opt }}">{{ $opt }}</option>
+                            @endforeach
+                        </select>
                         <template x-if="errors['agama_ibu']">
                             <p class="text-xs text-rose-600 font-medium" x-text="errors['agama_ibu']"></p>
                         </template>
@@ -1263,21 +1443,21 @@
                                 Salin Alamat Anak
                             </button>
                         </div>
-                        <input type="text" name="alamat_ibu" x-model="alamat_ibu" @input="delete errors['alamat_ibu']"
+                        <textarea rows="2" name="alamat_ibu" x-model="alamat_ibu" @input="delete errors['alamat_ibu']"
                                placeholder="Alamat tinggal ibu" 
-                               class="w-full px-4 py-2.5 rounded-lg border border-[#E4D2F5] focus:border-purple-deep focus:ring-4 focus:ring-purple-deep/10 text-sm outline-none transition bg-[#FAF9FD]/40 focus:bg-white">
+                               class="w-full px-4 py-2.5 rounded-lg border border-[#E4D2F5] focus:border-purple-deep focus:ring-4 focus:ring-purple-deep/10 text-sm outline-none transition bg-[#FAF9FD]/40 focus:bg-white"></textarea>
                         <template x-if="errors['alamat_ibu']">
                             <p class="text-xs text-rose-600 font-medium" x-text="errors['alamat_ibu']"></p>
                         </template>
                     </div>
 
-                    {{-- 43. No. Telepon Ibu --}}
+                    {{-- 43. No. Telp/HP Ibu --}}
                     <div id="card_phone_ibu" class="bg-white rounded-xl border shadow-xs p-5 sm:p-6 space-y-2 transition"
                          :class="errors['phone_ibu'] ? 'border-rose-400 bg-rose-50/20' : 'border-[#EDE1FA]'">
                         <label class="block text-sm sm:text-base font-bold text-slate-900">
-                            No. Telepon Ibu <span class="text-rose-500">*</span>
+                            No. Telp/HP Ibu <span class="text-rose-500">*</span>
                         </label>
-                        <input type="text" name="phone_ibu" x-model="phone_ibu" inputmode="numeric" pattern="[0-9]+" title="Hanya boleh diisi angka (0-9)" @input="phone_ibu = $el.value.replace(/[^0-9]/g, ''); $el.value = phone_ibu; delete errors['phone_ibu']" @keydown="if (!/[0-9]/.test($event.key) && !['Backspace', 'Delete', 'ArrowLeft', 'ArrowRight', 'Tab', 'Home', 'End', 'Enter'].includes($event.key) && !$event.ctrlKey && !$event.metaKey) $event.preventDefault()"
+                        <input type="tel" name="phone_ibu" x-model="phone_ibu" inputmode="numeric" pattern="[0-9]+" title="Hanya boleh diisi angka (0-9)" @input="phone_ibu = $el.value.replace(/[^0-9]/g, ''); $el.value = phone_ibu; delete errors['phone_ibu']" @keydown="if (!/[0-9]/.test($event.key) && !['Backspace', 'Delete', 'ArrowLeft', 'ArrowRight', 'Tab', 'Home', 'End', 'Enter'].includes($event.key) && !$event.ctrlKey && !$event.metaKey) $event.preventDefault()"
                                placeholder="08xxxxxxxxxx" 
                                class="w-full px-4 py-2.5 rounded-lg border border-[#E4D2F5] focus:border-purple-deep focus:ring-4 focus:ring-purple-deep/10 text-sm outline-none transition bg-[#FAF9FD]/40 focus:bg-white">
                         <template x-if="errors['phone_ibu']">
@@ -1314,23 +1494,18 @@
                     </div>
 
                     {{-- 46. Status Pernikahan Ibu dengan Ayah --}}
-                    <div id="card_status_nikah_ibu" class="bg-white rounded-xl border shadow-xs p-5 sm:p-6 space-y-3 transition"
+                    <div id="card_status_nikah_ibu" class="bg-white rounded-xl border shadow-xs p-5 sm:p-6 space-y-2 transition"
                          :class="errors['status_nikah_ibu'] ? 'border-rose-400 bg-rose-50/20' : 'border-[#EDE1FA]'">
                         <label class="block text-sm sm:text-base font-bold text-slate-900">
                             Status Pernikahan Ibu dengan Ayah <span class="text-rose-500">*</span>
                         </label>
-                        <div class="grid grid-cols-2 gap-3">
-                            <label class="p-3 rounded-lg border-2 transition cursor-pointer font-semibold text-sm flex items-center justify-center gap-2"
-                                   :class="status_nikah_ibu === 'Menikah' ? 'border-2 border-purple-deep bg-[#F3EAFB] text-purple-deep ring-2 ring-purple-deep/15 font-semibold' : 'border-[#EDE1FA] text-slate-700 hover:bg-[#FAF9FD] hover:border-purple-light/40'">
-                                <input type="radio" name="status_nikah_ibu" value="Menikah" x-model="status_nikah_ibu" @change="delete errors['status_nikah_ibu']" class="sr-only">
-                                <span>Menikah</span>
-                            </label>
-                            <label class="p-3 rounded-lg border-2 transition cursor-pointer font-semibold text-sm flex items-center justify-center gap-2"
-                                   :class="status_nikah_ibu === 'Bercerai' ? 'border-2 border-purple-deep bg-[#F3EAFB] text-purple-deep ring-2 ring-purple-deep/15 font-semibold' : 'border-[#EDE1FA] text-slate-700 hover:bg-[#FAF9FD] hover:border-purple-light/40'">
-                                <input type="radio" name="status_nikah_ibu" value="Bercerai" x-model="status_nikah_ibu" @change="delete errors['status_nikah_ibu']" class="sr-only">
-                                <span>Bercerai</span>
-                            </label>
-                        </div>
+                        <select name="status_nikah_ibu" x-model="status_nikah_ibu" @change="delete errors['status_nikah_ibu']"
+                                class="w-full px-4 py-2.5 rounded-lg border border-[#E4D2F5] focus:border-purple-deep focus:ring-4 focus:ring-purple-deep/10 text-sm outline-none transition bg-[#FAF9FD]/40 focus:bg-white">
+                            <option value="">-- Pilih Status Pernikahan --</option>
+                            @foreach(config('form_options.id.parent_marital_status') as $opt)
+                                <option value="{{ $opt }}">{{ $opt }}</option>
+                            @endforeach
+                        </select>
                         <template x-if="errors['status_nikah_ibu']">
                             <p class="text-xs text-rose-600 font-medium" x-text="errors['status_nikah_ibu']"></p>
                         </template>
@@ -1353,10 +1528,13 @@
                 {{-- ============================================================== --}}
                 <div x-show="page === 6" x-cloak class="space-y-4">
                     {{-- Section Header Card --}}
-                    <div class="bg-white rounded-xl border border-[#EDE1FA] shadow-xs p-6">
-                        <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900">LAIN-LAIN</h2>
-                        <p class="text-sm text-slate-500 mt-1">Tahap akhir riwayat konseling dan preferensi format layanan.</p>
-                    </div>
+                    <div class="bg-gradient-to-r from-purple-deep via-[#4A2F85] to-purple-light rounded-2xl p-6 text-white shadow-md relative overflow-hidden">
+    <div class="absolute -right-8 -bottom-8 w-36 h-36 bg-white/10 rounded-full blur-2xl pointer-events-none"></div>
+    <div class="relative z-10 space-y-1.5">
+<h2 class="text-xl sm:text-2xl font-extrabold text-white">LAIN-LAIN</h2>
+                        <p class="text-sm text-white/90 mt-1">Tahap akhir riwayat konseling dan preferensi format layanan.</p>
+    </div>
+</div>
 
                     {{-- 47. Pernah Konseling --}}
                     <div id="card_pernah_konseling" class="bg-white rounded-xl border shadow-xs p-5 sm:p-6 space-y-3 transition"
@@ -1368,12 +1546,12 @@
                             <label class="p-3 rounded-lg border-2 transition cursor-pointer font-semibold text-sm flex items-center justify-center gap-2"
                                    :class="pernah_konseling === 'Ya' ? 'border-2 border-purple-deep bg-[#F3EAFB] text-purple-deep ring-2 ring-purple-deep/15 font-semibold' : 'border-[#EDE1FA] text-slate-700 hover:bg-[#FAF9FD] hover:border-purple-light/40'">
                                 <input type="radio" name="pernah_konseling" value="Ya" x-model="pernah_konseling" @change="delete errors['pernah_konseling']" class="sr-only">
-                                <span>Ya, Pernah</span>
+                                <span>Ya</span>
                             </label>
                             <label class="p-3 rounded-lg border-2 transition cursor-pointer font-semibold text-sm flex items-center justify-center gap-2"
                                    :class="pernah_konseling === 'Tidak' ? 'border-2 border-purple-deep bg-[#F3EAFB] text-purple-deep ring-2 ring-purple-deep/15 font-semibold' : 'border-[#EDE1FA] text-slate-700 hover:bg-[#FAF9FD] hover:border-purple-light/40'">
                                 <input type="radio" name="pernah_konseling" value="Tidak" x-model="pernah_konseling" @change="delete errors['pernah_konseling']" class="sr-only">
-                                <span>Tidak Pernah</span>
+                                <span>Tidak</span>
                             </label>
                         </div>
                         <template x-if="errors['pernah_konseling']">
@@ -1382,12 +1560,12 @@
                     </div>
 
                     {{-- 48. Nama Konselor yang Menangani --}}
-                    <div x-show="pernah_konseling === 'Ya'" class="bg-white rounded-xl border border-[#EDE1FA] shadow-xs p-5 sm:p-6 space-y-2">
+                    <div id="card_nama_konselor_lama" class="bg-white rounded-xl border border-[#EDE1FA] shadow-xs p-5 sm:p-6 space-y-2">
                         <label class="block text-sm sm:text-base font-bold text-slate-900">
-                            Nama Konselor yang Menangani
+                            Nama Konselor yang Menangani <span class="text-xs font-normal text-slate-400">(Opsional)</span>
                         </label>
-                        <input type="text" name="nama_konselor_lama" value="{{ old('nama_konselor_lama') }}"
-                               placeholder="Tuliskan nama konselor atau lembaga psikologi sebelumnya" 
+                        <input type="text" name="nama_konselor_lama" x-model="nama_konselor_lama"
+                               placeholder="Tuliskan nama konselor atau lembaga psikologi sebelumnya (kosongkan bila belum pernah)" 
                                class="w-full px-4 py-2.5 rounded-lg border border-[#E4D2F5] focus:border-purple-deep focus:ring-4 focus:ring-purple-deep/10 text-sm outline-none transition bg-[#FAF9FD]/40 focus:bg-white">
                     </div>
 
@@ -1398,41 +1576,16 @@
                             Kontak Darurat yang Bisa Kami Hubungi Terkait dengan Kondisi Anak Anda <span class="text-rose-500">*</span>
                         </label>
                         <p class="text-xs text-slate-500">Tuliskan pula relasinya dengan Anak Anda</p>
-                        <input type="text" name="kontak_darurat" x-model="kontak_darurat" @input="delete errors['kontak_darurat']"
+                        <textarea rows="2" name="kontak_darurat" x-model="kontak_darurat" @input="delete errors['kontak_darurat']"
                                placeholder="Contoh: Budi Santoso (Paman) - 08123456789" 
-                               class="w-full px-4 py-2.5 rounded-lg border border-[#E4D2F5] focus:border-purple-deep focus:ring-4 focus:ring-purple-deep/10 text-sm outline-none transition bg-[#FAF9FD]/40 focus:bg-white">
+                               class="w-full px-4 py-2.5 rounded-lg border border-[#E4D2F5] focus:border-purple-deep focus:ring-4 focus:ring-purple-deep/10 text-sm outline-none transition bg-[#FAF9FD]/40 focus:bg-white"></textarea>
                         <template x-if="errors['kontak_darurat']">
                             <p class="text-xs text-rose-600 font-medium" x-text="errors['kontak_darurat']"></p>
                         </template>
                     </div>
 
                     {{-- 50. Bagaimana Anda Mengetahui Tentang UCPSC? --}}
-                    <div id="card_sumber_info" class="bg-white rounded-xl border shadow-xs p-5 sm:p-6 space-y-3 transition"
-                         :class="errors['sumber_info'] ? 'border-rose-400 bg-rose-50/20' : 'border-[#EDE1FA]'">
-                        <label class="block text-sm sm:text-base font-bold text-slate-900">
-                            Bagaimana Anda Mengetahui Tentang UCPSC? <span class="text-rose-500">*</span>
-                        </label>
-                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                            <label class="p-3.5 rounded-lg border-2 transition cursor-pointer font-semibold text-xs sm:text-sm flex items-center gap-2.5"
-                                   :class="sumber_info === 'Referensi dari Kerabat' ? 'border-2 border-purple-deep bg-[#F3EAFB] text-purple-deep ring-2 ring-purple-deep/15 font-semibold' : 'border-[#EDE1FA] text-slate-700 hover:bg-[#FAF9FD] hover:border-purple-light/40'">
-                                <input type="radio" name="sumber_info" value="Referensi dari Kerabat" x-model="sumber_info" @change="delete errors['sumber_info']" class="text-purple-deep focus:ring-purple-deep">
-                                <span>Referensi dari Kerabat</span>
-                            </label>
-                            <label class="p-3.5 rounded-lg border-2 transition cursor-pointer font-semibold text-xs sm:text-sm flex items-center gap-2.5"
-                                   :class="sumber_info === 'Media Sosial' ? 'border-2 border-purple-deep bg-[#F3EAFB] text-purple-deep ring-2 ring-purple-deep/15 font-semibold' : 'border-[#EDE1FA] text-slate-700 hover:bg-[#FAF9FD] hover:border-purple-light/40'">
-                                <input type="radio" name="sumber_info" value="Media Sosial" x-model="sumber_info" @change="delete errors['sumber_info']" class="text-purple-deep focus:ring-purple-deep">
-                                <span>Media Sosial</span>
-                            </label>
-                            <label class="p-3.5 rounded-lg border-2 transition cursor-pointer font-semibold text-xs sm:text-sm flex items-center gap-2.5"
-                                   :class="sumber_info === 'Website' ? 'border-2 border-purple-deep bg-[#F3EAFB] text-purple-deep ring-2 ring-purple-deep/15 font-semibold' : 'border-[#EDE1FA] text-slate-700 hover:bg-[#FAF9FD] hover:border-purple-light/40'">
-                                <input type="radio" name="sumber_info" value="Website" x-model="sumber_info" @change="delete errors['sumber_info']" class="text-purple-deep focus:ring-purple-deep">
-                                <span>Website</span>
-                            </label>
-                        </div>
-                        <template x-if="errors['sumber_info']">
-                            <p class="text-xs text-rose-600 font-medium" x-text="errors['sumber_info']"></p>
-                        </template>
-                    </div>
+                    @include('public.client-forms.partials.sumber-info-checkbox')
 
                     {{-- 51. Preferensi Proses Konseling --}}
                     <div id="card_preferensi_konseling" class="bg-white rounded-xl border shadow-xs p-5 sm:p-6 space-y-3 transition"

@@ -9,8 +9,11 @@ use App\Models\PaymentTransaction;
 use App\Policies\BookingPolicy;
 use App\Policies\ClientPolicy;
 use App\Services\ActivityLogger;
+use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Foundation\Console\ServeCommand;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -38,43 +41,12 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Client::class, ClientPolicy::class);
         Gate::policy(Booking::class, BookingPolicy::class);
 
-        // Bagikan data untuk modal booking ke komponen booking-modal
-        \Illuminate\Support\Facades\View::composer('components.booking-modal', function ($view) {
-            $clientQuery = \App\Models\Client::with(['clientForms' => fn($q) => $q->latest()])->latest();
-            if (auth()->check() && auth()->user()->isPsikolog()) {
-                $counselorId = (int) (auth()->user()->counselor_id ?? 0);
-                $clientQuery->where(function ($q) use ($counselorId) {
-                    $q->whereHas('bookings', fn ($bq) => $bq->where('counselor_id', $counselorId))
-                      ->orWhereHas('pairings', fn ($pq) => $pq->where('counselor_id', $counselorId))
-                      ->orWhereHas('bookings.candidates', fn ($cq) => $cq->where('assigned_psikolog_id', $counselorId));
-                });
-            }
-            $view->with('clients', $clientQuery->get()->map(function ($client) {
-                $latestForm = $client->clientForms->first();
-                $client->setAttribute('latest_form_type_label', $latestForm ? $latestForm->form_type_label : null);
-                $client->setAttribute('latest_form_date', $latestForm ? ($latestForm->created_at ? $latestForm->created_at->locale('id')->isoFormat('D MMMM Y, HH:mm') : null) : null);
-                $client->setAttribute('latest_form_raw_type', $latestForm ? $latestForm->form_type : null);
+        RateLimiter::for('public-forms', function (Request $request) {
+            return Limit::perMinute(10)->by($request->ip());
+        });
 
-                // Field Biodata Klien lengkap (10 field vertikal)
-                $jobTitle = $client->occupation;
-                if ($jobTitle && str_contains($jobTitle, ' - ')) {
-                    $parts = explode(' - ', $jobTitle);
-                    $jobTitle = trim($parts[0]);
-                }
-                $client->setAttribute('company_name_display', $client->company_name ?? ($client->pic_name ?? '-'));
-                $client->setAttribute('occupation_display', $jobTitle ?: '-');
-                $client->setAttribute('gender_display', $client->gender_label ?: '-');
-                $formattedDob = ($client->birth_place ?? '-') . ($client->dob ? ', ' . $client->dob->locale('id')->isoFormat('D MMMM Y') : '');
-                $client->setAttribute('formatted_dob', $formattedDob ?: '-');
-                $client->setAttribute('education_display', $client->education_label ?? ($client->education ?? '-'));
-                $client->setAttribute('religion_display', $client->religion ?? '-');
-                $client->setAttribute('address_display', $client->address ?? '-');
-
-                return $client;
-            }));
-            $view->with('counselors', \App\Models\Counselor::where('status', 'active')->orderBy('name')->get());
-            $view->with('staffs', \App\Models\User::whereIn('role', ['staff', 'admin'])->orderBy('name')->get());
-            $view->with('companies', \App\Models\Company::where('is_active', true)->orderBy('name')->get());
+        RateLimiter::for('login', function (Request $request) {
+            return Limit::perMinute(10)->by($request->ip());
         });
 
         $this->registerActivityObservers();

@@ -28,9 +28,10 @@ class DatabaseSeederTest extends TestCase
         $this->assertGreaterThanOrEqual(7, User::where('role', 'staff')->count());
         $this->assertTrue(User::where('email', 'ainun@ucpsc.test')->where('role', 'psikolog')->whereNotNull('counselor_id')->exists());
 
-        $this->assertGreaterThanOrEqual(14, Company::count());
-        $this->assertTrue(Company::where('name', 'PT AAA')->exists());
-        $this->assertTrue(Company::where('name', 'PT JJJ')->exists());
+        $this->assertGreaterThanOrEqual(29, Company::count());
+        $this->assertTrue(Company::where('name', 'PT Hanjaya Mandala Sampoerna Tbk')->exists());
+        $this->assertTrue(Company::where('name', 'PT Wings Surya')->exists());
+        $this->assertTrue(Company::where('name', 'PT Indomarco Prismatama (Indomaret)')->exists());
         $this->assertGreaterThanOrEqual(3, Holiday::count());
 
         // Form psikotes publik siap dibooking (antrean Dashboard & Buat Booking Psikotes)

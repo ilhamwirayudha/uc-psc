@@ -92,7 +92,7 @@
                             'gender' => $booking->client->gender_label ?? '-',
                             'dob' => $booking->client->dob ? $booking->client->dob->locale('id')->isoFormat('D MMMM Y') : '-',
                             'birth_place' => $booking->client->birth_place ?? '-',
-                            'religion' => $booking->client->religion ?? '-',
+                            'religion' => $booking->client->religion_label ?? '-',
                             'occupation' => $booking->client->occupation ?? '-',
                             'education' => $booking->client->education_label ?? '-',
                             'marital_status' => $booking->client->marital_status ?? '-',
@@ -275,11 +275,6 @@
                 </tbody>
             </table>
         </div>
-        @if($bookings->hasPages())
-        <div class="px-6 py-4 border-t border-[#EDE1FA]">
-            {{ $bookings->links() }}
-        </div>
-        @endif
     </div>
 
     {{-- ========================================================================= --}}

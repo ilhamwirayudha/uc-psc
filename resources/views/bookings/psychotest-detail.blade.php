@@ -165,19 +165,37 @@
     @endif
 
     {{-- Tabel Pelacakan Progres Per-Kandidat (Sequential Gate) --}}
+    @php
+        $totalCandidatesCount = $booking->candidates->count();
+        $absentCandidatesCount = $booking->candidates->where('attendance_status', 'absen')->count();
+        $billableCandidatesCount = max(0, $totalCandidatesCount - $absentCandidatesCount);
+        $readyBatchDeliveryCount = $booking->candidates->filter(
+            fn ($c) => !$c->isAbsent() && is_null($c->step_kirim_at) && !is_null($c->step_approval_at) && !is_null($c->step_cetak_at)
+        )->count();
+    @endphp
     <div class="glass-card rounded-2xl overflow-hidden">
-        <div class="px-6 py-4 bg-purple-deep/95 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <h3 class="text-base font-bold text-white">Pelacakan Progres Per-Kandidat</h3>
-            <span class="text-xs text-purple-100 font-medium">
-                Skema: {{ $booking->billing_scheme_label }} · Kirim: {{ $booking->delivery_mode_label }} ·
-                Surat Keluar: {{ $booking->requires_outgoing_letter ? 'Wajib' : 'Tidak Perlu' }}
-            </span>
+        <div class="px-6 py-4 bg-white border-b border-[#EDE1FA] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+                <h3 class="text-base font-bold text-purple-deep">Pelacakan Progres Per-Kandidat</h3>
+                <span class="text-xs text-slate-500 font-medium block mt-0.5">
+                    Peserta Ditagih: {{ $billableCandidatesCount }}/{{ $totalCandidatesCount }} hadir{{ $absentCandidatesCount > 0 ? ' (' . $absentCandidatesCount . ' absen tidak ditagih)' : '' }} ·
+                    Skema: {{ $booking->billing_scheme_label }} · Kirim: {{ $booking->delivery_mode_label }} ·
+                    Surat Keluar: {{ $booking->requires_outgoing_letter ? 'Wajib' : 'Tidak Perlu' }}
+                </span>
+            </div>
+            @if($isAdmin && in_array($booking->delivery_mode, ['hardcopy', 'both'], true) && $booking->status !== 'batal')
+                <button type="button"
+                    @click="openResiModal('{{ route('psychotest-bookings.deliver-batch', $booking) }}', 'Seluruh Kandidat Siap Kirim ({{ $readyBatchDeliveryCount }} org — 1 Resi Batch)', '', '')"
+                    class="px-4 py-2 rounded-lg bg-purple-deep hover:bg-purple-deep/90 text-white text-xs font-semibold shadow-xs cursor-pointer whitespace-nowrap shrink-0">
+                    Kirim Batch + Resi ({{ $readyBatchDeliveryCount }} siap)
+                </button>
+            @endif
         </div>
 
         <div class="overflow-x-auto custom-scrollbar">
             <table class="w-full text-sm font-medium">
                 <thead>
-                    <tr class="bg-slate-50 text-black font-semibold select-none border-b border-[#EDE1FA]">
+                    <tr class="bg-purple-deep/95 text-white font-semibold select-none border-b border-purple-900/30">
                         <th class="px-4 py-3.5 text-left font-semibold whitespace-nowrap">Kandidat</th>
                         <th class="px-4 py-3.5 text-left font-semibold whitespace-nowrap">Kehadiran</th>
                         <th class="px-4 py-3.5 text-left font-semibold whitespace-nowrap">Psikolog &amp; SLA</th>
@@ -188,11 +206,11 @@
                         <th class="px-3 py-3.5 text-center font-semibold whitespace-nowrap">Surat Keluar</th>
                         <th class="px-3 py-3.5 text-center font-semibold whitespace-nowrap">Draft HPP</th>
                         <th class="px-3 py-3.5 text-center font-semibold whitespace-nowrap">Editing</th>
-                        <th class="px-3 py-3.5 text-center font-semibold whitespace-nowrap">Cetak</th>
                         <th class="px-3 py-3.5 text-center font-semibold whitespace-nowrap">Approval</th>
                         @if($booking->delivery_mode === 'both')
                             <th class="px-3 py-3.5 text-center font-semibold whitespace-nowrap">Softcopy</th>
                         @endif
+                        <th class="px-3 py-3.5 text-center font-semibold whitespace-nowrap">Cetak</th>
                         <th class="px-3 py-3.5 text-center font-semibold whitespace-nowrap">{{ $booking->delivery_mode === 'both' ? 'Kirim (Hardcopy & Invoice)' : 'Kirim' }}</th>
                     </tr>
                 </thead>
@@ -207,8 +225,8 @@
                                 'surat_keluar' => ['applicable' => (bool) $booking->requires_outgoing_letter, 'at' => $cand->step_surat_keluar_at],
                                 'draft_hpp' => ['applicable' => true, 'at' => $cand->step_draft_hpp_at],
                                 'editing' => ['applicable' => true, 'at' => $cand->step_editing_at],
-                                'cetak' => ['applicable' => in_array($booking->delivery_mode, ['hardcopy', 'both'], true), 'at' => $cand->step_cetak_at],
                                 'approval' => ['applicable' => true, 'at' => $cand->step_approval_at],
+                                'cetak' => ['applicable' => in_array($booking->delivery_mode, ['hardcopy', 'both'], true), 'at' => $cand->step_cetak_at],
                                 'kirim' => ['applicable' => true, 'at' => $cand->step_kirim_at],
                             ];
                         @endphp
@@ -253,14 +271,14 @@
                             </td>
 
                             @foreach($steps as $stepKey => $stepMeta)
-                                @if($stepKey === 'kirim' && $booking->delivery_mode === 'both')
+                                @if($stepKey === 'cetak' && $booking->delivery_mode === 'both')
                                     <td class="px-3 py-3.5 text-center whitespace-nowrap">
                                         @if($cand->isAbsent())
                                             <span class="text-slate-400 text-xs font-medium">-</span>
                                         @elseif($isAdmin)
                                             <form method="POST" action="{{ route('psychotest-bookings.candidate.softcopy-sent', [$booking, $cand]) }}">
                                                 @csrf
-                                                <button type="submit" class="px-2.5 py-1 rounded-lg {{ $cand->softcopy_sent_at ? 'bg-purple-deep text-white' : 'bg-white border border-[#D9C2F0] text-black hover:text-purple-deep' }} text-xs font-medium cursor-pointer" title="Centang jika Softcopy sudah dikirim via email (tanggal kirim final tetap mengikuti Hardcopy + Invoice)">
+                                                <button type="submit" class="px-2.5 py-1 rounded-lg {{ $cand->softcopy_sent_at ? 'bg-purple-deep text-white' : 'bg-white border border-[#D9C2F0] text-black hover:text-purple-deep' }} text-xs font-medium cursor-pointer" title="Centang jika Softcopy sudah dikirim via email setelah Approval (tanggal kirim final tetap mengikuti Hardcopy + Invoice)">
                                                     {{ $cand->softcopy_sent_at ? '✓' : 'Centang' }}
                                                 </button>
                                             </form>
@@ -317,7 +335,7 @@
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {{-- Card A: Jadwal & Pengiriman --}}
         <div class="glass-card rounded-2xl overflow-hidden">
-            <div class="px-6 py-4 bg-purple-deep flex items-center justify-between text-white">
+            <div class="px-6 py-4 bg-purple-deep/95 flex items-center justify-between text-white">
                 <h3 class="text-base font-semibold">Jadwal &amp; Pengiriman Laporan</h3>
                 @if($isAdmin)
                     <div class="flex items-center gap-2">
@@ -428,7 +446,7 @@
 
         {{-- Card B: Invoice, Nominal Final UC Finance, & Bukti Bayar --}}
         <div class="glass-card rounded-2xl overflow-hidden">
-            <div class="px-6 py-4 bg-purple-deep flex items-center justify-between text-white">
+            <div class="px-6 py-4 bg-purple-deep/95 flex items-center justify-between text-white">
                 <h3 class="text-base font-semibold">Nota &amp; Pembayaran UC Finance</h3>
                 @if($isAdmin)
                     <div class="flex items-center gap-2">
@@ -440,10 +458,11 @@
             <div class="p-6">
                 <div x-show="!editFinance" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                        <span class="text-xs font-medium text-slate-500 mb-1 block">Harga Dasar Pricelist (Sebelum Pajak)</span>
+                        <span class="text-xs font-medium text-slate-500 mb-1 block">Harga Dasar Pricelist (Peserta Hadir, Sebelum Pajak)</span>
                         <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black">
-                            {{ $booking->price ? 'Rp ' . number_format((float) $booking->price, 0, ',', '.') : '-' }}
+                            {{ $booking->price !== null ? 'Rp ' . number_format((float) $booking->price, 0, ',', '.') : '-' }}
                         </div>
+                        <p class="text-[11px] font-medium text-slate-500 mt-1">Otomatis menghitung peserta hadir saja; peserta absen tidak ditagihkan.</p>
                     </div>
                     <div>
                         <span class="text-xs font-medium text-slate-500 mb-1 block">Nominal Final UC Finance</span>
@@ -536,7 +555,7 @@
 
     {{-- Card C: Ringkasan & Edit Penugasan 5 Peran --}}
     <div class="glass-card rounded-2xl overflow-hidden">
-        <div class="px-6 py-4 bg-purple-deep flex items-center justify-between text-white">
+        <div class="px-6 py-4 bg-purple-deep/95 flex items-center justify-between text-white">
             <h3 class="text-base font-semibold">Penugasan Tim 5 Peran (Sinkron ke Kelola Penugasan)</h3>
             @if($isAdmin)
                 <div class="flex items-center gap-2">
@@ -617,7 +636,7 @@
                     <div class="overflow-x-auto border border-slate-200 rounded-xl">
                         <table class="w-full text-sm font-medium">
                             <thead>
-                                <tr class="bg-slate-50 text-black font-semibold border-b border-slate-200">
+                                <tr class="bg-purple-deep/95 text-white font-semibold select-none border-b border-purple-900/30">
                                     <th class="px-4 py-3 text-left font-semibold">Kandidat</th>
                                     @if(!$booking->isSpecialNonIndustri())
                                         <th class="px-4 py-3 text-left font-semibold">Psikolog</th>
@@ -677,7 +696,7 @@
         <div class="fixed inset-0 bg-[#1F0E38]/50 backdrop-blur-md"></div>
         <div class="flex min-h-full items-center justify-center p-4">
             <div class="relative w-full max-w-md rounded-2xl bg-white shadow-[0_30px_70px_rgba(74,35,128,0.2)] overflow-hidden">
-                <div class="px-6 py-4 bg-purple-deep flex items-center justify-between text-white">
+                <div class="px-6 py-4 bg-purple-deep/95 flex items-center justify-between text-white">
                     <h3 class="text-base font-semibold">Konfirmasi Kirim &amp; Nomor Resi</h3>
                     <button type="button" @click="resiModalOpen = false" class="p-1 rounded-lg text-white/80 hover:text-white hover:bg-white/15 cursor-pointer">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
@@ -718,7 +737,7 @@
         <div class="fixed inset-0 bg-[#1F0E38]/50 backdrop-blur-md"></div>
         <div class="flex min-h-full items-center justify-center p-4">
             <div class="relative w-full max-w-md rounded-2xl bg-white shadow-[0_30px_70px_rgba(74,35,128,0.2)] overflow-hidden">
-                <div class="px-6 py-4 bg-purple-deep flex items-center justify-between text-white">
+                <div class="px-6 py-4 bg-purple-deep/95 flex items-center justify-between text-white">
                     <h3 class="text-base font-semibold">Perubahan Belum Disimpan</h3>
                     <button type="button" @click="unsavedModalOpen = false" class="p-1 rounded-lg text-white/80 hover:text-white hover:bg-white/15 cursor-pointer">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>

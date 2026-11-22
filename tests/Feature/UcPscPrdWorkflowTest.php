@@ -106,6 +106,7 @@ class UcPscPrdWorkflowTest extends TestCase
             'alamat_sekarang' => 'Jl. CitraLand No. 1',
             'asal_kota' => 'Surabaya',
             'phone' => '081234567890',
+            'email' => 'ananda.tama@ucpsc.test',
             'agama' => 'Islam',
             'suku_bangsa' => 'Jawa',
             'pendidikan_terakhir' => 'S1',
@@ -134,6 +135,7 @@ class UcPscPrdWorkflowTest extends TestCase
             'urutan_kelahiran' => '1 dari 1',
             'alamat' => 'Jl. Raya Darmo',
             'phone' => '081299998888',
+            'email' => 'bintang.ramadan@ucpsc.test',
             'agama' => 'Islam',
             'suku_bangsa' => 'Jawa',
             'pendidikan_terakhir' => 'S1',
@@ -244,25 +246,7 @@ class UcPscPrdWorkflowTest extends TestCase
             'booking_status' => 'belum_dibooking',
         ]);
 
-        // 1. Cek validasi anti-bentrok KILAT (>1 kilat ke psikolog yang sama)
-        $badResp = $this->post(route('psychotest-bookings.store'), [
-            'mode' => 'industri',
-            'company_id' => $company->id,
-            'tanggal_dijadwalkan' => '2026-09-15',
-            'session_type' => 'online',
-            'billing_scheme' => 'v',
-            'delivery_mode' => 'softcopy',
-            'items' => [
-                ['service_tier' => 'industri', 'service_package_key' => 'long_staf_kerja_sama', 'quantity' => 2],
-            ],
-            'candidates' => [
-                ['client_form_id' => $f1->id, 'candidate_name' => 'Kandidat Kilat', 'service_item_index' => 0, 'is_kilat' => 1, 'assigned_psikolog_id' => $u['counselor1']->id, 'assigned_editor_id' => $u['editor']->id],
-                ['client_form_id' => $f2->id, 'candidate_name' => 'Kandidat Reguler', 'service_item_index' => 0, 'is_kilat' => 1, 'assigned_psikolog_id' => $u['counselor1']->id, 'assigned_editor_id' => $u['editor']->id],
-            ],
-        ]);
-        $badResp->assertSessionHasErrors('candidates');
-
-        // 2. Buat booking valid (1 KILAT + 1 NON-KILAT dipegang Sasa pada Selasa 15 Sep 2026)
+        // 1. Buat booking valid (1 KILAT + 1 NON-KILAT dipegang Sasa pada Selasa 15 Sep 2026)
         $okResp = $this->post(route('psychotest-bookings.store'), [
             'mode' => 'industri',
             'company_id' => $company->id,
@@ -411,7 +395,8 @@ class UcPscPrdWorkflowTest extends TestCase
 
         $this->assertNull($candA->fresh()->psychologist_deadline_date);
         $this->assertEquals('2026-09-16', $candB->fresh()->psychologist_deadline_date->format('Y-m-d'));
-        $this->assertEquals(1200000.0, (float) $booking->fresh()->price);
+        // Q4: Peserta absen tidak ditagih -> hanya 1 dari 2 peserta hadir yang dihitung (600.000)
+        $this->assertEquals(600000.0, (float) $booking->fresh()->price);
 
         // Rekap bulanan R menampilkan booking ini
         $this->get(route('psychotest-bookings.monthly-recap', ['month' => '2026-09', 'scheme' => 'R']))
@@ -494,10 +479,10 @@ class UcPscPrdWorkflowTest extends TestCase
         $this->actingAs($u['editor']);
         $this->post(route('psychotest-bookings.candidate.step', [$khususBooking, $cand]), ['step' => 'editing'])->assertSessionHas('success');
         $this->actingAs($u['admin']);
-        // Approval sebelum Cetak ditolak untuk Hardcopy
-        $this->post(route('psychotest-bookings.candidate.step', [$khususBooking, $cand]), ['step' => 'approval'])->assertSessionHas('error');
-        $this->post(route('psychotest-bookings.candidate.step', [$khususBooking, $cand]), ['step' => 'cetak'])->assertSessionHas('success');
+        // Q1: Cetak sebelum Approval ditolak untuk Hardcopy -> wajib Approval dulu baru Cetak
+        $this->post(route('psychotest-bookings.candidate.step', [$khususBooking, $cand]), ['step' => 'cetak'])->assertSessionHas('error');
         $this->post(route('psychotest-bookings.candidate.step', [$khususBooking, $cand]), ['step' => 'approval'])->assertSessionHas('success');
+        $this->post(route('psychotest-bookings.candidate.step', [$khususBooking, $cand]), ['step' => 'cetak'])->assertSessionHas('success');
 
         // Kirim tanpa No. Resi ditolak untuk Hardcopy
         $this->post(route('psychotest-bookings.candidate.step', [$khususBooking, $cand]), ['step' => 'kirim'])->assertSessionHas('error');
@@ -553,6 +538,7 @@ class UcPscPrdWorkflowTest extends TestCase
             'alamat_sekarang' => 'Jl. Raya Industri',
             'asal_kota' => 'Surabaya',
             'phone' => '081233445566',
+            'email' => 'karyawan.industri@ucpsc.test',
             'agama' => 'Islam',
             'suku_bangsa' => 'Jawa',
             'status_perkawinan' => 'Belum Menikah',
@@ -1093,7 +1079,7 @@ class UcPscPrdWorkflowTest extends TestCase
             'email' => 'second@ucpsc.test',
             'religion' => 'Islam',
             'ethnicity' => 'Javanese',
-            'last_education' => "Bachelor's Degree (S1)",
+            'last_education' => "Bachelor's Degree",
             'school_history' => 'Universitas Ciputra',
             'strengths_weaknesses' => 'Organized and analytical',
             'dream_job' => 'Product Lead',
@@ -1131,6 +1117,7 @@ class UcPscPrdWorkflowTest extends TestCase
             'assigned_psikolog_id' => $u['counselor1']->id,
         ]);
 
+        // Q2: 1 psikolog diperbolehkan memegang lebih dari 1 kandidat KILAT pada tanggal yang sama
         $this->post(route('bookings.store'), [
             'client_id' => $otherClient->id,
             'kategori' => 'psikotes',
@@ -1139,7 +1126,7 @@ class UcPscPrdWorkflowTest extends TestCase
             'counselor_id' => $u['counselor1']->id,
             'is_kilat' => 1,
             'status' => 'baru',
-        ])->assertSessionHasErrors('counselor_id');
+        ])->assertRedirect();
 
         // 11. Validasi jumlah kandidat per-item paket campuran pada PsychotestBookingController::store()
         $this->post(route('psychotest-bookings.store'), [
@@ -1441,6 +1428,7 @@ class UcPscPrdWorkflowTest extends TestCase
             'alamat_sekarang' => 'Jl. Dharmahusada No. 10',
             'asal_kota' => 'Surabaya',
             'phone' => '081900001122',
+            'email' => 'budi.lama@ucpsc.test',
             'agama' => 'Islam',
             'suku_bangsa' => 'Jawa',
             'pendidikan_terakhir' => 'S1',
@@ -1485,7 +1473,8 @@ class UcPscPrdWorkflowTest extends TestCase
         $this->actingAs($u['admin']);
 
         // Search Daftar Klien (tanpa kolom city yang di-drop), edit klien (tanpa country/province/city), & akses non-AJAX client-forms.show
-        $this->get(route('clients.index', ['search' => 'Surabaya']))->assertStatus(200)->assertSee('Budi Santoso');
+        $this->get(route('clients.index', ['search' => 'Dharmahusada']))->assertStatus(200)->assertSee('Budi Santoso')->assertDontSee('John Expat');
+        $this->get(route('clients.index', ['search' => 'Surabaya']))->assertStatus(200)->assertSee('John Expat');
         $this->put(route('clients.update', $existingClient), [
             'name' => 'Budi Santoso Updated',
             'phone' => '081900001122',
@@ -1802,12 +1791,18 @@ class UcPscPrdWorkflowTest extends TestCase
             ->assertStatus(403);
         $this->assertNull($bothCand->fresh()->kilat_sent_at);
 
-        // Q9: Order 'both' -> centang Softcopy terpisah setelah Editing, status batch tetap 'baru' sampai Kirim Hardcopy + Resi
+        // Q1 & Q9: Order 'both' -> Softcopy & Cetak ditolak sebelum Approval; setelah Approval centang Softcopy (batch tetap 'baru'), lalu Cetak, lalu Kirim Batch 1 Resi
         $this->actingAs($u['admin']);
-        foreach (['psikotes', 'skoring', 'draft_hpp', 'editing', 'cetak', 'approval'] as $step) {
+        foreach (['psikotes', 'skoring', 'draft_hpp', 'editing'] as $step) {
             $this->post(route('psychotest-bookings.candidate.step', [$bothBooking, $bothCand]), ['step' => $step])
                 ->assertSessionHas('success');
         }
+        $this->post(route('psychotest-bookings.candidate.softcopy-sent', [$bothBooking, $bothCand]))
+            ->assertSessionHas('error');
+        $this->post(route('psychotest-bookings.candidate.step', [$bothBooking, $bothCand]), ['step' => 'cetak'])
+            ->assertSessionHas('error');
+        $this->post(route('psychotest-bookings.candidate.step', [$bothBooking, $bothCand]), ['step' => 'approval'])
+            ->assertSessionHas('success');
         $this->post(route('psychotest-bookings.candidate.softcopy-sent', [$bothBooking, $bothCand]))
             ->assertSessionHas('success');
         $bothCand->refresh();
@@ -1815,15 +1810,85 @@ class UcPscPrdWorkflowTest extends TestCase
         $this->assertNull($bothCand->step_kirim_at);
         $this->assertEquals('baru', $bothBooking->fresh()->status);
 
-        $this->post(route('psychotest-bookings.candidate.step', [$bothBooking, $bothCand]), [
-            'step' => 'kirim',
+        $this->post(route('psychotest-bookings.candidate.step', [$bothBooking, $bothCand]), ['step' => 'cetak'])
+            ->assertSessionHas('success');
+
+        // Q6: Kirim Batch + 1 Resi sekaligus untuk seluruh kandidat siap kirim
+        $this->post(route('psychotest-bookings.deliver-batch', $bothBooking), [
             'resi_date' => '2026-11-23',
             'resi_number' => 'INV-RESI-001',
         ])->assertSessionHas('success');
         $bothCand->refresh();
         $this->assertNotNull($bothCand->step_kirim_at);
         $this->assertEquals('2026-11-23', $bothCand->resi_date->format('Y-m-d'));
+        $this->assertEquals('INV-RESI-001', $bothCand->resi_number);
         $this->assertEquals('selesai', $bothBooking->fresh()->status);
+
+        // Q2, Q4, Q5, Q8: Multi-KILAT di 1 psikolog, peserta absen mengurangi harga, konseling HCM (I) masuk Rekap Bulanan & Export .xlsx valid
+        $multiKilatResp = $this->post(route('psychotest-bookings.store'), [
+            'mode' => 'industri',
+            'company_id' => $company->id,
+            'tanggal_dijadwalkan' => '2026-11-25',
+            'session_type' => 'online',
+            'billing_scheme' => 'R',
+            'delivery_mode' => 'softcopy',
+            'items' => [
+                ['service_tier' => 'industri', 'service_package_key' => 'long_staf_kerja_sama', 'quantity' => 2],
+            ],
+            'candidates' => [
+                ['candidate_name' => 'Kilat Multi 1', 'target_position' => 'QC Staff / Production Staff', 'service_item_index' => 0, 'is_kilat' => 1, 'assigned_psikolog_id' => $u['counselor1']->id],
+                ['candidate_name' => 'Kilat Multi 2', 'target_position' => 'Admin Staff', 'service_item_index' => 0, 'is_kilat' => 1, 'assigned_psikolog_id' => $u['counselor1']->id],
+            ],
+        ]);
+        $multiKilatResp->assertRedirect();
+        $multiKilatBooking = Booking::whereDate('tanggal_dijadwalkan', '2026-11-25')->firstOrFail();
+        $this->assertEquals(1200000.0, (float) $multiKilatBooking->price);
+
+        $mkCand2 = $multiKilatBooking->candidates()->where('candidate_name', 'Kilat Multi 2')->firstOrFail();
+        $this->post(route('psychotest-bookings.candidate.attendance', [$multiKilatBooking, $mkCand2]), [
+            'attendance_status' => 'absen',
+        ])->assertSessionHas('success');
+        $this->assertEquals(600000.0, (float) $multiKilatBooking->fresh()->price);
+
+        $hcmClient = Client::create(['name' => 'Karyawan UC HCM', 'jenis' => 'individu', 'phone' => '081500009999']);
+        $hcmCounseling = Booking::create([
+            'client_id' => $hcmClient->id,
+            'counselor_id' => $u['counselor1']->id,
+            'kategori' => 'konseling',
+            'service_package_name' => 'Konseling Pro - Offline - WNI - Kerja Sama',
+            'price' => 450000,
+            'billing_scheme' => 'I',
+            'tanggal_booking_dibuat' => '2026-11-18',
+            'tanggal_dijadwalkan' => '2026-11-26',
+            'status' => 'terjadwal_gocal',
+            'payment_workflow_status' => 'draft_ke_finance',
+        ]);
+
+        // Konseling berkode I & rincian nama per-kandidat perusahaan tampil di Rekap Bulanan & Export Excel (.xlsx) valid
+        $this->get(route('psychotest-bookings.monthly-recap', ['month' => '2026-11']))
+            ->assertStatus(200)
+            ->assertSee('Karyawan UC HCM')
+            ->assertSee('PT Surat Pengantar Jaya')
+            ->assertSee('Kilat Multi 1')
+            ->assertSee('Kilat Multi 2');
+
+        $xlsxResp = $this->get(route('psychotest-bookings.monthly-recap.export', ['month' => '2026-11']));
+        $xlsxResp->assertStatus(200);
+        $this->assertStringContainsString('spreadsheetml.sheet', (string) $xlsxResp->headers->get('Content-Type'));
+        $xlsxBinary = (string) $xlsxResp->getContent();
+        $this->assertStringStartsWith('PK', $xlsxBinary);
+
+        $tmpXlsx = tempnam(sys_get_temp_dir(), 'test_ucpsc_xlsx_');
+        file_put_contents($tmpXlsx, $xlsxBinary);
+        $zip = new \ZipArchive();
+        $this->assertTrue($zip->open($tmpXlsx) === true);
+        $sheetXml = (string) $zip->getFromName('xl/worksheets/sheet1.xml');
+        $zip->close();
+        @unlink($tmpXlsx);
+
+        $this->assertStringContainsString('Kilat Multi 1', $sheetXml);
+        $this->assertStringContainsString('Kilat Multi 2', $sheetXml);
+        $this->assertStringContainsString('Karyawan UC HCM', $sheetXml);
 
         // Q11: Reschedule < 24 jam oleh pihak Psikolog tidak menghanguskan pembayaran
         $psychReschedBooking = Booking::create([
@@ -1891,5 +1956,860 @@ class UcPscPrdWorkflowTest extends TestCase
         $this->assertEquals(90, $otBooking->overtime_minutes);
         $this->assertEquals(2, $otBooking->overtime_units);
         $this->assertEquals(1050000.0, $otBooking->overtime_total_amount);
+    }
+
+    public function test_public_forms_require_email_block_honeypot_enforce_rate_limit_and_prevent_ticket_leak(): void
+    {
+        $publicGetRoutes = [
+            'public.client-form.anak',
+            'public.client-form.dewasa',
+            'public.client-form.pra-nikah',
+            'public.client-form.pernikahan',
+            'public.client-form.biography-en',
+            'public.client-form.non-industri',
+            'public.client-form.industri',
+        ];
+
+        foreach ($publicGetRoutes as $routeName) {
+            $resp = $this->get(route($routeName));
+            $resp->assertStatus(200)
+                ->assertHeader('X-Robots-Tag', 'noindex, nofollow, noarchive')
+                ->assertHeader('X-Frame-Options', 'DENY')
+                ->assertSee('name="email"', false)
+                ->assertSee('name="website_url"', false);
+        }
+
+        // 1. Seluruh 7 endpoint POST wajib email valid (gunakan IP berbeda agar tidak menyentuh rate limit di bagian ini)
+        $postRoutes = [
+            'public.client-form.anak.store',
+            'public.client-form.dewasa.store',
+            'public.client-form.pra-nikah.store',
+            'public.client-form.pernikahan.store',
+            'public.client-form.biography-en.store',
+            'public.client-form.non-industri.store',
+            'public.client-form.industri.store',
+        ];
+
+        foreach ($postRoutes as $idx => $storeRoute) {
+            $this->withServerVariables(['REMOTE_ADDR' => '10.0.0.' . ($idx + 1)])
+                ->post(route($storeRoute), [
+                    'consent_agree' => 'Setuju',
+                    'email' => 'bukan-format-email',
+                ])
+                ->assertSessionHasErrors('email');
+        }
+
+        // 2. Honeypot terisi => langsung ditolak 422 tanpa menyimpan data
+        $this->withServerVariables(['REMOTE_ADDR' => '10.0.1.1'])
+            ->post(route('public.client-form.anak.store'), [
+                'consent_agree' => 'Setuju',
+                'nama_lengkap' => 'Bot Spam',
+                'email' => 'bot@spam.test',
+                'website_url' => 'https://spam.example.com',
+            ])
+            ->assertStatus(422);
+        $this->assertEquals(0, ClientForm::count());
+
+        // 3. Submit formulir Anak dengan email valid menyimpan email ternormalisasi ke Client & ClientForm.answers
+        $anakResp = $this->withServerVariables(['REMOTE_ADDR' => '10.0.2.1'])
+            ->post(route('public.client-form.anak.store'), [
+                'consent_agree' => 'Setuju',
+                'nama_lengkap' => 'Raka Pratama',
+                'jenis_kelamin' => 'Laki-Laki',
+                'tempat_lahir' => 'Surabaya',
+                'tanggal_lahir' => '2016-05-12',
+                'urutan_kelahiran' => '1 dari 2',
+                'alamat' => 'Jl. CitraLand Utara 12',
+                'phone' => '081277778888',
+                'email' => '  Ortu.Raka@Example.COM ',
+                'agama' => 'Islam',
+                'suku_bangsa' => 'Jawa',
+                'pendidikan_terakhir' => 'SD Kelas 4',
+                'status_pernikahan_ortu' => 'Menikah',
+                'alasan_konseling' => 'Fokus belajar',
+                'kondisi_anak_saat_ini' => 'Aktif',
+                'hal_ingin_ditingkatkan' => 'Konsentrasi',
+                'karakter_anak' => 'Ceria',
+                'relasi_ayah' => 'Dekat',
+                'relasi_ibu' => 'Dekat',
+                'nama_ayah' => 'Budi Pratama',
+                'jenis_kelamin_ayah' => 'Laki-Laki',
+                'usia_ayah' => '40',
+                'pendidikan_ayah' => 'S1',
+                'pekerjaan_ayah' => 'Wiraswasta',
+                'agama_ayah' => 'Islam',
+                'urutan_kelahiran_ayah' => '1 dari 2',
+                'alamat_ayah' => 'Jl. CitraLand Utara 12',
+                'phone_ayah' => '081277778801',
+                'pernikahan_ayah_ke' => '1',
+                'jumlah_anak_ayah' => '2',
+                'status_nikah_ayah' => 'Menikah',
+                'nama_ibu' => 'Siti Pratama',
+                'jenis_kelamin_ibu' => 'Perempuan',
+                'usia_ibu' => '38',
+                'pendidikan_ibu' => 'S1',
+                'pekerjaan_ibu' => 'Ibu Rumah Tangga',
+                'agama_ibu' => 'Islam',
+                'urutan_kelahiran_ibu' => '2 dari 3',
+                'alamat_ibu' => 'Jl. CitraLand Utara 12',
+                'phone_ibu' => '081277778802',
+                'pernikahan_ibu_ke' => '1',
+                'jumlah_anak_ibu' => '2',
+                'status_nikah_ibu' => 'Menikah',
+                'pernah_konseling' => 'Tidak',
+                'kontak_darurat' => 'Budi 081277778801',
+                'sumber_info' => 'Instagram',
+                'preferensi_konseling' => 'Offline di UCPSC',
+            ]);
+        $anakResp->assertRedirect();
+
+        $anakForm = ClientForm::where('form_type', 'anak')->firstOrFail();
+        $this->assertEquals('ortu.raka@example.com', $anakForm->client->email);
+        $this->assertArrayNotHasKey('website_url', $anakForm->answers);
+
+        // 4. Proteksi /daftar/sukses: tidak membocorkan data pendaftar terakhir, 404 untuk tiket palsu,
+        //    serta halaman sukses tetap bertahan saat refresh / reopen (termasuk jika file session tertimpa polling paralel)
+        //    hingga klik Isi Baru (?baru=1) atau Tutup
+        $anakResp->assertCookie('ucpsc_completed_forms');
+        $completedCookieVal = json_encode(['anak' => $anakForm->ticket_number]);
+
+        $this->get(route('public.client-form.success', ['ticket' => $anakForm->ticket_number]))
+            ->assertStatus(200)
+            ->assertSee('Raka Pratama')
+            ->assertSee($anakForm->ticket_number)
+            ->assertDontSee('Langkah Selanjutnya')
+            ->assertDontSee('Admin UC PSC akan menghubungi');
+
+        // Simulasi file session tertimpa request paralel (session kosong, cookie HttpOnly terenkripsi tetap ada):
+        // Refresh nota sukses & buka ulang URL form harus tetap mempertahankan nota sukses!
+        $this->flushSession();
+        $this->withCookie('ucpsc_completed_forms', $completedCookieVal)
+            ->get(route('public.client-form.success', ['ticket' => $anakForm->ticket_number]))
+            ->assertStatus(200)
+            ->assertSee('Raka Pratama')
+            ->assertSee($anakForm->ticket_number);
+
+        // Reopen / back ke halaman form Anak masih diarahkan kembali ke halaman sukses
+        $this->get(route('public.client-form.anak'))
+            ->assertStatus(302)
+            ->assertRedirect(route('public.client-form.success', ['ticket' => $anakForm->ticket_number]));
+
+        // Klik "Ya, Isi Baru" (?baru=1) melepas kunci sesi & meng-expire cookie lalu membuka form kosong
+        $this->get(route('public.client-form.anak', ['baru' => 1]))
+            ->assertStatus(200)
+            ->assertCookieExpired('ucpsc_completed_forms')
+            ->assertSee('name="email"', false);
+
+        // Pengunjung lain tanpa sesi & tanpa cookie tidak boleh melihat tiket visitor sebelumnya
+        $this->flushSession();
+        $this->defaultCookies = [];
+        $this->get(route('public.client-form.success', ['ticket' => $anakForm->ticket_number]))
+            ->assertStatus(302)
+            ->assertRedirect(route('public.client-form.anak'));
+
+        // Set ulang sesi selesai, lalu klik "Tutup" (POST clear-completed) melepas kunci sesi
+        // Setelah ditutup, membuka kembali URL tiket lama otomatis dialihkan ke formulir kosong baru (tidak bocor data visitor)
+        $this->withSession(['public_form_completed' => ['anak' => $anakForm->ticket_number]])
+            ->postJson(route('public.client-form.clear-completed'), ['form_type' => 'anak'])
+            ->assertStatus(200)
+            ->assertJson(['success' => true]);
+        $this->get(route('public.client-form.success', ['ticket' => $anakForm->ticket_number]))
+            ->assertStatus(302)
+            ->assertRedirect(route('public.client-form.anak'));
+        $this->get(route('public.client-form.anak'))->assertStatus(200);
+
+        // 4b. Auto-refresh polling hanya dirender di Dashboard & Daftar Klien index (bukan sub-halaman klien atau layanan)
+        //     dan memakai relative URL + baseline signature SSR agar lintas IP/port (misal 192.168.0.100:8000) tidak kena CORS/race condition
+        $u = $this->createUsers();
+        $this->actingAs($u['admin']);
+        $sigBefore = $this->getJson(route('client-forms.latest-signature'))
+            ->assertStatus(200)
+            ->assertJson(['latest_id' => $anakForm->id])
+            ->assertJsonStructure(['latest_id', 'total_forms', 'latest_client_id', 'signature'])
+            ->json('signature');
+        $this->get(route('dashboard'))
+            ->assertStatus(200)
+            ->assertSee("'\\/api\\/latest-form-signature'", false)
+            ->assertSee($sigBefore, false);
+        $this->get(route('clients.index'))
+            ->assertStatus(200)
+            ->assertSee("'\\/api\\/latest-form-signature'", false)
+            ->assertSee($sigBefore, false);
+        $this->get(route('clients.show', $anakForm->client_id))
+            ->assertStatus(200)
+            ->assertDontSee('latest-form-signature', false);
+        $this->get(route('bookings.counseling'))
+            ->assertStatus(200)
+            ->assertDontSee('latest-form-signature', false);
+        auth()->logout();
+
+        $this->get(route('public.client-form.success'))
+            ->assertStatus(200)
+            ->assertDontSee('Raka Pratama')
+            ->assertSee('PSC-ANK-260926-DEMO');
+
+        $this->get(route('public.client-form.success', ['ticket' => 'PSC-FAKE-999999-XXXX']))
+            ->assertStatus(404);
+
+        // 5. Rate limiter: permintaan ke-11 dalam 1 menit dari IP sama diblokir dengan 429
+        for ($i = 0; $i < 10; $i++) {
+            $this->withServerVariables(['REMOTE_ADDR' => '10.0.9.9'])
+                ->post(route('public.client-form.dewasa.store'), ['consent_agree' => 'Setuju'])
+                ->assertStatus(302);
+        }
+        $this->withServerVariables(['REMOTE_ADDR' => '10.0.9.9'])
+            ->post(route('public.client-form.dewasa.store'), ['consent_agree' => 'Setuju'])
+            ->assertStatus(429);
+    }
+
+    public function test_domain_boundary_separation_and_login_brute_force_protection(): void
+    {
+        $u = $this->createUsers();
+
+        // 1. Uji isolasi subdomain APP_DOMAIN vs FORM_DOMAIN
+        config([
+            'app.domain' => 'admin.ucpsc.test',
+            'app.form_domain' => 'form.ucpsc.test',
+        ]);
+
+        // Pada FORM_DOMAIN: formulir publik dapat diakses (200), seluruh rute operasional mengembalikan 404
+        $this->get('http://form.ucpsc.test/formulir-riwayat-hidup-konseling-dewasa')->assertStatus(200);
+        $this->get('http://form.ucpsc.test/')->assertStatus(404);
+        $this->get('http://form.ucpsc.test/login')->assertStatus(404);
+        $this->get('http://form.ucpsc.test/dashboard')->assertStatus(404);
+
+        // Pada APP_DOMAIN: login dapat diakses (200), GET formulir publik diarahkan ke FORM_DOMAIN, POST ditolak 404
+        $this->get('http://admin.ucpsc.test/login')->assertStatus(200);
+        $this->get('http://admin.ucpsc.test/formulir-riwayat-hidup-konseling-dewasa')
+            ->assertStatus(302)
+            ->assertRedirect('http://form.ucpsc.test/formulir-riwayat-hidup-konseling-dewasa');
+        $this->post('http://admin.ucpsc.test/formulir-riwayat-hidup-konseling-dewasa', ['consent_agree' => 'Setuju'])
+            ->assertStatus(404);
+
+        // Halaman Formulir Klien pada APP_DOMAIN menghasilkan tautan salin pada FORM_DOMAIN
+        $this->actingAs($u['admin'])
+            ->get('http://admin.ucpsc.test/formulir-klien')
+            ->assertStatus(200)
+            ->assertSee('form.ucpsc.test/formulir-riwayat-hidup-konseling-dewasa');
+
+        // 1b. Uji isolasi berbasis port untuk testing lokal lintas perangkat (port 8000 vs 8001 pada IP yang sama)
+        auth()->logout();
+        config([
+            'app.domain' => '192.168.0.100:8000,localhost:8000',
+            'app.form_domain' => '192.168.0.100:8001,localhost:8001',
+        ]);
+
+        $this->get('http://192.168.0.100:8000/login')->assertStatus(200);
+        $this->get('http://192.168.0.100:8001/formulir-riwayat-hidup-konseling-dewasa')->assertStatus(200);
+        $this->get('http://192.168.0.100:8001/login')->assertStatus(404);
+        $this->get('http://192.168.0.100:8001/dashboard')->assertStatus(404);
+        $this->get('http://192.168.0.100:8000/formulir-riwayat-hidup-konseling-dewasa')
+            ->assertStatus(302)
+            ->assertRedirect('http://192.168.0.100:8001/formulir-riwayat-hidup-konseling-dewasa');
+
+        // 2. Uji proteksi login anti brute-force (maks 5 kali gagal per email+IP => percobaan ke-6 ditolak 429)
+        auth()->logout();
+        config(['app.domain' => null, 'app.form_domain' => null]);
+
+        for ($attempt = 1; $attempt <= 5; $attempt++) {
+            $this->withServerVariables(['REMOTE_ADDR' => '10.0.8.8'])
+                ->postJson('/login', [
+                    'email' => $u['admin']->email,
+                    'password' => 'salah-password-' . $attempt,
+                ])
+                ->assertStatus(422);
+        }
+
+        $this->withServerVariables(['REMOTE_ADDR' => '10.0.8.8'])
+            ->postJson('/login', [
+                'email' => $u['admin']->email,
+                'password' => 'salah-password-6',
+            ])
+            ->assertStatus(429)
+            ->assertSee('Terlalu banyak percobaan login gagal');
+
+        // Login berhasil dari IP lain tetap diizinkan
+        $this->withServerVariables(['REMOTE_ADDR' => '10.0.8.9'])
+            ->postJson('/login', [
+                'email' => $u['admin']->email,
+                'password' => 'password',
+            ])
+            ->assertStatus(200)
+            ->assertJson(['success' => true]);
+    }
+
+    public function test_all_seven_public_forms_have_standardized_dropdowns_and_split_dob(): void
+    {
+        // 1. Verifikasi seluruh 7 halaman publik merender <select> konsisten, checkbox sumber_info, & tipe input 1-to-1 GForm
+        $idForms = [
+            route('public.client-form.dewasa') => ['jenis_kelamin', 'agama', 'pendidikan_terakhir'],
+            route('public.client-form.anak') => ['jenis_kelamin', 'agama', 'pendidikan_terakhir', 'status_pernikahan_ortu', 'jenis_kelamin_ayah', 'pendidikan_ayah', 'agama_ayah', 'status_nikah_ayah', 'jenis_kelamin_ibu', 'pendidikan_ibu', 'agama_ibu', 'status_nikah_ibu'],
+            route('public.client-form.pra-nikah') => ['jenis_kelamin', 'agama', 'pendidikan_terakhir', 'jenis_kelamin_pasangan', 'agama_pasangan', 'pendidikan_terakhir_pasangan'],
+            route('public.client-form.pernikahan') => ['jenis_kelamin', 'agama', 'pendidikan_terakhir', 'jenis_kelamin_pasangan', 'agama_pasangan', 'pendidikan_terakhir_pasangan'],
+            route('public.client-form.non-industri') => ['jenis_kelamin', 'agama', 'pendidikan_terakhir', 'ayah_pendidikan', 'ibu_pendidikan'],
+            route('public.client-form.industri') => ['jenis_kelamin', 'agama', 'status_perkawinan', 'pendidikan_terakhir', 'ayah_pendidikan', 'ibu_pendidikan', 'pasangan_pendidikan', 'saudara_1_pendidikan', 'anak_1_pendidikan'],
+        ];
+
+        foreach ($idForms as $url => $selectFields) {
+            $resp = $this->get($url)->assertStatus(200);
+            foreach ($selectFields as $field) {
+                $resp->assertSee('<select name="' . $field . '"', false);
+            }
+        }
+
+        // Keempat formulir konseling memakai checkbox sumber_info[] + "Yang lain:" dan 7 poin Informed Consent
+        foreach ([
+            route('public.client-form.dewasa'),
+            route('public.client-form.anak'),
+            route('public.client-form.pra-nikah'),
+            route('public.client-form.pernikahan'),
+        ] as $counselingUrl) {
+            $this->get($counselingUrl)
+                ->assertStatus(200)
+                ->assertSee('type="checkbox"', false)
+                ->assertSee('name="sumber_info[]"', false)
+                ->assertSee('name="sumber_info_lainnya"', false)
+                ->assertSee('Referensi dari Kerabat')
+                ->assertSee('Media Sosial')
+                ->assertSee('Website')
+                ->assertSee('Yang lain:')
+                ->assertSee('1. Tujuan Konseling')
+                ->assertSee('7. Hubungan Profesional')
+                ->assertDontSee('Website UC PSC / Universitas Ciputra')
+                ->assertDontSee('resetDraft()');
+        }
+
+        // Biography EN: 1-to-1 GForm (9 pages, dropdown standar, TTL terpisah, Honesty Statement, 15 Other Info Qs)
+        $bioResp = $this->get(route('public.client-form.biography-en'))->assertStatus(200);
+        foreach (['gender', 'religion', 'last_education', 'father_education', 'mother_education', 'sibling_1_education'] as $field) {
+            $bioResp->assertSee('<select name="' . $field . '"', false);
+        }
+        $bioResp->assertSee('name="birth_place"', false)
+            ->assertSee('type="date" name="birth_date"', false)
+            ->assertSee('name="city_of_origin"', false)
+            ->assertSee('name="failed_grade_reason"', false)
+            ->assertSee('name="self_description_essay"', false)
+            ->assertSee('Associate Degree / Diploma')
+            ->assertSee("Bachelor&#039;s Degree", false)
+            ->assertSee("Master&#039;s Degree", false)
+            ->assertSee('Doctorate / PhD')
+            ->assertDontSee('(D3/D4)')
+            ->assertDontSee('(S1)')
+            ->assertDontSee('(S2)')
+            ->assertDontSee('(S3)')
+            ->assertSee('Biography Form')
+            ->assertDontSee('resetDraft()');
+
+        // Industri: 1-to-1 GForm (Kuisioner Singkat di Halaman 3, opsi Pendidikan SMA-S3)
+        $this->get(route('public.client-form.industri'))
+            ->assertStatus(200)
+            ->assertSee('Kuisioner Singkat')
+            ->assertDontSee('Kuesioner Stres')
+            ->assertDontSee('Belum / Tidak Sekolah')
+            ->assertDontSee('resetDraft()');
+
+        // Non-Industri: 1-to-1 GForm (8 pages, TTL terpisah, Sekolah 1-5, Kursus 1-3, Org 1-3, 24 Deskripsi Diri Qs)
+        $this->get(route('public.client-form.non-industri'))
+            ->assertStatus(200)
+            ->assertSee('name="tempat_lahir"', false)
+            ->assertSee('type="date" name="tanggal_lahir"', false)
+            ->assertSee('name="tidak_naik_kelas_alasan"', false)
+            ->assertSee('name="mapel_nilai_tertinggi"', false)
+            ->assertSee('name="deskripsi_diri_bebas"', false)
+            ->assertDontSee('resetDraft()');
+
+        // Pra-Nikah: typo deskripsi Kontak Darurat diperbaiki ke "Tuliskan pula relasinya dengan Anda"
+        $this->get(route('public.client-form.pra-nikah'))
+            ->assertStatus(200)
+            ->assertSee('Tuliskan pula relasinya dengan Anda')
+            ->assertDontSee('relasinya dengan Anak Anda');
+
+        // Pernikahan: 1-to-1 GForm termasuk Data Anak 1-3 (opsional) & label Kemungkinan Perbaikan Pernikahan
+        $this->get(route('public.client-form.pernikahan'))
+            ->assertStatus(200)
+            ->assertSee('Kemungkinan Perbaikan Pernikahan')
+            ->assertSee('name="anak_1_jenis_kelamin"', false)
+            ->assertSee('name="anak_3_pendidikan"', false)
+            ->assertDontSee('resetDraft()');
+
+        // Anak: telepon memakai type="tel", ketat 1-to-1 GForm (hanya Menikah/Bercerai, tanpa Pasangan Meninggal & keterangan_orang_tua)
+        $this->get(route('public.client-form.anak'))
+            ->assertStatus(200)
+            ->assertSee('type="tel" name="phone"', false)
+            ->assertSee('type="tel" name="phone_ayah"', false)
+            ->assertSee('type="tel" name="phone_ibu"', false)
+            ->assertSee('Menikah')
+            ->assertSee('Bercerai')
+            ->assertDontSee('Pasangan Meninggal')
+            ->assertDontSee('keterangan_orang_tua');
+
+        // 2. Submit Biography EN dengan birth_place + birth_date terpisah & info_source dropdown
+        $this->post(route('public.client-form.biography-en.store'), [
+            'consent_agree' => 'Agree',
+            'full_name' => 'Alex Morgan Standardized',
+            'gender' => 'Male',
+            'birth_place' => 'Surabaya',
+            'birth_date' => '2001-05-14',
+            'birth_order' => '1st of 2',
+            'current_address' => 'CitraLand Surabaya',
+            'phone' => '081299990011',
+            'email' => 'alex.std@example.com',
+            'religion' => 'Christian',
+            'ethnicity' => 'Indonesian',
+            'last_education' => "Bachelor's Degree",
+            'school_history' => 'UC Surabaya',
+            'strengths_weaknesses' => 'Organized / Perfectionist',
+            'dream_job' => 'Product Manager',
+            'emergency_contact' => 'Jane Morgan - 081299990012',
+            'info_source' => 'Instagram / Social Media',
+            'preferred_counseling' => 'Online via Zoom',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $bioForm = ClientForm::where('form_type', 'biography_en')->latest('id')->firstOrFail();
+        $this->assertEquals('Surabaya', $bioForm->client->birth_place);
+        $this->assertEquals('2001-05-14', $bioForm->client->dob?->toDateString());
+        $this->assertEquals('Surabaya, 2001-05-14', $bioForm->answers['birth_place_date'] ?? null);
+        $this->assertEquals('Instagram / Social Media', $bioForm->answers['info_source'] ?? null);
+        $this->assertNull($bioForm->client->occupation);
+        $this->assertTrue($bioForm->client->isBiographyClient());
+        $this->assertEquals('Male', $bioForm->client->gender_label);
+        $this->assertEquals("Bachelor's Degree", $bioForm->client->education_label);
+        $this->assertEquals('Protestant Christian', $bioForm->client->religion_label);
+
+        $u = $this->createUsers();
+        $this->actingAs($u['admin']);
+        $bioProfileHtml = $this->get(route('clients.show', $bioForm->client_id))
+            ->assertStatus(200)
+            ->assertSee('Male')
+            ->assertSee('Protestant Christian')
+            ->assertSee("Bachelor&#039;s Degree", false)
+            ->assertDontSee('General Client')
+            ->getContent();
+        $editStart = strpos($bioProfileHtml, 'id="client-edit-biodata-form"');
+        $this->assertNotFalse($editStart);
+        $editEnd = strpos($bioProfileHtml, '</form>', $editStart);
+        $editFormSnippet = substr($bioProfileHtml, $editStart, $editEnd - $editStart);
+        $this->assertStringContainsString("Bachelor&#039;s Degree", $editFormSnippet);
+        $this->assertStringNotContainsString('Sarjana (S1)', $editFormSnippet);
+        $this->put(route('clients.update', $bioForm->client_id), [
+            'name' => 'Alex Morgan Standardized',
+            'phone' => '081299990011',
+            'email' => 'alex.std@example.com',
+            'gender' => 'l',
+            'birth_place' => 'Surabaya',
+            'dob' => '2001-05-14',
+            'religion' => 'Catholic',
+            'education' => "Master's Degree",
+            'address' => 'CitraLand Surabaya',
+        ])->assertRedirect();
+        $bioForm->refresh();
+        $this->assertEquals('Catholic', $bioForm->answers['religion'] ?? null);
+        $this->assertEquals("Master's Degree", $bioForm->answers['last_education'] ?? null);
+        $this->assertEquals('Surabaya, 14 May 2001', $bioForm->answers['birth_place_date'] ?? null);
+        auth()->logout();
+
+        // 3. Submit Non-Industri dengan tempat_lahir + tanggal_lahir terpisah
+        $this->post(route('public.client-form.non-industri.store'), [
+            'consent_agree' => 'Setuju',
+            'nama_lengkap' => 'Siti Non Industri',
+            'jenis_kelamin' => 'Perempuan',
+            'tempat_lahir' => 'Malang',
+            'tanggal_lahir' => '2004-08-21',
+            'urutan_kelahiran' => 'Anak ke-2 dari 2',
+            'alamat_sekarang' => 'Jl. Raya Darmo',
+            'asal_kota' => 'Malang',
+            'phone' => '081299990022',
+            'email' => 'siti.ni@example.com',
+            'agama' => 'Islam',
+            'suku_bangsa' => 'Jawa',
+            'pendidikan_terakhir' => 'SMA',
+            'riwayat_pendidikan_formal' => 'SMA Negeri 1 Malang',
+            'kelebihan_diri' => 'Tekun',
+            'kekurangan_diri' => 'Pemalu',
+            'cita_cita' => 'Psikolog',
+            'tujuan_asesmen' => 'Penjurusan kuliah',
+            'kontak_darurat' => 'Budi - Ayah - 081299990023',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $niForm = ClientForm::where('form_type', 'non_industri')->latest('id')->firstOrFail();
+        $this->assertEquals('Malang', $niForm->client->birth_place);
+        $this->assertEquals('2004-08-21', $niForm->client->dob?->toDateString());
+        $this->assertEquals('Malang, 2004-08-21', $niForm->answers['tempat_tanggal_lahir'] ?? null);
+
+        // 4. Submit Anak ketat 1-to-1 GForm (status_pernikahan_ortu = Bercerai, seluruh 24 field Ayah/Ibu lengkap, sumber_info checkbox + Yang lain)
+        $this->post(route('public.client-form.anak.store'), [
+            'consent_agree' => 'Setuju',
+            'nama_lengkap' => 'Dina Anak Uji',
+            'jenis_kelamin' => 'Perempuan',
+            'tempat_lahir' => 'Surabaya',
+            'tanggal_lahir' => '2016-03-10',
+            'agama' => 'Katolik',
+            'suku_bangsa' => 'Jawa',
+            'urutan_kelahiran' => '1 dari 1',
+            'pendidikan_terakhir' => 'SD',
+            'alamat' => 'Jl. Raya UC',
+            'phone' => '081299990033',
+            'email' => 'ibu.dina@example.com',
+            'status_pernikahan_ortu' => 'Bercerai',
+            'alasan_konseling' => 'Adaptasi sekolah',
+            'kondisi_anak_saat_ini' => 'Cukup aktif namun mudah cemas',
+            'hal_ingin_ditingkatkan' => 'Kepercayaan diri',
+            'karakter_anak' => 'Kreatif dan peka',
+            'relasi_ayah' => 'Cukup dekat',
+            'relasi_ibu' => 'Sangat dekat',
+            'nama_ayah' => 'Anton',
+            'jenis_kelamin_ayah' => 'Laki-Laki',
+            'usia_ayah' => '42',
+            'pendidikan_ayah' => 'S1',
+            'pekerjaan_ayah' => 'Swasta',
+            'agama_ayah' => 'Katolik',
+            'urutan_kelahiran_ayah' => '1 dari 2',
+            'alamat_ayah' => 'Jl. Raya UC',
+            'phone_ayah' => '081299990034',
+            'pernikahan_ayah_ke' => '1',
+            'jumlah_anak_ayah' => '1',
+            'status_nikah_ayah' => 'Bercerai',
+            'nama_ibu' => 'Maria',
+            'jenis_kelamin_ibu' => 'Perempuan',
+            'usia_ibu' => '40',
+            'pendidikan_ibu' => 'S1',
+            'pekerjaan_ibu' => 'Karyawan',
+            'agama_ibu' => 'Katolik',
+            'urutan_kelahiran_ibu' => '2 dari 2',
+            'alamat_ibu' => 'Jl. Raya UC',
+            'phone_ibu' => '081299990035',
+            'pernikahan_ibu_ke' => '1',
+            'jumlah_anak_ibu' => '1',
+            'status_nikah_ibu' => 'Bercerai',
+            'pernah_konseling' => 'Tidak',
+            'kontak_darurat' => 'Maria - Ibu - 081299990035',
+            'sumber_info' => ['Media Sosial', 'Yang lain'],
+            'sumber_info_lainnya' => 'Rekomendasi Guru',
+            'preferensi_konseling' => 'Offline di UCPSC',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $anakStdForm = ClientForm::where('form_type', 'anak')->latest('id')->firstOrFail();
+        $this->assertEquals('Bercerai', $anakStdForm->answers['status_pernikahan_ortu'] ?? null);
+        $this->assertEquals('Media Sosial, Yang lain: Rekomendasi Guru', $anakStdForm->answers['sumber_info'] ?? null);
+
+        // 5. Validasi ketat 1-to-1 GForm Anak: "Pasangan Meninggal" dan data Ayah/Ibu tidak lengkap ditolak
+        $this->post(route('public.client-form.anak.store'), [
+            'consent_agree' => 'Setuju',
+            'nama_lengkap' => 'Bima Anak Ditolak',
+            'jenis_kelamin' => 'Laki-Laki',
+            'tempat_lahir' => 'Surabaya',
+            'tanggal_lahir' => '2017-07-07',
+            'agama' => 'Islam',
+            'suku_bangsa' => 'Jawa',
+            'urutan_kelahiran' => '1 dari 1',
+            'pendidikan_terakhir' => 'SD',
+            'alamat' => 'Jl. CitraLand Selatan',
+            'phone' => '081299990044',
+            'email' => 'ibu.bima@example.com',
+            'status_pernikahan_ortu' => 'Pasangan Meninggal',
+            'alasan_konseling' => 'Pendampingan emosi',
+            'kondisi_anak_saat_ini' => 'Sering pendiam di kelas',
+            'hal_ingin_ditingkatkan' => 'Kemandirian',
+            'karakter_anak' => 'Tenang',
+            'relasi_ibu' => 'Sangat dekat dengan ibu',
+            'nama_ibu' => 'Siti Aminah',
+            'jenis_kelamin_ibu' => 'Perempuan',
+            'phone_ibu' => '081299990044',
+            'pernah_konseling' => 'Tidak',
+            'kontak_darurat' => 'Siti Aminah - Ibu - 081299990044',
+            'sumber_info' => ['Media Sosial'],
+            'preferensi_konseling' => 'Offline di UCPSC',
+        ])->assertSessionHasErrors(['status_pernikahan_ortu', 'relasi_ayah', 'nama_ayah']);
+
+        // 6. Penyesuaian Kak Ayu #2: Pra-Nikah & Pernikahan tercatat sebagai 1 pasang klien ("Pengisi & Pasangan") di clients.name
+        $this->post(route('public.client-form.pernikahan.store'), [
+            'consent_agree' => 'Setuju',
+            'nama_lengkap' => 'Andi Pratama',
+            'jenis_kelamin' => 'Laki-Laki',
+            'tempat_lahir' => 'Surabaya',
+            'tanggal_lahir' => '1994-02-11',
+            'urutan_kelahiran' => '1 dari 2',
+            'alamat' => 'Jl. Pakuwon Indah',
+            'phone' => '081299990055',
+            'email' => 'andi.pasangan@example.com',
+            'agama' => 'Kristen Protestan',
+            'suku_bangsa' => 'Jawa',
+            'pendidikan_terakhir' => 'S1',
+            'pekerjaan' => 'Karyawan Swasta',
+            'pernikahan_ke' => '1',
+            'alasan_konseling' => 'Memperbaiki komunikasi pasangan',
+            'nama_pasangan' => 'Sinta Dewi',
+            'jenis_kelamin_pasangan' => 'Perempuan',
+            'tempat_lahir_pasangan' => 'Malang',
+            'tanggal_lahir_pasangan' => '1995-09-20',
+            'urutan_kelahiran_pasangan' => '2 dari 2',
+            'alamat_pasangan' => 'Jl. Pakuwon Indah',
+            'phone_pasangan' => '081299990056',
+            'email_pasangan' => 'sinta.pasangan@example.com',
+            'agama_pasangan' => 'Kristen Protestan',
+            'suku_bangsa_pasangan' => 'Jawa',
+            'pendidikan_terakhir_pasangan' => 'S1',
+            'pekerjaan_pasangan' => 'Desainer',
+            'pernikahan_pasangan_ke' => '1',
+            'tempat_tanggal_pernikahan' => 'Surabaya, 12 Desember 2021',
+            'lama_pernikahan' => '4 Tahun',
+            'lama_berkenalan' => '6 Tahun',
+            'lama_berpacaran' => '2 Tahun',
+            'keluhan_utama' => 'Perbedaan gaya komunikasi saat konflik',
+            'kemungkinan_perbaikan' => 'Sangat besar, keduanya berkomitmen',
+            'hal_ingin_ditingkatkan' => 'Keterbukaan dan empati',
+            'kelebihan_peran' => 'Bertanggung jawab',
+            'kekurangan_peran' => 'Kurang sabar',
+            'pernah_konseling' => 'Tidak',
+            'kontak_darurat' => 'Rina - Kakak - 081299990057',
+            'sumber_info' => 'Website UC PSC / Universitas Ciputra',
+            'preferensi_konseling' => 'Offline di UCPSC',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $coupleForm = ClientForm::where('form_type', 'pernikahan')->latest('id')->firstOrFail();
+        $this->assertEquals('Andi Pratama & Sinta Dewi', $coupleForm->client_name);
+        $this->assertEquals('Andi Pratama', $coupleForm->client->name);
+        $this->assertEquals('Andi Pratama & Sinta Dewi', $coupleForm->booking->display_client_name);
+
+        // Verifikasi Daftar Klien bisa dicari dengan nama pasangan, Layanan Konseling tampil "Andi & Sinta",
+        // dan halaman Detail Biodata menampilkan + bisa mengedit Biodata Pasangan di bawah pengisi utama
+        $this->actingAs($u['admin']);
+        $this->get(route('clients.index', ['search' => 'Sinta Dewi']))
+            ->assertStatus(200)
+            ->assertSee('Andi Pratama');
+        $this->get(route('bookings.counseling'))
+            ->assertStatus(200)
+            ->assertSee('Andi Pratama &amp; Sinta Dewi', false);
+        $this->get(route('clients.show', $coupleForm->client_id))
+            ->assertStatus(200)
+            ->assertSee('Biodata Pasangan')
+            ->assertSee('Sinta Dewi')
+            ->assertSee('sinta.pasangan@example.com');
+
+        // Edit biodata utama + pasangan HANYA memperbarui partner_form_id terbaru (tidak menimpa arsip pasangan lama)
+        $olderCoupleForm = ClientForm::create([
+            'ticket_number' => 'PSC-PRN-250101-OLD1',
+            'form_type' => 'pra_nikah',
+            'client_id' => $coupleForm->client_id,
+            'client_name' => 'Andi Pratama & Mantan Lama',
+            'client_phone' => '081299990055',
+            'consent_agreed' => true,
+            'consent_agreed_at' => now()->subYear(),
+            'service_preference' => 'offline',
+            'booking_status' => 'sudah_dibooking',
+            'answers' => [
+                'nama_lengkap' => 'Andi Pratama',
+                'nama_pasangan' => 'Mantan Lama',
+                'phone_pasangan' => '081111111111',
+            ],
+        ]);
+        $olderCoupleForm->forceFill(['created_at' => now()->subYear(), 'updated_at' => now()->subYear()])->save();
+
+        $this->put(route('clients.update', $coupleForm->client_id), [
+            'name' => 'Andi Pratama',
+            'phone' => '081299990055',
+            'email' => 'andi.pasangan@example.com',
+            'gender' => 'l',
+            'address' => 'Jl. Pakuwon Indah',
+            'partner_form_id' => $coupleForm->id,
+            'partner_name' => 'Sinta Dewi Wijaya',
+            'partner_gender' => 'Perempuan',
+            'partner_phone' => '081299990099',
+            'partner_email' => 'sinta.wijaya@example.com',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $coupleForm->refresh();
+        $olderCoupleForm->refresh();
+        $this->assertEquals('Andi Pratama & Sinta Dewi Wijaya', $coupleForm->client_name);
+        $this->assertEquals('Sinta Dewi Wijaya', $coupleForm->answers['nama_pasangan'] ?? null);
+        $this->assertEquals('081299990099', $coupleForm->answers['phone_pasangan'] ?? null);
+        // Arsip pasangan sebelumnya tetap utuh 100%
+        $this->assertEquals('Andi Pratama & Mantan Lama', $olderCoupleForm->client_name);
+        $this->assertEquals('Mantan Lama', $olderCoupleForm->answers['nama_pasangan'] ?? null);
+        $this->assertEquals('081111111111', $olderCoupleForm->answers['phone_pasangan'] ?? null);
+        $this->get(route('clients.show', $coupleForm->client_id))
+            ->assertStatus(200)
+            ->assertSee('*Data per tanggal')
+            ->assertSee('Konseling Pernikahan')
+            ->assertSee('Riwayat 1 formulir pasangan sebelumnya');
+
+        // Verifikasi error validasi server (misal jam_tidur > 255 karakter di Halaman 3 Konseling Dewasa)
+        // merender auto-jump ke halaman field bermasalah (tidak melempar user ke Halaman 1)
+        $errResp = $this->followingRedirects()
+            ->from(route('public.client-form.dewasa'))
+            ->post(route('public.client-form.dewasa.store'), [
+                'consent_agree' => 'Setuju',
+                'nama_lengkap' => 'Test Error Page Jump',
+                'jenis_kelamin' => 'Laki-Laki',
+                'tempat_lahir' => 'Surabaya',
+                'tanggal_lahir' => '1995-08-12',
+                'urutan_kelahiran' => 'Anak ke-1',
+                'alamat' => 'Jl. Airlangga No. 1',
+                'phone' => '081234567891',
+                'email' => 'jump.test@example.com',
+                'agama' => 'Islam',
+                'suku_bangsa' => 'Jawa',
+                'pendidikan_terakhir' => 'Sarjana (S1)',
+                'hobi' => 'Membaca',
+                'alasan_konseling' => 'Burnout kerja',
+                'kondisi_saat_ini' => 'Lelah',
+                'pikiran_negatif' => 'Overthinking',
+                'hal_ingin_ditingkatkan' => 'Ketenangan',
+                'karakter_kepribadian' => 'Perfeksionis',
+                'jam_tidur' => str_repeat('4-5 jam tidur tidak nyenyak ', 12),
+                'pernah_konseling' => 'Tidak',
+                'kontak_darurat' => 'Ibu 081234567892',
+                'sumber_info' => ['Website'],
+                'preferensi_konseling' => 'Offline di UCPSC',
+            ]);
+        $errResp->assertStatus(200)
+            ->assertSee('id="ucpsc-server-errors"', false)
+            ->assertSee('__ucpscFocusServerError', false)
+            ->assertSee('Rata-rata jam tidur per malam maksimal 255 karakter.');
+    }
+
+    public function test_company_master_data_crud_quick_add_and_no_instansi_fallback(): void
+    {
+        $u = $this->createUsers();
+
+        // 1. Psikolog dilarang mengakses Daftar Perusahaan (403)
+        $this->actingAs($u['psikologUser1'])
+            ->get(route('companies.index'))
+            ->assertStatus(403);
+
+        // 2. Validasi field wajib: email, phone, address perusahaan & pic_name, pic_phone, pic_email wajib; NIB/NPWP/notes/pic_notes opsional
+        $this->actingAs($u['admin'])
+            ->post(route('companies.store'), [
+                'name' => 'PT Validasi Gagal',
+                'category' => 'umum',
+            ])
+            ->assertSessionHasErrors(['email', 'phone', 'address', 'pic_name', 'pic_phone', 'pic_email']);
+
+        // 3. Admin dapat membuat perusahaan baru via form standar (tanpa NIB/NPWP/catatan)
+        $this->post(route('companies.store'), [
+            'name' => 'PT Nusantara Sejahtera',
+            'category' => 'umum',
+            'email' => 'hrd@nusantara.co.id',
+            'phone' => '031-7459900',
+            'address' => 'Jl. Mayjen Sungkono No. 88, Surabaya',
+            'pic_name' => 'Budi Santoso',
+            'pic_phone' => '081234567801',
+            'pic_email' => 'budi.santoso@nusantara.co.id',
+        ])->assertRedirect();
+
+        $company = Company::where('name', 'PT Nusantara Sejahtera')->firstOrFail();
+        $this->assertTrue($company->is_active);
+        $this->assertNull($company->nib);
+        $this->assertNull($company->npwp);
+
+        // 4. Staff dapat membuka Daftar Perusahaan, Detail Perusahaan, & membuat via JSON Quick-Add
+        $this->actingAs($u['tester']);
+        $this->get(route('companies.index'))
+            ->assertStatus(200)
+            ->assertSee('PT Nusantara Sejahtera')
+            ->assertSee('Budi Santoso');
+
+        $this->get(route('companies.show', $company))
+            ->assertStatus(200)
+            ->assertSee('PT Nusantara Sejahtera')
+            ->assertSee('hrd@nusantara.co.id')
+            ->assertSee('budi.santoso@nusantara.co.id');
+
+        $quickResp = $this->postJson(route('companies.store'), [
+            'name' => 'PT Quick Add Prima',
+            'category' => 'kerja_sama',
+            'email' => 'info@quickadd.co.id',
+            'phone' => '031-5551234',
+            'address' => 'Jl. HR Muhammad No. 12, Surabaya',
+            'nib' => '1234567890123',
+            'npwp' => '01.234.567.8-601.000',
+            'notes' => 'Invoice kirim via email finance.',
+            'pic_name' => 'Siti Rahma',
+            'pic_phone' => '081299998888',
+            'pic_email' => 'siti.rahma@quickadd.co.id',
+            'pic_notes' => 'Hubungi via WA saat jam kerja.',
+        ])->assertStatus(201);
+
+        $quickCompanyId = $quickResp->json('company.id');
+        $this->assertNotNull($quickCompanyId);
+
+        // 5. Update profil perusahaan (termasuk rename) menyinkronkan data
+        $this->put(route('companies.update', $company), [
+            'name' => 'PT Nusantara Sejahtera Tbk',
+            'category' => 'kerja_sama',
+            'email' => 'corporate@nusantara.co.id',
+            'phone' => '031-7459901',
+            'address' => 'Jl. Mayjen Sungkono No. 89, Surabaya',
+            'nib' => '9876543210987',
+            'npwp' => '02.345.678.9-602.000',
+            'notes' => 'Sudah teken PKS 2026.',
+            'pic_name' => 'Budi Santoso, S.Psi.',
+            'pic_phone' => '081234567802',
+            'pic_email' => 'budi.hr@nusantara.co.id',
+            'pic_notes' => 'Fast response.',
+        ])->assertRedirect(route('companies.show', ['company' => $company, 'tab' => 'profil']));
+
+        $company->refresh();
+        $this->assertEquals('PT Nusantara Sejahtera Tbk', $company->name);
+        $this->assertEquals('kerja_sama', $company->category);
+        $this->assertEquals('9876543210987', $company->nib);
+
+        // 6. Staff tidak boleh menghapus perusahaan (403); Admin dapat pre-select ?company_id= di Buat Booking Psikotes dan menghapus jika belum ada booking
+        $this->delete(route('companies.destroy', $company))->assertStatus(403);
+
+        $this->actingAs($u['admin']);
+        $this->get(route('psychotest-bookings.create', ['company_id' => $company->id]))
+            ->assertStatus(200)
+            ->assertSee('PT Nusantara Sejahtera Tbk')
+            ->assertSee('Perusahaan Baru');
+
+        $this->delete(route('companies.destroy', $company))
+            ->assertRedirect(route('companies.index'));
+        $this->assertDatabaseMissing('companies', ['id' => $company->id]);
+
+        // 8. Submit formulir publik Industri dengan instansi_1_nama (riwayat kerja lama) TIDAK boleh mengisi company_name klien
+        $this->post(route('public.client-form.industri.store'), [
+            'consent_agree' => 'Setuju',
+            'nama_lengkap' => 'Kandidat Tanpa Perusahaan',
+            'jenis_kelamin' => 'Laki-Laki',
+            'tempat_lahir' => 'Surabaya',
+            'tanggal_lahir' => '1997-04-10',
+            'urutan_kelahiran' => 'Anak ke-1 dari 2 bersaudara',
+            'asal_kota' => 'Surabaya',
+            'alamat_sekarang' => 'Jl. Dharmahusada No. 10',
+            'phone' => '081355660011',
+            'email' => 'kandidat.nobackfill@ucpsc.test',
+            'agama' => 'Islam',
+            'suku_bangsa' => 'Jawa',
+            'status_perkawinan' => 'Belum Menikah',
+            'pendidikan_terakhir' => 'S1',
+            'pekerjaan_saat_ini' => 'PPIC Staff',
+            'posisi_dituju' => 'PPIC Supervisor',
+            'instansi_1_nama' => 'PT Riwayat Kerja Lama',
+            'nama_sekolah_1' => 'Universitas Airlangga',
+            'kota_sekolah_1' => 'Surabaya',
+            'tahun_masuk_sekolah_1' => '2015',
+            'tahun_keluar_sekolah_1' => '2019',
+            'keterangan_sekolah_1' => 'Teknik Industri',
+            'ekspektasi_gaji_tunjangan' => 'Rp 8.000.000',
+            'kelebihan_1' => 'Analitis',
+            'kelebihan_2' => 'Disiplin',
+            'kelebihan_3' => 'Kolaboratif',
+            'kelemahan_1' => 'Perfeksionis',
+            'kelemahan_2' => 'Kurang sabar',
+            'kelemahan_3' => 'Cepat bosan',
+            'hobi' => 'Bersepeda',
+            'deskripsi_diri_bebas' => 'Saya terbiasa bekerja dengan target produksi.',
+            'pss_1' => '1', 'pss_2' => '1', 'pss_3' => '2', 'pss_4' => '2', 'pss_5' => '1',
+            'pss_6' => '1', 'pss_7' => '2', 'pss_8' => '1', 'pss_9' => '1', 'pss_10' => '1',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $candidateClient = Client::where('name', 'Kandidat Tanpa Perusahaan')->firstOrFail();
+        $this->assertNull($candidateClient->company_name);
+        $this->actingAs($u['admin'])
+            ->get(route('clients.index', ['search' => 'Kandidat Tanpa Perusahaan']))
+            ->assertStatus(200)
+            ->assertSee('Kandidat Tanpa Perusahaan')
+            ->assertDontSee('PT Riwayat Kerja Lama');
     }
 }

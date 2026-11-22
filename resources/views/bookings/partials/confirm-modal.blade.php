@@ -25,7 +25,7 @@
             @click.stop>
             
             {{-- Centered Top Warning Badge --}}
-            <div class="w-14 h-14 rounded-xl bg-slate-50 text-purple-deep border border-slate-100 flex items-center justify-center mx-auto shadow-xs">
+            <div class="w-14 h-14 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-600 flex items-center justify-center mx-auto shadow-xs">
                 <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/>
                     <line x1="12" y1="9" x2="12" y2="13"/>

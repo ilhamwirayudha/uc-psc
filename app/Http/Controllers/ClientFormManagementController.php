@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Middleware\EnforceDomainBoundary;
 use App\Models\ClientForm;
 use Illuminate\Http\Request;
 
@@ -13,20 +14,21 @@ class ClientFormManagementController extends Controller
     public function index(Request $request)
     {
         $user = auth()->user();
-        // Count submissions for all 7 forms
+        // Count & latest submission across all 7 form types in a single aggregate query
         $formTypes = ['anak', 'dewasa', 'pra_nikah', 'pernikahan', 'biography_en', 'non_industri', 'industri'];
-        $baseQuery = ClientForm::whereHas('client', fn ($cq) => $cq->visibleToUser($user))
-            ->whereIn('form_type', $formTypes);
-
-        $counts = (clone $baseQuery)
+        $summaryRows = ClientForm::whereHas('client', fn ($cq) => $cq->visibleToUser($user))
+            ->whereIn('form_type', $formTypes)
             ->groupBy('form_type')
-            ->selectRaw('form_type, count(*) as total')
-            ->pluck('total', 'form_type')
-            ->toArray();
+            ->selectRaw('form_type, count(*) as total, max(created_at) as latest_at')
+            ->get()
+            ->keyBy('form_type');
 
+        $counts = [];
         $latestSubmissions = [];
         foreach ($formTypes as $ft) {
-            $latestSubmissions[$ft] = (clone $baseQuery)->where('form_type', $ft)->latest()->first();
+            $row = $summaryRows->get($ft);
+            $counts[$ft] = (int) ($row->total ?? 0);
+            $latestSubmissions[$ft] = !empty($row?->latest_at) ? \Carbon\Carbon::parse($row->latest_at) : null;
         }
 
         // Forms list
@@ -38,14 +40,14 @@ class ClientFormManagementController extends Controller
                 'short_title' => 'Konseling - Anak',
                 'description' => 'Khusus anak-anak yang didaftarkan oleh orang tua/wali dengan data riwayat keluarga dan tumbuh kembang.',
                 'target_client' => 'Anak & Remaja (Orang Tua/Wali)',
-                'url' => route('public.client-form.anak'),
+                'url' => EnforceDomainBoundary::buildFormUrl('public.client-form.anak'),
                 'icon' => '🧒',
                 'badge' => 'Aktif & Siap Digunakan',
                 'status' => 'active',
                 'status_label' => 'Aktif',
                 'fields_count' => '58 Pertanyaan',
                 'responses_count' => $counts['anak'] ?? 0,
-                'last_submission' => !empty($latestSubmissions['anak']) ? $latestSubmissions['anak']->created_at->diffForHumans() : 'Belum ada respon',
+                'last_submission' => $latestSubmissions['anak'] ? $latestSubmissions['anak']->diffForHumans() : 'Belum ada respon',
                 'created_at' => '25 Sep 2026',
             ],
             [
@@ -55,14 +57,14 @@ class ClientFormManagementController extends Controller
                 'short_title' => 'Konseling - Dewasa',
                 'description' => 'Untuk klien dewasa perorangan dengan evaluasi kondisi psikologis, relasi interpersonal, trauma, dan latar belakang.',
                 'target_client' => 'Klien Dewasa Umum (Perorangan)',
-                'url' => route('public.client-form.dewasa'),
+                'url' => EnforceDomainBoundary::buildFormUrl('public.client-form.dewasa'),
                 'icon' => '👤',
                 'badge' => 'Aktif & Siap Digunakan',
                 'status' => 'active',
                 'status_label' => 'Aktif',
                 'fields_count' => '36 Pertanyaan',
                 'responses_count' => $counts['dewasa'] ?? 0,
-                'last_submission' => !empty($latestSubmissions['dewasa']) ? $latestSubmissions['dewasa']->created_at->diffForHumans() : 'Belum ada respon',
+                'last_submission' => $latestSubmissions['dewasa'] ? $latestSubmissions['dewasa']->diffForHumans() : 'Belum ada respon',
                 'created_at' => '26 Sep 2026',
             ],
             [
@@ -72,14 +74,14 @@ class ClientFormManagementController extends Controller
                 'short_title' => 'Konseling - Pra Nikah',
                 'description' => 'Evaluasi kesiapan mental, komunikasi, ekspektasi bersama, dan dinamika hubungan sebelum menikah.',
                 'target_client' => 'Calon Pasangan Pengantin',
-                'url' => route('public.client-form.pra-nikah'),
+                'url' => EnforceDomainBoundary::buildFormUrl('public.client-form.pra-nikah'),
                 'icon' => '💍',
                 'badge' => 'Aktif & Siap Digunakan',
                 'status' => 'active',
                 'status_label' => 'Aktif',
                 'fields_count' => '49 Pertanyaan',
                 'responses_count' => $counts['pra_nikah'] ?? 0,
-                'last_submission' => !empty($latestSubmissions['pra_nikah']) ? $latestSubmissions['pra_nikah']->created_at->diffForHumans() : 'Belum ada respon',
+                'last_submission' => $latestSubmissions['pra_nikah'] ? $latestSubmissions['pra_nikah']->diffForHumans() : 'Belum ada respon',
                 'created_at' => '26 Sep 2026',
             ],
             [
@@ -89,14 +91,14 @@ class ClientFormManagementController extends Controller
                 'short_title' => 'Konseling - Pernikahan',
                 'description' => 'Konseling evaluasi dinamika hubungan suami istri, resolusi konflik, dan keharmonisan perkawinan.',
                 'target_client' => 'Pasangan Suami Istri',
-                'url' => route('public.client-form.pernikahan'),
+                'url' => EnforceDomainBoundary::buildFormUrl('public.client-form.pernikahan'),
                 'icon' => '❤️',
                 'badge' => 'Aktif & Siap Digunakan',
                 'status' => 'active',
                 'status_label' => 'Aktif',
                 'fields_count' => '63 Pertanyaan',
                 'responses_count' => $counts['pernikahan'] ?? 0,
-                'last_submission' => !empty($latestSubmissions['pernikahan']) ? $latestSubmissions['pernikahan']->created_at->diffForHumans() : 'Belum ada respon',
+                'last_submission' => $latestSubmissions['pernikahan'] ? $latestSubmissions['pernikahan']->diffForHumans() : 'Belum ada respon',
                 'created_at' => '26 Sep 2026',
             ],
             [
@@ -106,14 +108,14 @@ class ClientFormManagementController extends Controller
                 'short_title' => 'Biography Form (English)',
                 'description' => 'English biography and intake questionnaire for international clients and non-Indonesian speakers.',
                 'target_client' => 'International / Expatriate Clients',
-                'url' => route('public.client-form.biography-en'),
+                'url' => EnforceDomainBoundary::buildFormUrl('public.client-form.biography-en'),
                 'icon' => '🌐',
                 'badge' => 'Aktif & Siap Digunakan',
                 'status' => 'active',
                 'status_label' => 'Aktif',
                 'fields_count' => '32 Questions',
                 'responses_count' => $counts['biography_en'] ?? 0,
-                'last_submission' => !empty($latestSubmissions['biography_en']) ? $latestSubmissions['biography_en']->created_at->diffForHumans() : 'Belum ada respon',
+                'last_submission' => $latestSubmissions['biography_en'] ? $latestSubmissions['biography_en']->diffForHumans() : 'Belum ada respon',
                 'created_at' => '26 Sep 2026',
             ],
             [
@@ -123,14 +125,14 @@ class ClientFormManagementController extends Controller
                 'short_title' => 'Riwayat Hidup - Non-Industri',
                 'description' => 'Layanan asesmen umum untuk komunitas, sekolah, penelusuran bakat minat, dan institusi pendidikan.',
                 'target_client' => 'Siswa / Pendidikan / Komunitas',
-                'url' => route('public.client-form.non-industri'),
+                'url' => EnforceDomainBoundary::buildFormUrl('public.client-form.non-industri'),
                 'icon' => '🎓',
                 'badge' => 'Aktif & Siap Digunakan',
                 'status' => 'active',
                 'status_label' => 'Aktif',
                 'fields_count' => '35 Pertanyaan',
                 'responses_count' => $counts['non_industri'] ?? 0,
-                'last_submission' => !empty($latestSubmissions['non_industri']) ? $latestSubmissions['non_industri']->created_at->diffForHumans() : 'Belum ada respon',
+                'last_submission' => $latestSubmissions['non_industri'] ? $latestSubmissions['non_industri']->diffForHumans() : 'Belum ada respon',
                 'created_at' => '26 Sep 2026',
             ],
             [
@@ -140,14 +142,14 @@ class ClientFormManagementController extends Controller
                 'short_title' => 'Riwayat Hidup - Industri',
                 'description' => 'Formulir asesmen rekam jejak untuk karyawan perusahaan, korporat, rekrutmen institusi, dan tes stres PSS.',
                 'target_client' => 'Karyawan / Rekrutmen Korporat',
-                'url' => route('public.client-form.industri'),
+                'url' => EnforceDomainBoundary::buildFormUrl('public.client-form.industri'),
                 'icon' => '🏢',
                 'badge' => 'Aktif & Siap Digunakan',
                 'status' => 'active',
                 'status_label' => 'Aktif',
                 'fields_count' => '42 Pertanyaan',
                 'responses_count' => $counts['industri'] ?? 0,
-                'last_submission' => !empty($latestSubmissions['industri']) ? $latestSubmissions['industri']->created_at->diffForHumans() : 'Belum ada respon',
+                'last_submission' => $latestSubmissions['industri'] ? $latestSubmissions['industri']->diffForHumans() : 'Belum ada respon',
                 'created_at' => '26 Sep 2026',
             ],
         ];
@@ -187,7 +189,7 @@ class ClientFormManagementController extends Controller
                 'description' => 'Khusus anak-anak yang didaftarkan oleh orang tua/wali dengan data riwayat keluarga dan tumbuh kembang.',
                 'badge' => 'Aktif & Siap Digunakan',
                 'badge_color' => 'bg-emerald-100 text-emerald-800 border-emerald-200',
-                'url' => route('public.client-form.anak'),
+                'url' => EnforceDomainBoundary::buildFormUrl('public.client-form.anak'),
                 'icon' => '🧒',
                 'fields_count' => '58 Pertanyaan',
                 'is_ready' => true,
@@ -199,7 +201,7 @@ class ClientFormManagementController extends Controller
                 'description' => 'Untuk klien dewasa umum dengan evaluasi kondisi psikologis, relasi, trauma, dan pekerjaan.',
                 'badge' => 'Aktif & Siap Digunakan',
                 'badge_color' => 'bg-emerald-100 text-emerald-800 border-emerald-200',
-                'url' => route('public.client-form.dewasa'),
+                'url' => EnforceDomainBoundary::buildFormUrl('public.client-form.dewasa'),
                 'icon' => '👤',
                 'fields_count' => '33 Pertanyaan',
                 'is_ready' => true,
@@ -211,7 +213,7 @@ class ClientFormManagementController extends Controller
                 'description' => 'Evaluasi kesiapan mental, komunikasi, dan ekspektasi pasangan sebelum melangkah ke pernikahan.',
                 'badge' => 'Aktif & Siap Digunakan',
                 'badge_color' => 'bg-emerald-100 text-emerald-800 border-emerald-200',
-                'url' => route('public.client-form.pra-nikah'),
+                'url' => EnforceDomainBoundary::buildFormUrl('public.client-form.pra-nikah'),
                 'icon' => '💍',
                 'fields_count' => 'Calon Pengantin',
                 'is_ready' => true,
@@ -223,7 +225,7 @@ class ClientFormManagementController extends Controller
                 'description' => 'Konseling evaluasi dinamika hubungan, resolusi konflik, dan keharmonisan suami istri.',
                 'badge' => 'Aktif & Siap Digunakan',
                 'badge_color' => 'bg-emerald-100 text-emerald-800 border-emerald-200',
-                'url' => route('public.client-form.pernikahan'),
+                'url' => EnforceDomainBoundary::buildFormUrl('public.client-form.pernikahan'),
                 'icon' => '❤️',
                 'fields_count' => 'Pasangan Suami Istri',
                 'is_ready' => true,
@@ -235,7 +237,7 @@ class ClientFormManagementController extends Controller
                 'description' => 'English biography and intake questionnaire for international clients and non-Indonesian speakers.',
                 'badge' => 'Aktif & Siap Digunakan',
                 'badge_color' => 'bg-emerald-100 text-emerald-800 border-emerald-200',
-                'url' => route('public.client-form.biography-en'),
+                'url' => EnforceDomainBoundary::buildFormUrl('public.client-form.biography-en'),
                 'icon' => '🌐',
                 'fields_count' => 'English Version',
                 'is_ready' => true,
@@ -247,7 +249,7 @@ class ClientFormManagementController extends Controller
                 'description' => 'Layanan asesmen umum untuk komunitas, sekolah, yayasan, atau institusi non-profit.',
                 'badge' => 'Aktif & Siap Digunakan',
                 'badge_color' => 'bg-emerald-100 text-emerald-800 border-emerald-200',
-                'url' => route('public.client-form.non-industri'),
+                'url' => EnforceDomainBoundary::buildFormUrl('public.client-form.non-industri'),
                 'icon' => '🎓',
                 'fields_count' => 'Sosial & Komunitas',
                 'is_ready' => true,
@@ -259,7 +261,7 @@ class ClientFormManagementController extends Controller
                 'description' => 'Formulir asesmen rekam jejak untuk karyawan perusahaan, korporat, atau rekrutmen institusi.',
                 'badge' => 'Aktif & Siap Digunakan',
                 'badge_color' => 'bg-emerald-100 text-emerald-800 border-emerald-200',
-                'url' => route('public.client-form.industri'),
+                'url' => EnforceDomainBoundary::buildFormUrl('public.client-form.industri'),
                 'icon' => '🏢',
                 'fields_count' => 'Asesmen Industri',
                 'is_ready' => true,
@@ -302,7 +304,7 @@ class ClientFormManagementController extends Controller
             });
         }
 
-        $submissions = $query->paginate(25)->withQueryString();
+        $submissions = $query->get();
 
         return view('client-forms.client-forms-summary-results', compact('categories', 'activeKey', 'activeCategory', 'submissions'));
     }
@@ -497,5 +499,43 @@ class ClientFormManagementController extends Controller
         }
 
         return back()->with('success', 'Data formulir berhasil diperbarui dan disinkronkan.');
+    }
+
+    /**
+     * Hitung signature ringan formulir & klien terbaru yang terlihat oleh user saat ini.
+     * Dipakai baik saat SSR (baseline awal halaman) maupun endpoint polling JSON.
+     *
+     * @return array{latest_id: int, total_forms: int, latest_client_id: int, signature: string}
+     */
+    public static function computeLatestSignature(?\App\Models\User $user): array
+    {
+        $formQuery = ClientForm::query();
+        $clientQuery = \App\Models\Client::query();
+
+        if ($user && $user->isPsikolog()) {
+            $formQuery->whereHas('client', fn ($cq) => $cq->visibleToUser($user));
+            $clientQuery->visibleToUser($user);
+        }
+
+        $latestFormId = (int) ($formQuery->max('id') ?? 0);
+        $totalForms = (int) $formQuery->count();
+        $latestClientId = (int) ($clientQuery->max('id') ?? 0);
+
+        return [
+            'latest_id' => $latestFormId,
+            'total_forms' => $totalForms,
+            'latest_client_id' => $latestClientId,
+            'signature' => "{$latestFormId}:{$totalForms}:{$latestClientId}",
+        ];
+    }
+
+    /**
+     * Endpoint ringan untuk mendeteksi formulir publik baru masuk (auto-refresh khusus Dashboard & Daftar Klien).
+     */
+    public function latestSignature(Request $request)
+    {
+        return response()
+            ->json(self::computeLatestSignature(auth()->user()))
+            ->header('Cache-Control', 'no-store, no-cache, must-revalidate');
     }
 }

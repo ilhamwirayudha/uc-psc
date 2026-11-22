@@ -51,12 +51,16 @@ class PsychotestBookingController extends Controller
         $staffs = User::where('role', 'staff')->orderBy('name')->get();
         $catalog = config('service_catalog.psikotes');
 
+        $preselectedCompanyId = $request->filled('company_id') ? (int) $request->query('company_id') : null;
+        $preselectedCompany = $preselectedCompanyId ? $companies->firstWhere('id', $preselectedCompanyId) : null;
+
         return view('bookings.psychotest-create', compact(
             'companies',
             'unbookedForms',
             'counselors',
             'staffs',
-            'catalog'
+            'catalog',
+            'preselectedCompany'
         ));
     }
 
@@ -128,30 +132,6 @@ class PsychotestBookingController extends Controller
             if ($mappedQty !== $expectedQty) {
                 return back()->withInput()->withErrors([
                     'items' => 'Jumlah peserta pada paket baris #' . ($idx + 1) . " ({$expectedQty}) harus sama dengan jumlah kandidat yang memilih paket tersebut ({$mappedQty}).",
-                ]);
-            }
-        }
-
-        // Validasi Anti-Bentrok KILAT: 1 Psikolog maks 1 peserta KILAT di tanggal yang sama
-        $kilatByPsych = [];
-        foreach ($validated['candidates'] as $cand) {
-            if (!empty($cand['is_kilat']) && !empty($cand['assigned_psikolog_id'])) {
-                $pId = (int) $cand['assigned_psikolog_id'];
-                $kilatByPsych[$pId] = ($kilatByPsych[$pId] ?? 0) + 1;
-            }
-        }
-
-        foreach ($kilatByPsych as $pId => $incomingCount) {
-            $counselorName = Counselor::find($pId)?->name ?? "Psikolog #{$pId}";
-            if ($incomingCount > 1) {
-                return back()->withInput()->withErrors([
-                    'candidates' => "{$counselorName} tidak dapat memegang lebih dari 1 peserta KILAT pada tanggal yang sama.",
-                ]);
-            }
-            $existingCount = $this->slaService->countKilatForPsychologistOnDate($pId, $validated['tanggal_dijadwalkan']);
-            if ($existingCount >= 1) {
-                return back()->withInput()->withErrors([
-                    'candidates' => "{$counselorName} sudah memegang peserta KILAT lain pada tanggal {$validated['tanggal_dijadwalkan']}.",
                 ]);
             }
         }
@@ -475,11 +455,11 @@ class PsychotestBookingController extends Controller
             }
 
             if (in_array($validated['delivery_mode'], ['hardcopy', 'both'], true) && $booking->delivery_mode === 'softcopy') {
-                $blockedByApproval = $booking->candidates
+                $blockedByKirim = $booking->candidates
                     ->where('attendance_status', '!=', 'absen')
-                    ->first(fn ($c) => is_null($c->step_cetak_at) && (!is_null($c->step_approval_at) || !is_null($c->step_kirim_at)));
-                if ($blockedByApproval) {
-                    return back()->with('error', 'Tidak dapat mengubah metode pengiriman ke Hardcopy/Keduanya karena sudah ada kandidat yang melewati tahap Approval/Kirim tanpa Cetak. Batalkan tahap tersebut terlebih dahulu.');
+                    ->first(fn ($c) => is_null($c->step_cetak_at) && !is_null($c->step_kirim_at));
+                if ($blockedByKirim) {
+                    return back()->with('error', 'Tidak dapat mengubah metode pengiriman ke Hardcopy/Keduanya karena sudah ada kandidat yang melewati tahap Kirim tanpa Cetak. Batalkan tahap Kirim terlebih dahulu.');
                 }
             }
 
@@ -547,25 +527,6 @@ class PsychotestBookingController extends Controller
 
             $booking->loadMissing('candidates.serviceItem');
             $oldPsychIds = $booking->candidates->pluck('assigned_psikolog_id')->filter()->unique()->values()->all();
-
-            // Validasi limit KILAT 1 per psikolog di tanggal yang sama
-            if ($booking->tanggal_dijadwalkan) {
-                $dateStr = $booking->tanggal_dijadwalkan->toDateString();
-                $kilatCounts = [];
-                foreach ($booking->candidates as $cand) {
-                    $isKilat = isset($validated['candidate_kilat'][$cand->id]);
-                    $pId = $cand->isSpecialPackage() ? null : ($validated['candidate_psikolog'][$cand->id] ?? $cand->assigned_psikolog_id);
-                    if ($isKilat && $pId && !$cand->isAbsent()) {
-                        $kilatCounts[(int) $pId] = ($kilatCounts[(int) $pId] ?? 0) + 1;
-                    }
-                }
-                foreach ($kilatCounts as $pId => $cnt) {
-                    $pName = Counselor::find($pId)?->name ?? "Psikolog #{$pId}";
-                    if ($cnt > 1 || $this->slaService->countKilatForPsychologistOnDate($pId, $dateStr, $booking->id) >= 1) {
-                        return back()->with('error', "{$pName} sudah memegang peserta KILAT pada tanggal {$dateStr}.");
-                    }
-                }
-            }
 
             DB::transaction(function () use ($booking, $validated) {
                 $psikologIds = collect();
@@ -738,12 +699,152 @@ class PsychotestBookingController extends Controller
         return back()->with($ok ? 'success' : 'error', $message);
     }
 
+    public function deliverBatch(Request $request, Booking $booking)
+    {
+        if (!auth()->user()->isAdmin()) {
+            abort(403, 'Hanya Admin yang dapat menandai pengiriman batch.');
+        }
+
+        $validated = $request->validate([
+            'resi_date' => 'required|date',
+            'resi_number' => 'required|string|max:100',
+        ], [
+            'resi_date.required' => 'Tanggal Resi wajib diisi.',
+            'resi_number.required' => 'Nomor Resi wajib diisi.',
+        ]);
+
+        [$ok, $message] = $this->workflowService->deliverBatchWithResi(
+            $booking,
+            auth()->user(),
+            $validated['resi_date'],
+            $validated['resi_number']
+        );
+
+        return back()->with($ok ? 'success' : 'error', $message);
+    }
+
     public function monthlyRecap(Request $request)
     {
         if (!auth()->user()->isAdmin()) {
             abort(403, 'Hanya Admin yang dapat mengakses Rekap Tagihan Akhir Bulan.');
         }
 
+        [$recapBookings, $month, $scheme, $start] = $this->buildMonthlyRecapData($request);
+
+        return view('bookings.psychotest-monthly-recap', compact('recapBookings', 'month', 'scheme', 'start'));
+    }
+
+    public function exportMonthlyRecap(Request $request)
+    {
+        if (!auth()->user()->isAdmin()) {
+            abort(403, 'Hanya Admin yang dapat mengekspor Rekap Tagihan Akhir Bulan.');
+        }
+
+        [$recapBookings, $month, $scheme, $start] = $this->buildMonthlyRecapData($request);
+
+        $headers = [
+            'No',
+            'Tanggal Layanan',
+            'Kategori',
+            'Kode Skema',
+            'Perusahaan',
+            'Nama Klien / Kandidat',
+            'Jabatan',
+            'Kehadiran',
+            'PIC',
+            'Paket Layanan',
+            'Psikolog',
+            'Metode Kirim',
+            'Tanggal Resi',
+            'No. Resi',
+            'Harga Dasar per Klien (Rp)',
+            'Nominal Final Order (Rp)',
+            'Status Bayar',
+        ];
+
+        $rows = [];
+        $rowNo = 1;
+        foreach ($recapBookings as $b) {
+            $paymentLabel = $b->billing_scheme === '-' ? 'Gratis / Deal Khusus' : match ($b->payment_workflow_status) {
+                'lunas' => 'Lunas',
+                'lunas_overtime' => 'Lunas (Overtime)',
+                'draft_ke_finance' => 'Pengajuan Nota (Finance)',
+                'menunggu_bayar' => 'Menunggu VA',
+                default => ($b->isPaid() ? 'Lunas' : 'Belum Ada Tagihan'),
+            };
+
+            $orderFinalAmount = $b->final_price !== null ? (float) $b->final_price : (float) ($b->price ?? 0);
+
+            if ($b->kategori === 'psikotes' && $b->candidates->isNotEmpty()) {
+                $billableCount = $b->candidates->where('attendance_status', '!=', 'absen')->count();
+                foreach ($b->candidates as $cIdx => $cand) {
+                    $unitPrice = $cand->isAbsent()
+                        ? 0.0
+                        : (float) ($cand->serviceItem?->unit_price ?? ($billableCount > 0 ? ((float) ($b->price ?? 0) / $billableCount) : 0));
+
+                    $rows[] = [
+                        $rowNo++,
+                        $b->tanggal_dijadwalkan ? $b->tanggal_dijadwalkan->format('d/m/Y') : '-',
+                        'Psikotes',
+                        $b->billing_scheme,
+                        $b->company?->name ?? '-',
+                        $cand->candidate_name . ($cand->is_kilat ? ' [KILAT]' : ''),
+                        $cand->target_position ?: '-',
+                        ucfirst($cand->attendance_status),
+                        $b->pic_name ?? '-',
+                        $cand->serviceItem?->service_package_name ?: ($b->service_package_name ?: 'Psikotes'),
+                        $cand->assignedPsikolog?->name ?? '-',
+                        $b->delivery_mode_label,
+                        $cand->resi_date ? $cand->resi_date->format('d/m/Y') : '-',
+                        $cand->resi_number ?: '-',
+                        $unitPrice,
+                        $cIdx === 0 ? $orderFinalAmount : '',
+                        $paymentLabel,
+                    ];
+                }
+            } else {
+                $rows[] = [
+                    $rowNo++,
+                    $b->tanggal_dijadwalkan ? $b->tanggal_dijadwalkan->format('d/m/Y') : '-',
+                    $b->kategori === 'psikotes' ? 'Psikotes' : 'Konseling',
+                    $b->billing_scheme,
+                    $b->company?->name ?? ($b->kategori === 'konseling' ? 'Internal UC / HCM' : '-'),
+                    $b->client?->name ?? '-',
+                    '-',
+                    '-',
+                    $b->pic_name ?? '-',
+                    $b->service_package_name ?: ($b->kategori === 'psikotes' ? 'Psikotes' : 'Konseling'),
+                    $b->counselor?->name ?? '-',
+                    $b->kategori === 'psikotes' ? $b->delivery_mode_label : '-',
+                    '-',
+                    '-',
+                    (float) ($b->price ?? 0),
+                    $orderFinalAmount,
+                    $paymentLabel,
+                ];
+            }
+        }
+
+        $sheetLabel = 'Rekap ' . $start->format('Y-m');
+        $xlsxBinary = app(\App\Services\SimpleXlsxExporter::class)->generate($sheetLabel, $headers, $rows);
+        $suffix = in_array($scheme, ['I', 'R'], true) ? "_{$scheme}" : '_I_R';
+        $filename = "rekap_bulanan_ucpsc_{$month}{$suffix}.xlsx";
+
+        return response($xlsxBinary, 200, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Content-Disposition' => 'attachment; filename="' . $filename . '"',
+            'Cache-Control' => 'max-age=0',
+        ]);
+    }
+
+    /**
+     * Query bersama untuk Rekap Tagihan Akhir Bulan (berdasarkan tanggal pelaksanaan layanan).
+     * Mencakup Psikotes berkode I / R serta Konseling internal UC / HCM berkode I.
+     *
+     * @return array{0: \Illuminate\Support\Collection, 1: string, 2: ?string, 3: Carbon}
+     */
+    private function buildMonthlyRecapData(Request $request): array
+    {
         $rawMonth = (string) $request->input('month', '');
         $month = preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $rawMonth)
             ? $rawMonth
@@ -758,19 +859,24 @@ class PsychotestBookingController extends Controller
         }
         $end = $start->copy()->endOfMonth();
 
-        $query = Booking::with(['company', 'client', 'candidates', 'serviceItems'])
-            ->where('kategori', 'psikotes')
+        $query = Booking::with(['company', 'client', 'counselor', 'candidates.assignedPsikolog', 'candidates.serviceItem', 'serviceItems'])
             ->where('status', '!=', 'batal')
-            ->whereIn('billing_scheme', ['I', 'R'])
             ->whereBetween('tanggal_dijadwalkan', [$start->toDateString(), $end->toDateString()])
+            ->where(function ($q) {
+                $q->where(function ($p) {
+                    $p->where('kategori', 'psikotes')
+                      ->whereIn('billing_scheme', ['I', 'R']);
+                })->orWhere(function ($c) {
+                    $c->where('kategori', 'konseling')
+                      ->where('billing_scheme', 'I');
+                });
+            })
             ->orderBy('tanggal_dijadwalkan');
 
         if (in_array($scheme, ['I', 'R'], true)) {
             $query->where('billing_scheme', $scheme);
         }
 
-        $recapBookings = $query->get();
-
-        return view('bookings.psychotest-monthly-recap', compact('recapBookings', 'month', 'scheme', 'start'));
+        return [$query->get(), $month, $scheme, $start];
     }
 }

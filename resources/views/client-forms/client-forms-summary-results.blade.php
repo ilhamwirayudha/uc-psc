@@ -82,6 +82,15 @@
         }
         return '-';
     },
+    formatDateTimeId(isoStr) {
+        if (!isoStr) return '-';
+        const d = new Date(isoStr);
+        if (isNaN(d.getTime())) return isoStr;
+        const months = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+        const hh = String(d.getHours()).padStart(2, '0');
+        const mm = String(d.getMinutes()).padStart(2, '0');
+        return `${d.getDate()} ${months[d.getMonth()]} ${d.getFullYear()}, ${hh}:${mm}`;
+    },
     copyToClipboard(url, key) {
         navigator.clipboard.writeText(url);
         this.copiedKey = key;
@@ -253,13 +262,13 @@
         @else
             <div class="overflow-x-auto max-h-[580px] border-b border-slate-200 relative">
                 <table id="sheetsResponseTable" class="min-w-full text-left border-collapse text-[11px] font-sans">
-                    <thead class="sticky top-0 z-20 bg-[#F7F5FB] text-black uppercase tracking-wider font-semibold shadow-xs select-none">
-                        <tr class="divide-x divide-slate-300 border-b-2 border-slate-300">
-                            <th class="py-2.5 px-3 bg-[#E8EAED] text-center w-12 font-mono text-slate-500 no-export">#</th>
-                            <th class="py-2.5 px-3 whitespace-nowrap min-w-[130px] text-black">Tanggal</th>
-                            <th class="py-2.5 px-3 whitespace-nowrap min-w-[90px] text-black">Waktu</th>
+                    <thead class="sticky top-0 z-20 bg-white uppercase tracking-wider font-semibold shadow-xs select-none">
+                        <tr class="bg-purple-deep/95 text-white divide-x divide-white/15 border-b border-purple-900/30">
+                            <th class="py-2.5 px-3 text-center w-12 font-mono text-white/90 no-export">#</th>
+                            <th class="py-2.5 px-3 whitespace-nowrap min-w-[130px]">Tanggal</th>
+                            <th class="py-2.5 px-3 whitespace-nowrap min-w-[90px]">Waktu</th>
                             <th class="py-2.5 px-3 whitespace-nowrap min-w-[90px] text-center">Informed Consent</th>
-                            <th class="py-2.5 px-3 whitespace-nowrap min-w-[180px] text-black font-semibold">Nama Lengkap</th>
+                            <th class="py-2.5 px-3 whitespace-nowrap min-w-[180px] font-semibold">Nama Lengkap</th>
                             <th class="py-2.5 px-3 whitespace-nowrap min-w-[100px]">Jenis Kelamin</th>
                             <th class="py-2.5 px-3 whitespace-nowrap min-w-[150px]">TTL</th>
                             <th class="py-2.5 px-3 whitespace-nowrap min-w-[130px]">Urutan Kelahiran</th>
@@ -281,11 +290,11 @@
                                 <th class="py-2.5 px-3 whitespace-nowrap min-w-[150px]">Ketakutan / Fobia</th>
                                 <th class="py-2.5 px-3 whitespace-nowrap min-w-[150px]">Riwayat Trauma</th>
                                 <th class="py-2.5 px-3 whitespace-nowrap min-w-[150px]">Riwayat Kesehatan</th>
-                                <th class="py-2.5 px-3 whitespace-nowrap min-w-[160px] bg-blue-50/70 text-blue-900 font-semibold">Nama Ayah</th>
+                                <th class="py-2.5 px-3 whitespace-nowrap min-w-[160px] font-semibold">Nama Ayah</th>
                                 <th class="py-2.5 px-3 whitespace-nowrap min-w-[80px]">Usia Ayah</th>
                                 <th class="py-2.5 px-3 whitespace-nowrap min-w-[130px]">Pekerjaan Ayah</th>
                                 <th class="py-2.5 px-3 whitespace-nowrap min-w-[120px]">No HP Ayah</th>
-                                <th class="py-2.5 px-3 whitespace-nowrap min-w-[160px] bg-pink-50/70 text-pink-900 font-semibold">Nama Ibu</th>
+                                <th class="py-2.5 px-3 whitespace-nowrap min-w-[160px] font-semibold">Nama Ibu</th>
                                 <th class="py-2.5 px-3 whitespace-nowrap min-w-[80px]">Usia Ibu</th>
                                 <th class="py-2.5 px-3 whitespace-nowrap min-w-[130px]">Pekerjaan Ibu</th>
                                 <th class="py-2.5 px-3 whitespace-nowrap min-w-[120px]">No HP Ibu</th>
@@ -322,11 +331,11 @@
                                 <th class="py-2.5 px-3 whitespace-nowrap min-w-[120px]">No. Telepon</th>
                                 <th class="py-2.5 px-3 whitespace-nowrap min-w-[110px]">Agama</th>
                                 <th class="py-2.5 px-3 whitespace-nowrap min-w-[130px]">Pekerjaan</th>
-                                <th class="py-2.5 px-3 whitespace-nowrap min-w-[180px] bg-rose-50/70 text-black font-semibold">Nama Pasangan</th>
+                                <th class="py-2.5 px-3 whitespace-nowrap min-w-[180px] font-semibold">Nama Pasangan</th>
                                 <th class="py-2.5 px-3 whitespace-nowrap min-w-[150px]">TTL Pasangan</th>
                                 <th class="py-2.5 px-3 whitespace-nowrap min-w-[120px]">HP Pasangan</th>
                                 <th class="py-2.5 px-3 whitespace-nowrap min-w-[130px]">Pekerjaan Pasangan</th>
-                                <th class="py-2.5 px-3 whitespace-nowrap min-w-[140px] text-purple-900 font-semibold">Rencana Pernikahan</th>
+                                <th class="py-2.5 px-3 whitespace-nowrap min-w-[140px] font-semibold">Rencana Pernikahan</th>
                                 <th class="py-2.5 px-3 whitespace-nowrap min-w-[110px]">Lama Kenal</th>
                                 <th class="py-2.5 px-3 whitespace-nowrap min-w-[110px]">Lama Pacaran</th>
                                 <th class="py-2.5 px-3 whitespace-nowrap min-w-[250px]">Alasan Konseling</th>
@@ -339,7 +348,7 @@
                                 <th class="py-2.5 px-3 whitespace-nowrap min-w-[120px]">No. Telepon</th>
                                 <th class="py-2.5 px-3 whitespace-nowrap min-w-[110px]">Agama</th>
                                 <th class="py-2.5 px-3 whitespace-nowrap min-w-[130px]">Pekerjaan</th>
-                                <th class="py-2.5 px-3 whitespace-nowrap min-w-[180px] bg-rose-50/70 text-black font-semibold">Nama Pasangan</th>
+                                <th class="py-2.5 px-3 whitespace-nowrap min-w-[180px] font-semibold">Nama Pasangan</th>
                                 <th class="py-2.5 px-3 whitespace-nowrap min-w-[150px]">TTL Pasangan</th>
                                 <th class="py-2.5 px-3 whitespace-nowrap min-w-[120px]">HP Pasangan</th>
                                 <th class="py-2.5 px-3 whitespace-nowrap min-w-[130px]">Pekerjaan Pasangan</th>
@@ -387,9 +396,9 @@
                                 <th class="py-2.5 px-3 whitespace-nowrap min-w-[120px]">No. Telepon</th>
                                 <th class="py-2.5 px-3 whitespace-nowrap min-w-[110px]">Status Nikah</th>
                                 <th class="py-2.5 px-3 whitespace-nowrap min-w-[140px]">Pendidikan & IPK</th>
-                                <th class="py-2.5 px-3 whitespace-nowrap min-w-[180px] bg-purple-50/70 text-purple-900 font-semibold">Posisi Dituju</th>
+                                <th class="py-2.5 px-3 whitespace-nowrap min-w-[180px] font-semibold">Posisi Dituju</th>
                                 <th class="py-2.5 px-3 whitespace-nowrap min-w-[180px]">Pekerjaan Saat Ini</th>
-                                <th class="py-2.5 px-3 whitespace-nowrap min-w-[130px] bg-amber-50/70 text-black font-semibold text-center">Skor PSS (Stres)</th>
+                                <th class="py-2.5 px-3 whitespace-nowrap min-w-[130px] font-semibold text-center">Skor PSS (Stres)</th>
                                 <th class="py-2.5 px-3 whitespace-nowrap min-w-[220px]">Pengalaman Kerja</th>
                                 <th class="py-2.5 px-3 whitespace-nowrap min-w-[140px]">Ekspektasi Gaji</th>
                                 <th class="py-2.5 px-3 whitespace-nowrap min-w-[200px]">Kelebihan & Kelemahan</th>
@@ -403,8 +412,8 @@
                             <th class="py-2.5 px-3 whitespace-nowrap min-w-[100px]">Pernah Konseling</th>
                             <th class="py-2.5 px-3 whitespace-nowrap min-w-[160px]">Kontak Darurat</th>
                             <th class="py-2.5 px-3 whitespace-nowrap min-w-[130px]">Sumber Info</th>
-                            <th class="py-2.5 px-3 whitespace-nowrap min-w-[140px] text-purple-900 font-extrabold">Preferensi Sesi</th>
-                            <th class="py-2.5 px-3 whitespace-nowrap min-w-[90px] text-center no-export sticky right-0 bg-[#F1F3F4] z-20">Aksi</th>
+                            <th class="py-2.5 px-3 whitespace-nowrap min-w-[140px] font-semibold">Preferensi Sesi</th>
+                            <th class="p-0 whitespace-nowrap min-w-[90px] text-center no-export sticky right-0 bg-white z-20"><div class="py-2.5 px-3 bg-purple-deep/95 text-white">Aksi</div></th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-200 text-slate-800">
@@ -415,7 +424,7 @@
                         <tr class="divide-x divide-slate-200 hover:bg-slate-50 transition font-mono text-[11px] group">
                             {{-- Row Number --}}
                             <td class="py-2 px-2.5 text-center font-medium text-black select-none no-export">
-                                {{ $submissions->firstItem() + $index }}
+                                {{ $index + 1 }}
                             </td>
 
                             {{-- Tanggal & Waktu --}}
@@ -607,14 +616,6 @@
                     </tbody>
                 </table>
             </div>
-
-            {{-- Footer Pagination --}}
-            <div class="px-5 py-3.5 bg-[#F8F9FA] border-t border-slate-200 flex items-center justify-between text-xs text-slate-500">
-                <span>Menampilkan <span class="text-black font-medium">{{ $submissions->count() }}</span> dari <span class="text-black font-medium">{{ $submissions->total() }}</span> total baris respon</span>
-                <div>
-                    {{ $submissions->links() }}
-                </div>
-            </div>
         @endif
     </div>
 
@@ -623,13 +624,13 @@
     {{-- ============================================================== --}}
     <div x-show="showDossierModal" x-cloak 
          class="fixed inset-0 z-50 overflow-y-auto bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
-        <div class="bg-white rounded-2xl w-full max-w-3xl max-h-[calc(92vh/0.85)] flex flex-col shadow-[0_30px_70px_rgba(74,35,128,0.2)] overflow-hidden animate-scale-up">
+        <div class="bg-white rounded-2xl w-full max-w-4xl max-h-[calc(92vh/0.85)] flex flex-col shadow-[0_30px_70px_rgba(74,35,128,0.2)] overflow-hidden animate-scale-up">
             
             {{-- Modal Header --}}
             <div class="p-6 bg-purple-deep text-white flex items-center justify-between">
                 <div>
-                    <span class="text-xs font-bold text-purple-200 uppercase" x-text="selectedForm && selectedForm.created_at ? 'Waktu Pengisian: ' + selectedForm.created_at.slice(0, 19).replace('T', ' ') : ''"></span>
-                    <h3 class="text-xl sm:text-2xl font-bold text-white tracking-tight" x-text="getFormTitle(selectedForm)"></h3>
+                    <span class="text-xs font-medium text-purple-200 uppercase tracking-wider" x-text="selectedForm && selectedForm.ticket_number ? 'Nomor Berkas: ' + selectedForm.ticket_number : 'Berkas Formulir Klien'"></span>
+                    <h3 class="text-xl sm:text-2xl font-bold text-white tracking-tight mt-0.5" x-text="getFormTitle(selectedForm)"></h3>
                 </div>
                 <div class="flex items-center gap-2.5 sm:gap-3 shrink-0">
                     <button type="button" 
@@ -658,386 +659,1466 @@
                 </div>
             </div>
 
-            {{-- Modal Body (Answers List) --}}
+            {{-- Modal Body (1-to-1 Per Jenis Formulir) --}}
             <div class="p-6 overflow-y-auto custom-scrollbar space-y-6 text-sm text-black">
                 <template x-if="selectedForm && selectedForm.answers">
                     <div class="space-y-6">
-                        {{-- Ringkasan Identitas Klien --}}
-                        <div class="bg-white rounded-2xl p-5 border border-[#EDE1FA] space-y-4">
-                            <h4 class="font-bold text-black text-xs uppercase tracking-wider flex items-center gap-1.5 pb-2.5 border-b border-[#EDE1FA]">
-                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-                                <span>Data Diri Klien</span>
-                            </h4>
-                            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                                <div>
-                                    <span class="text-xs font-medium text-slate-500 mb-1 block">Nama Lengkap</span>
-                                    <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black" x-text="selectedForm.client_name || selectedForm.answers.nama_lengkap || selectedForm.answers.full_name || '-'"></div>
-                                </div>
-                                <div>
-                                    <span class="text-xs font-medium text-slate-500 mb-1 block">Jenis Kelamin</span>
-                                    <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black" x-text="selectedForm.answers.jenis_kelamin || selectedForm.answers.gender || '-'"></div>
-                                </div>
-                                <div>
-                                    <span class="text-xs font-medium text-slate-500 mb-1 block">Tempat &amp; Tanggal Lahir</span>
-                                    <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black" x-text="formatBirthPlaceDate(selectedForm.answers.tempat_lahir, selectedForm.answers.tanggal_lahir, selectedForm.answers.birth_place_date || selectedForm.answers.tempat_tanggal_lahir)"></div>
-                                </div>
-                                <div>
-                                    <span class="text-xs font-medium text-slate-500 mb-1 block">Urutan Kelahiran</span>
-                                    <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black" x-text="selectedForm.answers.urutan_kelahiran || selectedForm.answers.birth_order || '-'"></div>
-                                </div>
-                                <div>
-                                    <span class="text-xs font-medium text-slate-500 mb-1 block">No. Telepon</span>
-                                    <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black" x-text="selectedForm.client_phone || selectedForm.answers.phone || '-'"></div>
-                                </div>
-                                <div>
-                                    <span class="text-xs font-medium text-slate-500 mb-1 block">Email</span>
-                                    <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black break-all" x-text="selectedForm.answers.email || '-'"></div>
-                                </div>
-                                <div>
-                                    <span class="text-xs font-medium text-slate-500 mb-1 block">Agama / Religion</span>
-                                    <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black" x-text="selectedForm.answers.agama || selectedForm.answers.religion || '-'"></div>
-                                </div>
-                                <div>
-                                    <span class="text-xs font-medium text-slate-500 mb-1 block">Suku / Ethnicity</span>
-                                    <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black" x-text="selectedForm.answers.suku_bangsa || selectedForm.answers.ethnicity || '-'"></div>
-                                </div>
-                                <div>
-                                    <span class="text-xs font-medium text-slate-500 mb-1 block">Pendidikan Terakhir</span>
-                                    <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black" x-text="selectedForm.answers.pendidikan_terakhir || selectedForm.answers.last_education || '-'"></div>
-                                </div>
-                                <template x-if="selectedForm.answers.status_pernikahan_ortu">
-                                    <div>
-                                        <span class="text-xs font-medium text-slate-500 mb-1 block">Status Nikah Ortu</span>
-                                        <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black" x-text="selectedForm.answers.status_pernikahan_ortu"></div>
-                                    </div>
-                                </template>
-                                <template x-if="selectedForm.answers.status_perkawinan">
-                                    <div>
-                                        <span class="text-xs font-medium text-slate-500 mb-1 block">Status Perkawinan</span>
-                                        <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black" x-text="selectedForm.answers.status_perkawinan"></div>
-                                    </div>
-                                </template>
-                                <template x-if="selectedForm.answers.asal_kota">
-                                    <div>
-                                        <span class="text-xs font-medium text-slate-500 mb-1 block">Asal Kota</span>
-                                        <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black" x-text="selectedForm.answers.asal_kota"></div>
-                                    </div>
-                                </template>
-                                <div class="sm:col-span-2 lg:col-span-3">
-                                    <span class="text-xs font-medium text-slate-500 mb-1 block">Alamat</span>
-                                    <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black" x-text="selectedForm.answers.alamat || selectedForm.answers.alamat_sekarang || selectedForm.answers.current_address || '-'"></div>
-                                </div>
+
+                        {{-- Lembar Persetujuan / Pernyataan Kejujuran --}}
+                        <div class="bg-slate-50 rounded-xl p-4 border border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <div>
+                                <span class="text-xs font-medium text-slate-500 block" x-text="selectedForm.form_type === 'biography_en' ? 'Declaration of Authenticity' : (['industri', 'non_industri'].includes(selectedForm.form_type) ? 'Lembar Pernyataan Kejujuran' : 'Lembar Persetujuan (Informed Consent)')"></span>
+                                <span class="text-sm font-medium text-black block mt-0.5 whitespace-pre-wrap break-words" x-text="selectedForm.answers.consent_agree || (selectedForm.consent_agreed ? 'Setuju' : '-')"></span>
+                            </div>
+                            <div class="sm:text-right">
+                                <span class="text-xs font-medium text-slate-500 block">Waktu Pengisian Form</span>
+                                <span class="text-black text-base font-medium block mt-0.5" x-text="formatDateTimeId(selectedForm.created_at)"></span>
                             </div>
                         </div>
 
-                        {{-- Data Pasangan (Khusus Pra-Nikah & Pernikahan) --}}
-                        <template x-if="selectedForm.answers.nama_pasangan">
-                            <div class="bg-white rounded-2xl p-5 border border-[#EDE1FA] space-y-4">
-                                <h4 class="font-bold text-black text-xs uppercase tracking-wider flex items-center gap-1.5 pb-2.5 border-b border-[#EDE1FA]">
-                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
-                                    <span>Data Pasangan &amp; Riwayat Hubungan</span>
-                                </h4>
-                                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                                    <div>
-                                        <span class="text-xs font-medium text-slate-500 mb-1 block">Nama Pasangan</span>
-                                        <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black" x-text="selectedForm.answers.nama_pasangan || '-'"></div>
-                                    </div>
-                                    <div>
-                                        <span class="text-xs font-medium text-slate-500 mb-1 block">Jenis Kelamin</span>
-                                        <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black" x-text="selectedForm.answers.jenis_kelamin_pasangan || '-'"></div>
-                                    </div>
-                                    <div>
-                                        <span class="text-xs font-medium text-slate-500 mb-1 block">TTL Pasangan</span>
-                                        <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black" x-text="formatBirthPlaceDate(selectedForm.answers.tempat_lahir_pasangan, selectedForm.answers.tanggal_lahir_pasangan, null)"></div>
-                                    </div>
-                                    <div>
-                                        <span class="text-xs font-medium text-slate-500 mb-1 block">HP Pasangan</span>
-                                        <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black" x-text="selectedForm.answers.phone_pasangan || '-'"></div>
-                                    </div>
-                                    <div>
-                                        <span class="text-xs font-medium text-slate-500 mb-1 block">Pekerjaan</span>
-                                        <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black" x-text="selectedForm.answers.pekerjaan_pasangan || '-'"></div>
-                                    </div>
-                                    <div>
-                                        <span class="text-xs font-medium text-slate-500 mb-1 block">Agama</span>
-                                        <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black" x-text="selectedForm.answers.agama_pasangan || '-'"></div>
-                                    </div>
-                                    <template x-if="selectedForm.answers.tanggal_rencana_pernikahan">
-                                        <div class="sm:col-span-2 lg:col-span-3">
-                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Rencana Pernikahan</span>
-                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black" x-text="selectedForm.answers.tanggal_rencana_pernikahan"></div>
-                                        </div>
-                                    </template>
-                                    <template x-if="selectedForm.answers.tempat_tanggal_pernikahan">
+                        {{-- ============================================================ --}}
+                        {{-- 1. KONSELING DEWASA (1-to-1) --}}
+                        {{-- ============================================================ --}}
+                        <template x-if="selectedForm.form_type === 'dewasa'">
+                            <div class="space-y-6">
+                                {{-- Data Diri Klien --}}
+                                <div class="bg-white rounded-2xl p-5 border border-[#EDE1FA] space-y-4">
+                                    <h4 class="font-bold text-black text-xs uppercase tracking-wider pb-2.5 border-b border-[#EDE1FA]">Data Diri Klien</h4>
+                                    <div class="grid grid-cols-1 gap-4">
                                         <div>
-                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Tgl &amp; Tempat Nikah</span>
-                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black" x-text="selectedForm.answers.tempat_tanggal_pernikahan"></div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Nama Lengkap &amp; Gelar</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.nama_lengkap || selectedForm.client_name || '-'"></div>
                                         </div>
-                                    </template>
-                                    <template x-if="selectedForm.answers.lama_pernikahan">
                                         <div>
-                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Lama Pernikahan</span>
-                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black" x-text="selectedForm.answers.lama_pernikahan"></div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Jenis Kelamin</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.jenis_kelamin || '-'"></div>
                                         </div>
-                                    </template>
-                                    <template x-if="selectedForm.answers.jumlah_anak">
                                         <div>
-                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Jumlah Anak</span>
-                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black" x-text="selectedForm.answers.jumlah_anak"></div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Tempat &amp; Tanggal Lahir</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="formatBirthPlaceDate(selectedForm.answers.tempat_lahir, selectedForm.answers.tanggal_lahir, selectedForm.answers.tempat_tanggal_lahir)"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Urutan Kelahiran</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.urutan_kelahiran || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">No. Telepon</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.client_phone || selectedForm.answers.phone || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Email</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black break-all whitespace-pre-wrap" x-text="selectedForm.answers.email || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Agama</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.agama || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Suku Bangsa</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.suku_bangsa || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Pendidikan Terakhir</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.pendidikan_terakhir || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Pekerjaan</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.pekerjaan || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Hobi</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.hobi || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Alamat</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap" x-text="selectedForm.answers.alamat || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Alasan Membutuhkan Konseling</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap" x-text="selectedForm.answers.alasan_konseling || '-'"></div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {{-- Data Kondisi Psikologis --}}
+                                <div class="bg-white rounded-2xl p-5 border border-[#EDE1FA] space-y-4">
+                                    <h4 class="font-bold text-black text-xs uppercase tracking-wider pb-2.5 border-b border-[#EDE1FA]">Data Kondisi Psikologis</h4>
+                                    <div class="grid grid-cols-1 gap-4">
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Gambaran Kondisi Saat Ini</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap" x-text="selectedForm.answers.kondisi_saat_ini || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Pikiran-Pikiran Negatif yang Sering Muncul</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap" x-text="selectedForm.answers.pikiran_negatif || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Hal yang Ingin Ditingkatkan</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap" x-text="selectedForm.answers.hal_ingin_ditingkatkan || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Karakter Kepribadian</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap" x-text="selectedForm.answers.karakter_kepribadian || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Rata-Rata Jam Tidur</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.jam_tidur || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Ketakutan / Phobia</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap" x-text="selectedForm.answers.ketakutan_phobia || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Riwayat Trauma</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap" x-text="selectedForm.answers.riwayat_trauma || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Riwayat Kesehatan</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap" x-text="selectedForm.answers.riwayat_kesehatan || '-'"></div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {{-- Gambaran Relasi --}}
+                                <div class="bg-white rounded-2xl p-5 border border-[#EDE1FA] space-y-4">
+                                    <h4 class="font-bold text-black text-xs uppercase tracking-wider pb-2.5 border-b border-[#EDE1FA]">Gambaran Relasi</h4>
+                                    <div class="grid grid-cols-1 gap-4">
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Relasi dengan Ayah</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap" x-text="selectedForm.answers.relasi_ayah || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Relasi dengan Ibu</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap" x-text="selectedForm.answers.relasi_ibu || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Relasi dengan Saudara</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap" x-text="selectedForm.answers.relasi_saudara || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Relasi dengan Pasangan</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap" x-text="selectedForm.answers.relasi_pasangan || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Relasi dengan Anak</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap" x-text="selectedForm.answers.relasi_anak || '-'"></div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {{-- Lain-Lain --}}
+                                <div class="bg-white rounded-2xl p-5 border border-[#EDE1FA] space-y-4">
+                                    <h4 class="font-bold text-black text-xs uppercase tracking-wider pb-2.5 border-b border-[#EDE1FA]">Lain-Lain</h4>
+                                    <div class="grid grid-cols-1 gap-4">
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Pernah Konseling Sebelumnya?</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.pernah_konseling || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Nama Konselor Sebelumnya</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.nama_konselor || selectedForm.answers.nama_konselor_lama || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Kontak Darurat</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.kontak_darurat || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Sumber Info UCPSC</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.sumber_info || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Preferensi Proses Konseling</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.preferensi_konseling || '-'"></div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </template>
+
+                        {{-- ============================================================ --}}
+                        {{-- 2. KONSELING ANAK (1-to-1) --}}
+                        {{-- ============================================================ --}}
+                        <template x-if="selectedForm.form_type === 'anak'">
+                            <div class="space-y-6">
+                                {{-- Data Diri Anak --}}
+                                <div class="bg-white rounded-2xl p-5 border border-[#EDE1FA] space-y-4">
+                                    <h4 class="font-bold text-black text-xs uppercase tracking-wider pb-2.5 border-b border-[#EDE1FA]">Data Diri Anak</h4>
+                                    <div class="grid grid-cols-1 gap-4">
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Nama Lengkap Anak</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.nama_lengkap || selectedForm.client_name || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Jenis Kelamin</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.jenis_kelamin || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Tempat &amp; Tanggal Lahir</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="formatBirthPlaceDate(selectedForm.answers.tempat_lahir, selectedForm.answers.tanggal_lahir, selectedForm.answers.tempat_tanggal_lahir)"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Urutan Kelahiran</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.urutan_kelahiran || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">No. Telepon</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.client_phone || selectedForm.answers.phone || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Email</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black break-all whitespace-pre-wrap" x-text="selectedForm.answers.email || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Agama</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.agama || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Suku Bangsa</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.suku_bangsa || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Pendidikan Terakhir</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.pendidikan_terakhir || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Status Pernikahan Orang Tua</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.status_pernikahan_ortu || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Alamat</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap" x-text="selectedForm.answers.alamat || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Alasan Membutuhkan Konseling</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap" x-text="selectedForm.answers.alasan_konseling || '-'"></div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {{-- Data Kondisi Psikologis Anak --}}
+                                <div class="bg-white rounded-2xl p-5 border border-[#EDE1FA] space-y-4">
+                                    <h4 class="font-bold text-black text-xs uppercase tracking-wider pb-2.5 border-b border-[#EDE1FA]">Data Kondisi Psikologis Anak</h4>
+                                    <div class="grid grid-cols-1 gap-4">
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Gambaran Kondisi Anak Saat Ini</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap" x-text="selectedForm.answers.kondisi_anak_saat_ini || selectedForm.answers.kondisi_saat_ini || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Hal yang Ingin Ditingkatkan</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap" x-text="selectedForm.answers.hal_ingin_ditingkatkan || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Karakter Anak</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap" x-text="selectedForm.answers.karakter_anak || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Prestasi Anak</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap" x-text="selectedForm.answers.prestasi_anak || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Ketakutan / Phobia</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap" x-text="selectedForm.answers.ketakutan_phobia || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Riwayat Trauma</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap" x-text="selectedForm.answers.riwayat_trauma || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Riwayat Kesehatan</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap" x-text="selectedForm.answers.riwayat_kesehatan || '-'"></div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {{-- Gambaran Relasi Anak --}}
+                                <div class="bg-white rounded-2xl p-5 border border-[#EDE1FA] space-y-4">
+                                    <h4 class="font-bold text-black text-xs uppercase tracking-wider pb-2.5 border-b border-[#EDE1FA]">Gambaran Relasi Anak</h4>
+                                    <div class="grid grid-cols-1 gap-4">
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Relasi dengan Ayah</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap" x-text="selectedForm.answers.relasi_ayah || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Relasi dengan Ibu</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap" x-text="selectedForm.answers.relasi_ibu || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Relasi dengan Saudara</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap" x-text="selectedForm.answers.relasi_saudara || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Relasi dengan Teman</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap" x-text="selectedForm.answers.relasi_teman || '-'"></div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {{-- Data Orang Tua (Ayah & Ibu — 24 Field Lengkap) --}}
+                                <div class="bg-white rounded-2xl p-5 border border-[#EDE1FA] space-y-5">
+                                    <h4 class="font-bold text-black text-xs uppercase tracking-wider pb-2.5 border-b border-[#EDE1FA]">Data Orang Tua (Ayah &amp; Ibu)</h4>
+                                    <div class="grid grid-cols-1 gap-5">
+                                        {{-- Ayah --}}
+                                        <div class="rounded-xl p-4 bg-slate-50 border border-slate-100 space-y-3">
+                                            <h5 class="text-xs font-bold text-black uppercase tracking-wider">Data Ayah</h5>
+                                            <div class="grid grid-cols-1 gap-3">
+                                                <div>
+                                                    <span class="text-xs font-medium text-slate-500 mb-1 block">Nama Ayah</span>
+                                                    <div class="px-3.5 py-2.5 bg-white rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.nama_ayah || '-'"></div>
+                                                </div>
+                                                <div>
+                                                    <span class="text-xs font-medium text-slate-500 mb-1 block">Jenis Kelamin Ayah</span>
+                                                    <div class="px-3.5 py-2.5 bg-white rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.jenis_kelamin_ayah || '-'"></div>
+                                                </div>
+                                                <div>
+                                                    <span class="text-xs font-medium text-slate-500 mb-1 block">Usia Ayah</span>
+                                                    <div class="px-3.5 py-2.5 bg-white rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.usia_ayah || '-'"></div>
+                                                </div>
+                                                <div>
+                                                    <span class="text-xs font-medium text-slate-500 mb-1 block">Pendidikan Ayah</span>
+                                                    <div class="px-3.5 py-2.5 bg-white rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.pendidikan_ayah || '-'"></div>
+                                                </div>
+                                                <div>
+                                                    <span class="text-xs font-medium text-slate-500 mb-1 block">Pekerjaan Ayah</span>
+                                                    <div class="px-3.5 py-2.5 bg-white rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.pekerjaan_ayah || '-'"></div>
+                                                </div>
+                                                <div>
+                                                    <span class="text-xs font-medium text-slate-500 mb-1 block">Agama Ayah</span>
+                                                    <div class="px-3.5 py-2.5 bg-white rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.agama_ayah || '-'"></div>
+                                                </div>
+                                                <div>
+                                                    <span class="text-xs font-medium text-slate-500 mb-1 block">Urutan Kelahiran Ayah</span>
+                                                    <div class="px-3.5 py-2.5 bg-white rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.urutan_kelahiran_ayah || '-'"></div>
+                                                </div>
+                                                <div>
+                                                    <span class="text-xs font-medium text-slate-500 mb-1 block">No. Telepon Ayah</span>
+                                                    <div class="px-3.5 py-2.5 bg-white rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.phone_ayah || '-'"></div>
+                                                </div>
+                                                <div>
+                                                    <span class="text-xs font-medium text-slate-500 mb-1 block">Status Nikah Ayah</span>
+                                                    <div class="px-3.5 py-2.5 bg-white rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.status_nikah_ayah || '-'"></div>
+                                                </div>
+                                                <div>
+                                                    <span class="text-xs font-medium text-slate-500 mb-1 block">Pernikahan Ayah Ke-</span>
+                                                    <div class="px-3.5 py-2.5 bg-white rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.pernikahan_ayah_ke || '-'"></div>
+                                                </div>
+                                                <div>
+                                                    <span class="text-xs font-medium text-slate-500 mb-1 block">Jumlah Anak Ayah</span>
+                                                    <div class="px-3.5 py-2.5 bg-white rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.jumlah_anak_ayah || '-'"></div>
+                                                </div>
+                                                <div>
+                                                    <span class="text-xs font-medium text-slate-500 mb-1 block">Alamat Ayah</span>
+                                                    <div class="px-3.5 py-2.5 bg-white rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap" x-text="selectedForm.answers.alamat_ayah || '-'"></div>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        {{-- Ibu --}}
+                                        <div class="rounded-xl p-4 bg-slate-50 border border-slate-100 space-y-3">
+                                            <h5 class="text-xs font-bold text-black uppercase tracking-wider">Data Ibu</h5>
+                                            <div class="grid grid-cols-1 gap-3">
+                                                <div>
+                                                    <span class="text-xs font-medium text-slate-500 mb-1 block">Nama Ibu</span>
+                                                    <div class="px-3.5 py-2.5 bg-white rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.nama_ibu || '-'"></div>
+                                                </div>
+                                                <div>
+                                                    <span class="text-xs font-medium text-slate-500 mb-1 block">Jenis Kelamin Ibu</span>
+                                                    <div class="px-3.5 py-2.5 bg-white rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.jenis_kelamin_ibu || '-'"></div>
+                                                </div>
+                                                <div>
+                                                    <span class="text-xs font-medium text-slate-500 mb-1 block">Usia Ibu</span>
+                                                    <div class="px-3.5 py-2.5 bg-white rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.usia_ibu || '-'"></div>
+                                                </div>
+                                                <div>
+                                                    <span class="text-xs font-medium text-slate-500 mb-1 block">Pendidikan Ibu</span>
+                                                    <div class="px-3.5 py-2.5 bg-white rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.pendidikan_ibu || '-'"></div>
+                                                </div>
+                                                <div>
+                                                    <span class="text-xs font-medium text-slate-500 mb-1 block">Pekerjaan Ibu</span>
+                                                    <div class="px-3.5 py-2.5 bg-white rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.pekerjaan_ibu || '-'"></div>
+                                                </div>
+                                                <div>
+                                                    <span class="text-xs font-medium text-slate-500 mb-1 block">Agama Ibu</span>
+                                                    <div class="px-3.5 py-2.5 bg-white rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.agama_ibu || '-'"></div>
+                                                </div>
+                                                <div>
+                                                    <span class="text-xs font-medium text-slate-500 mb-1 block">Urutan Kelahiran Ibu</span>
+                                                    <div class="px-3.5 py-2.5 bg-white rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.urutan_kelahiran_ibu || '-'"></div>
+                                                </div>
+                                                <div>
+                                                    <span class="text-xs font-medium text-slate-500 mb-1 block">No. Telepon Ibu</span>
+                                                    <div class="px-3.5 py-2.5 bg-white rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.phone_ibu || '-'"></div>
+                                                </div>
+                                                <div>
+                                                    <span class="text-xs font-medium text-slate-500 mb-1 block">Status Nikah Ibu</span>
+                                                    <div class="px-3.5 py-2.5 bg-white rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.status_nikah_ibu || '-'"></div>
+                                                </div>
+                                                <div>
+                                                    <span class="text-xs font-medium text-slate-500 mb-1 block">Pernikahan Ibu Ke-</span>
+                                                    <div class="px-3.5 py-2.5 bg-white rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.pernikahan_ibu_ke || '-'"></div>
+                                                </div>
+                                                <div>
+                                                    <span class="text-xs font-medium text-slate-500 mb-1 block">Jumlah Anak Ibu</span>
+                                                    <div class="px-3.5 py-2.5 bg-white rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.jumlah_anak_ibu || '-'"></div>
+                                                </div>
+                                                <div>
+                                                    <span class="text-xs font-medium text-slate-500 mb-1 block">Alamat Ibu</span>
+                                                    <div class="px-3.5 py-2.5 bg-white rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap" x-text="selectedForm.answers.alamat_ibu || '-'"></div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <template x-if="selectedForm.answers.keterangan_orang_tua">
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Keterangan Tambahan Orang Tua (Arsip Lama)</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap" x-text="selectedForm.answers.keterangan_orang_tua"></div>
                                         </div>
                                     </template>
-                                    <template x-if="selectedForm.answers.lama_berkenalan">
+                                </div>
+
+                                {{-- Lain-Lain --}}
+                                <div class="bg-white rounded-2xl p-5 border border-[#EDE1FA] space-y-4">
+                                    <h4 class="font-bold text-black text-xs uppercase tracking-wider pb-2.5 border-b border-[#EDE1FA]">Lain-Lain</h4>
+                                    <div class="grid grid-cols-1 gap-4">
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Pernah Konseling Sebelumnya?</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.pernah_konseling || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Nama Konselor Sebelumnya</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.nama_konselor_lama || selectedForm.answers.nama_konselor || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Kontak Darurat</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.kontak_darurat || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Sumber Info UCPSC</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.sumber_info || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Preferensi Proses Konseling</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.preferensi_konseling || '-'"></div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </template>
+
+                        {{-- ============================================================ --}}
+                        {{-- 3. KONSELING PRA-NIKAH (1-to-1) --}}
+                        {{-- ============================================================ --}}
+                        <template x-if="selectedForm.form_type === 'pra_nikah'">
+                            <div class="space-y-6">
+                                {{-- Data Diri Anda --}}
+                                <div class="bg-white rounded-2xl p-5 border border-[#EDE1FA] space-y-4">
+                                    <h4 class="font-bold text-black text-xs uppercase tracking-wider pb-2.5 border-b border-[#EDE1FA]">Data Diri Anda</h4>
+                                    <div class="grid grid-cols-1 gap-4">
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Nama Lengkap &amp; Gelar</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.nama_lengkap || selectedForm.client_name || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Jenis Kelamin</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.jenis_kelamin || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Tempat &amp; Tanggal Lahir</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="formatBirthPlaceDate(selectedForm.answers.tempat_lahir, selectedForm.answers.tanggal_lahir, selectedForm.answers.tempat_tanggal_lahir)"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Urutan Kelahiran</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.urutan_kelahiran || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">No. Telepon</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.client_phone || selectedForm.answers.phone || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Email</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black break-all whitespace-pre-wrap" x-text="selectedForm.answers.email || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Agama</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.agama || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Suku Bangsa</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.suku_bangsa || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Pendidikan Terakhir</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.pendidikan_terakhir || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Pekerjaan</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.pekerjaan || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Rencana Pernikahan Ke-</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.pernikahan_ke || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Jumlah Anak Saat Ini</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.jumlah_anak || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Alamat</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap" x-text="selectedForm.answers.alamat || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Alasan Membutuhkan Konseling</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap" x-text="selectedForm.answers.alasan_konseling || '-'"></div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {{-- Data Diri Calon Pasangan --}}
+                                <div class="bg-white rounded-2xl p-5 border border-[#EDE1FA] space-y-4">
+                                    <h4 class="font-bold text-black text-xs uppercase tracking-wider pb-2.5 border-b border-[#EDE1FA]">Data Diri Calon Pasangan</h4>
+                                    <div class="grid grid-cols-1 gap-4">
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Nama Calon Pasangan</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.nama_pasangan || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Jenis Kelamin Pasangan</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.jenis_kelamin_pasangan || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">TTL Pasangan</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="formatBirthPlaceDate(selectedForm.answers.tempat_lahir_pasangan, selectedForm.answers.tanggal_lahir_pasangan, null)"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Urutan Kelahiran Pasangan</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.urutan_kelahiran_pasangan || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">No. Telepon Pasangan</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.phone_pasangan || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Email Pasangan</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black break-all whitespace-pre-wrap" x-text="selectedForm.answers.email_pasangan || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Agama Pasangan</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.agama_pasangan || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Suku Bangsa Pasangan</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.suku_bangsa_pasangan || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Pendidikan Terakhir Pasangan</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.pendidikan_terakhir_pasangan || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Pekerjaan Pasangan</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.pekerjaan_pasangan || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Pernikahan Pasangan Ke-</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.pernikahan_pasangan_ke || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Jumlah Anak Pasangan</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.jumlah_anak_pasangan || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Alamat Pasangan</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap" x-text="selectedForm.answers.alamat_pasangan || '-'"></div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {{-- Data Rencana Pernikahan & Kondisi Hubungan --}}
+                                <div class="bg-white rounded-2xl p-5 border border-[#EDE1FA] space-y-4">
+                                    <h4 class="font-bold text-black text-xs uppercase tracking-wider pb-2.5 border-b border-[#EDE1FA]">Data Rencana Pernikahan &amp; Kondisi Hubungan</h4>
+                                    <div class="grid grid-cols-1 gap-4">
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Tanggal Rencana Pernikahan</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.tanggal_rencana_pernikahan || '-'"></div>
+                                        </div>
                                         <div>
                                             <span class="text-xs font-medium text-slate-500 mb-1 block">Lama Berkenalan</span>
-                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black" x-text="selectedForm.answers.lama_berkenalan"></div>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.lama_berkenalan || '-'"></div>
                                         </div>
-                                    </template>
-                                    <template x-if="selectedForm.answers.lama_berpacaran">
                                         <div>
                                             <span class="text-xs font-medium text-slate-500 mb-1 block">Lama Berpacaran</span>
-                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black" x-text="selectedForm.answers.lama_berpacaran"></div>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.lama_berpacaran || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Harapan terhadap Pernikahan</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap" x-text="selectedForm.answers.harapan_pernikahan || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Hal yang Ingin Ditingkatkan</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap" x-text="selectedForm.answers.hal_ingin_ditingkatkan || '-'"></div>
+                                        </div>
+                                        <div class="grid grid-cols-1 gap-4">
+                                            <div>
+                                                <span class="text-xs font-medium text-slate-500 mb-1 block">Kelebihan Peran bagi Pasangan</span>
+                                                <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap" x-text="selectedForm.answers.kelebihan_peran || '-'"></div>
+                                            </div>
+                                            <div>
+                                                <span class="text-xs font-medium text-slate-500 mb-1 block">Kekurangan Peran bagi Pasangan</span>
+                                                <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap" x-text="selectedForm.answers.kekurangan_peran || '-'"></div>
+                                            </div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Keluhan dalam Hubungan</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap" x-text="selectedForm.answers.keluhan_hubungan || '-'"></div>
+                                        </div>
+                                        <div class="grid grid-cols-1 gap-4">
+                                            <div>
+                                                <span class="text-xs font-medium text-slate-500 mb-1 block">Riwayat Trauma</span>
+                                                <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap" x-text="selectedForm.answers.riwayat_trauma || '-'"></div>
+                                            </div>
+                                            <div>
+                                                <span class="text-xs font-medium text-slate-500 mb-1 block">Riwayat Kesehatan</span>
+                                                <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap" x-text="selectedForm.answers.riwayat_kesehatan || '-'"></div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {{-- Lain-Lain --}}
+                                <div class="bg-white rounded-2xl p-5 border border-[#EDE1FA] space-y-4">
+                                    <h4 class="font-bold text-black text-xs uppercase tracking-wider pb-2.5 border-b border-[#EDE1FA]">Lain-Lain</h4>
+                                    <div class="grid grid-cols-1 gap-4">
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Pernah Konseling Sebelumnya?</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.pernah_konseling || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Nama Konselor Sebelumnya</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.nama_konselor || selectedForm.answers.nama_konselor_lama || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Kontak Darurat</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.kontak_darurat || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Sumber Info UCPSC</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.sumber_info || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Preferensi Proses Konseling</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.preferensi_konseling || '-'"></div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </template>
+
+                        {{-- ============================================================ --}}
+                        {{-- 4. KONSELING PERNIKAHAN (1-to-1) --}}
+                        {{-- ============================================================ --}}
+                        <template x-if="selectedForm.form_type === 'pernikahan'">
+                            <div class="space-y-6">
+                                {{-- Data Diri Anda --}}
+                                <div class="bg-white rounded-2xl p-5 border border-[#EDE1FA] space-y-4">
+                                    <h4 class="font-bold text-black text-xs uppercase tracking-wider pb-2.5 border-b border-[#EDE1FA]">Data Diri Anda</h4>
+                                    <div class="grid grid-cols-1 gap-4">
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Nama Lengkap &amp; Gelar</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.nama_lengkap || selectedForm.client_name || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Jenis Kelamin</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.jenis_kelamin || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Tempat &amp; Tanggal Lahir</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="formatBirthPlaceDate(selectedForm.answers.tempat_lahir, selectedForm.answers.tanggal_lahir, selectedForm.answers.tempat_tanggal_lahir)"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Urutan Kelahiran</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.urutan_kelahiran || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">No. Telepon</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.client_phone || selectedForm.answers.phone || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Email</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black break-all whitespace-pre-wrap" x-text="selectedForm.answers.email || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Agama</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.agama || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Suku Bangsa</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.suku_bangsa || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Pendidikan Terakhir</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.pendidikan_terakhir || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Pekerjaan</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.pekerjaan || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Pernikahan Ini Ke-</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.pernikahan_ke || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Jumlah Anak</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.jumlah_anak || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Alamat</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap" x-text="selectedForm.answers.alamat || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Alasan Membutuhkan Konseling</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap" x-text="selectedForm.answers.alasan_konseling || '-'"></div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {{-- Data Diri Pasangan --}}
+                                <div class="bg-white rounded-2xl p-5 border border-[#EDE1FA] space-y-4">
+                                    <h4 class="font-bold text-black text-xs uppercase tracking-wider pb-2.5 border-b border-[#EDE1FA]">Data Diri Pasangan</h4>
+                                    <div class="grid grid-cols-1 gap-4">
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Nama Lengkap Pasangan</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.nama_pasangan || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Jenis Kelamin Pasangan</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.jenis_kelamin_pasangan || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">TTL Pasangan</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="formatBirthPlaceDate(selectedForm.answers.tempat_lahir_pasangan, selectedForm.answers.tanggal_lahir_pasangan, null)"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Urutan Kelahiran Pasangan</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.urutan_kelahiran_pasangan || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">No. Telepon Pasangan</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.phone_pasangan || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Email Pasangan</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black break-all whitespace-pre-wrap" x-text="selectedForm.answers.email_pasangan || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Agama Pasangan</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.agama_pasangan || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Suku Bangsa Pasangan</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.suku_bangsa_pasangan || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Pendidikan Terakhir Pasangan</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.pendidikan_terakhir_pasangan || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Pekerjaan Pasangan</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.pekerjaan_pasangan || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Pernikahan Pasangan Ke-</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.pernikahan_pasangan_ke || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Jumlah Anak Pasangan</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.jumlah_anak_pasangan || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Alamat Pasangan</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap" x-text="selectedForm.answers.alamat_pasangan || '-'"></div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {{-- Data Pernikahan & Kondisi Pernikahan --}}
+                                <div class="bg-white rounded-2xl p-5 border border-[#EDE1FA] space-y-4">
+                                    <h4 class="font-bold text-black text-xs uppercase tracking-wider pb-2.5 border-b border-[#EDE1FA]">Data Pernikahan &amp; Kondisi Pernikahan</h4>
+                                    <div class="grid grid-cols-1 gap-4">
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Tempat &amp; Tanggal Pernikahan</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.tempat_tanggal_pernikahan || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Lama Pernikahan</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.lama_pernikahan || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Lama Berkenalan</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.lama_berkenalan || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Lama Berpacaran</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.lama_berpacaran || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Keluhan Utama / Masalah Pernikahan</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap" x-text="selectedForm.answers.keluhan_utama || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Kemungkinan Perbaikan Pernikahan</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap" x-text="selectedForm.answers.kemungkinan_perbaikan || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Hal yang Ingin Ditingkatkan</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap" x-text="selectedForm.answers.hal_ingin_ditingkatkan || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Kelebihan Peran bagi Pasangan</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap" x-text="selectedForm.answers.kelebihan_peran || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Kekurangan Peran bagi Pasangan</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap" x-text="selectedForm.answers.kekurangan_peran || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Riwayat Trauma</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap" x-text="selectedForm.answers.riwayat_trauma || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Riwayat Kesehatan</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap" x-text="selectedForm.answers.riwayat_kesehatan || '-'"></div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {{-- Data Anak (1-3) --}}
+                                <div class="bg-white rounded-2xl p-5 border border-[#EDE1FA] space-y-4">
+                                    <h4 class="font-bold text-black text-xs uppercase tracking-wider pb-2.5 border-b border-[#EDE1FA]">Data Anak</h4>
+                                    <div class="space-y-3">
+                                        <template x-for="c in [1, 2, 3]" :key="'pernikahan_anak_' + c">
+                                            <div class="rounded-xl p-4 bg-slate-50 border border-slate-100 space-y-3">
+                                                <h5 class="text-xs font-bold text-black uppercase" x-text="'Anak ' + c"></h5>
+                                                <div class="grid grid-cols-1 gap-3">
+                                                    <div>
+                                                        <span class="text-xs font-medium text-slate-500 mb-1 block">Jenis Kelamin</span>
+                                                        <div class="px-3.5 py-2.5 bg-white rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers['anak_' + c + '_jenis_kelamin'] || '-'"></div>
+                                                    </div>
+                                                    <div>
+                                                        <span class="text-xs font-medium text-slate-500 mb-1 block">Usia</span>
+                                                        <div class="px-3.5 py-2.5 bg-white rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers['anak_' + c + '_usia'] || '-'"></div>
+                                                    </div>
+                                                    <div>
+                                                        <span class="text-xs font-medium text-slate-500 mb-1 block">Alamat</span>
+                                                        <div class="px-3.5 py-2.5 bg-white rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers['anak_' + c + '_alamat'] || '-'"></div>
+                                                    </div>
+                                                    <div>
+                                                        <span class="text-xs font-medium text-slate-500 mb-1 block">Pendidikan / Pekerjaan</span>
+                                                        <div class="px-3.5 py-2.5 bg-white rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers['anak_' + c + '_pendidikan'] || '-'"></div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </template>
+                                    </div>
+                                </div>
+
+                                {{-- Lain-Lain --}}
+                                <div class="bg-white rounded-2xl p-5 border border-[#EDE1FA] space-y-4">
+                                    <h4 class="font-bold text-black text-xs uppercase tracking-wider pb-2.5 border-b border-[#EDE1FA]">Lain-Lain</h4>
+                                    <div class="grid grid-cols-1 gap-4">
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Pernah Konseling Sebelumnya?</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.pernah_konseling || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Nama Konselor Sebelumnya</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.nama_konselor || selectedForm.answers.nama_konselor_lama || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Kontak Darurat</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.kontak_darurat || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Sumber Info UCPSC</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.sumber_info || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Preferensi Proses Konseling</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.preferensi_konseling || '-'"></div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </template>
+
+                        {{-- ============================================================ --}}
+                        {{-- 5. FORMULIR RIWAYAT HIDUP - INDUSTRI (1-to-1) --}}
+                        {{-- ============================================================ --}}
+                        <template x-if="selectedForm.form_type === 'industri'">
+                            <div class="space-y-6">
+                                {{-- Data Diri & Posisi --}}
+                                <div class="bg-white rounded-2xl p-5 border border-[#EDE1FA] space-y-4">
+                                    <h4 class="font-bold text-black text-xs uppercase tracking-wider pb-2.5 border-b border-[#EDE1FA]">Data Diri &amp; Posisi Pekerjaan</h4>
+                                    <div class="grid grid-cols-1 gap-4">
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Nama Lengkap &amp; Gelar</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.nama_lengkap || selectedForm.client_name || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Posisi yang Dituju</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.posisi_dituju || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Jenis Kelamin</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.jenis_kelamin || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Tempat &amp; Tanggal Lahir</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="formatBirthPlaceDate(selectedForm.answers.tempat_lahir, selectedForm.answers.tanggal_lahir, selectedForm.answers.tempat_tanggal_lahir)"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Urutan Kelahiran</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.urutan_kelahiran || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Status Perkawinan</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.status_perkawinan || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">No. Telepon</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.client_phone || selectedForm.answers.phone || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Email</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black break-all whitespace-pre-wrap" x-text="selectedForm.answers.email || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Agama</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.agama || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Suku Bangsa</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.suku_bangsa || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Pendidikan Terakhir</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.pendidikan_terakhir || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Pekerjaan Saat Ini</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.pekerjaan_saat_ini || selectedForm.answers.pekerjaan || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Asal Kota</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.asal_kota || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Alamat Sekarang</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap" x-text="selectedForm.answers.alamat_sekarang || selectedForm.answers.alamat || '-'"></div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {{-- Kuisioner Singkat (PSS 1-10, angka skor murni) --}}
+                                <div class="bg-white rounded-2xl p-5 border border-[#EDE1FA] space-y-4">
+                                    <h4 class="font-bold text-black text-xs uppercase tracking-wider pb-2.5 border-b border-[#EDE1FA]">Kuisioner Singkat</h4>
+                                    <div class="grid grid-cols-5 sm:grid-cols-10 gap-2 text-center">
+                                        <template x-for="n in [1,2,3,4,5,6,7,8,9,10]" :key="'ind_pss_' + n">
+                                            <div>
+                                                <span class="text-xs font-medium text-slate-500 mb-1 block" x-text="'Butir ' + n"></span>
+                                                <div class="px-2 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center justify-center text-sm font-medium text-black" x-text="selectedForm.answers['pss_' + n] !== undefined && selectedForm.answers['pss_' + n] !== '' ? selectedForm.answers['pss_' + n] : '-'"></div>
+                                            </div>
+                                        </template>
+                                    </div>
+                                </div>
+
+                                {{-- Susunan Anggota Keluarga --}}
+                                <div class="bg-white rounded-2xl p-5 border border-[#EDE1FA] space-y-4">
+                                    <h4 class="font-bold text-black text-xs uppercase tracking-wider pb-2.5 border-b border-[#EDE1FA]">Susunan Anggota Keluarga</h4>
+                                    <div class="grid grid-cols-1 gap-4">
+                                        <div class="rounded-xl p-4 bg-slate-50 border border-slate-100 space-y-2.5">
+                                            <h5 class="text-xs font-bold text-black uppercase">Ayah</h5>
+                                            <div><span class="text-xs font-medium text-slate-500 mb-1 block">Nama</span><div class="px-3 py-2 bg-white rounded-lg border border-slate-100 min-h-[38px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.ayah_nama || '-'"></div></div>
+                                            <div class="grid grid-cols-1 gap-2">
+                                                <div><span class="text-xs font-medium text-slate-500 mb-1 block">Gender</span><div class="px-3 py-2 bg-white rounded-lg border border-slate-100 min-h-[38px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.ayah_jenis_kelamin || '-'"></div></div>
+                                                <div><span class="text-xs font-medium text-slate-500 mb-1 block">Usia</span><div class="px-3 py-2 bg-white rounded-lg border border-slate-100 min-h-[38px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.ayah_usia || '-'"></div></div>
+                                            </div>
+                                            <div><span class="text-xs font-medium text-slate-500 mb-1 block">Pendidikan</span><div class="px-3 py-2 bg-white rounded-lg border border-slate-100 min-h-[38px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.ayah_pendidikan || '-'"></div></div>
+                                            <div><span class="text-xs font-medium text-slate-500 mb-1 block">Pekerjaan</span><div class="px-3 py-2 bg-white rounded-lg border border-slate-100 min-h-[38px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.ayah_pekerjaan || '-'"></div></div>
+                                        </div>
+                                        <div class="rounded-xl p-4 bg-slate-50 border border-slate-100 space-y-2.5">
+                                            <h5 class="text-xs font-bold text-black uppercase">Ibu</h5>
+                                            <div><span class="text-xs font-medium text-slate-500 mb-1 block">Nama</span><div class="px-3 py-2 bg-white rounded-lg border border-slate-100 min-h-[38px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.ibu_nama || '-'"></div></div>
+                                            <div class="grid grid-cols-1 gap-2">
+                                                <div><span class="text-xs font-medium text-slate-500 mb-1 block">Gender</span><div class="px-3 py-2 bg-white rounded-lg border border-slate-100 min-h-[38px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.ibu_jenis_kelamin || '-'"></div></div>
+                                                <div><span class="text-xs font-medium text-slate-500 mb-1 block">Usia</span><div class="px-3 py-2 bg-white rounded-lg border border-slate-100 min-h-[38px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.ibu_usia || '-'"></div></div>
+                                            </div>
+                                            <div><span class="text-xs font-medium text-slate-500 mb-1 block">Pendidikan</span><div class="px-3 py-2 bg-white rounded-lg border border-slate-100 min-h-[38px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.ibu_pendidikan || '-'"></div></div>
+                                            <div><span class="text-xs font-medium text-slate-500 mb-1 block">Pekerjaan</span><div class="px-3 py-2 bg-white rounded-lg border border-slate-100 min-h-[38px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.ibu_pekerjaan || '-'"></div></div>
+                                        </div>
+                                        <div class="rounded-xl p-4 bg-slate-50 border border-slate-100 space-y-2.5">
+                                            <h5 class="text-xs font-bold text-black uppercase">Pasangan</h5>
+                                            <div><span class="text-xs font-medium text-slate-500 mb-1 block">Nama</span><div class="px-3 py-2 bg-white rounded-lg border border-slate-100 min-h-[38px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.pasangan_nama || '-'"></div></div>
+                                            <div class="grid grid-cols-1 gap-2">
+                                                <div><span class="text-xs font-medium text-slate-500 mb-1 block">Gender</span><div class="px-3 py-2 bg-white rounded-lg border border-slate-100 min-h-[38px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.pasangan_jenis_kelamin || '-'"></div></div>
+                                                <div><span class="text-xs font-medium text-slate-500 mb-1 block">Usia</span><div class="px-3 py-2 bg-white rounded-lg border border-slate-100 min-h-[38px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.pasangan_usia || '-'"></div></div>
+                                            </div>
+                                            <div><span class="text-xs font-medium text-slate-500 mb-1 block">Pendidikan</span><div class="px-3 py-2 bg-white rounded-lg border border-slate-100 min-h-[38px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.pasangan_pendidikan || '-'"></div></div>
+                                            <div><span class="text-xs font-medium text-slate-500 mb-1 block">Pekerjaan</span><div class="px-3 py-2 bg-white rounded-lg border border-slate-100 min-h-[38px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.pasangan_pekerjaan || '-'"></div></div>
+                                        </div>
+                                    </div>
+
+                                    {{-- Saudara Kandung 1-5 --}}
+                                    <div class="space-y-2.5 pt-2 border-t border-slate-100">
+                                        <span class="text-xs font-medium text-slate-500 block">Saudara Kandung</span>
+                                        <template x-for="i in [1,2,3,4,5]" :key="'ind_sdr_' + i">
+                                            <div class="rounded-xl p-3.5 bg-slate-50 border border-slate-100 grid grid-cols-1 gap-2.5">
+                                                <div><span class="text-xs font-medium text-slate-500 mb-1 block" x-text="'Nama Saudara ' + i"></span><div class="px-3 py-2 bg-white rounded-lg border border-slate-100 min-h-[38px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers['saudara_' + i + '_nama'] || '-'"></div></div>
+                                                <div><span class="text-xs font-medium text-slate-500 mb-1 block">Jenis Kelamin</span><div class="px-3 py-2 bg-white rounded-lg border border-slate-100 min-h-[38px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers['saudara_' + i + '_jenis_kelamin'] || '-'"></div></div>
+                                                <div><span class="text-xs font-medium text-slate-500 mb-1 block">Usia</span><div class="px-3 py-2 bg-white rounded-lg border border-slate-100 min-h-[38px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers['saudara_' + i + '_usia'] || '-'"></div></div>
+                                                <div><span class="text-xs font-medium text-slate-500 mb-1 block">Pendidikan</span><div class="px-3 py-2 bg-white rounded-lg border border-slate-100 min-h-[38px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers['saudara_' + i + '_pendidikan'] || '-'"></div></div>
+                                                <div><span class="text-xs font-medium text-slate-500 mb-1 block">Pekerjaan</span><div class="px-3 py-2 bg-white rounded-lg border border-slate-100 min-h-[38px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers['saudara_' + i + '_pekerjaan'] || '-'"></div></div>
+                                            </div>
+                                        </template>
+                                    </div>
+
+                                    {{-- Anak 1-5 --}}
+                                    <div class="space-y-2.5 pt-2 border-t border-slate-100">
+                                        <span class="text-xs font-medium text-slate-500 block">Data Anak</span>
+                                        <template x-for="i in [1,2,3,4,5]" :key="'ind_ank_' + i">
+                                            <div class="rounded-xl p-3.5 bg-slate-50 border border-slate-100 grid grid-cols-1 gap-2.5">
+                                                <div><span class="text-xs font-medium text-slate-500 mb-1 block" x-text="'Nama Anak ' + i"></span><div class="px-3 py-2 bg-white rounded-lg border border-slate-100 min-h-[38px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers['anak_' + i + '_nama'] || '-'"></div></div>
+                                                <div><span class="text-xs font-medium text-slate-500 mb-1 block">Jenis Kelamin</span><div class="px-3 py-2 bg-white rounded-lg border border-slate-100 min-h-[38px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers['anak_' + i + '_jenis_kelamin'] || '-'"></div></div>
+                                                <div><span class="text-xs font-medium text-slate-500 mb-1 block">Usia</span><div class="px-3 py-2 bg-white rounded-lg border border-slate-100 min-h-[38px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers['anak_' + i + '_usia'] || '-'"></div></div>
+                                                <div><span class="text-xs font-medium text-slate-500 mb-1 block">Pendidikan</span><div class="px-3 py-2 bg-white rounded-lg border border-slate-100 min-h-[38px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers['anak_' + i + '_pendidikan'] || '-'"></div></div>
+                                                <div><span class="text-xs font-medium text-slate-500 mb-1 block">Pekerjaan</span><div class="px-3 py-2 bg-white rounded-lg border border-slate-100 min-h-[38px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers['anak_' + i + '_pekerjaan'] || '-'"></div></div>
+                                            </div>
+                                        </template>
+                                    </div>
+                                </div>
+
+                                {{-- Pendidikan Formal & Non-Formal --}}
+                                <div class="bg-white rounded-2xl p-5 border border-[#EDE1FA] space-y-4">
+                                    <h4 class="font-bold text-black text-xs uppercase tracking-wider pb-2.5 border-b border-[#EDE1FA]">Riwayat Pendidikan Formal &amp; Non-Formal</h4>
+                                    <div>
+                                        <span class="text-xs font-medium text-slate-500 mb-1 block">IPK Terakhir</span>
+                                        <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.ipk_terakhir || '-'"></div>
+                                    </div>
+                                    <template x-for="i in [1,2,3,4,5]" :key="'ind_sch_' + i">
+                                        <div class="rounded-xl p-3.5 bg-slate-50 border border-slate-100 grid grid-cols-1 gap-2.5">
+                                            <div><span class="text-xs font-medium text-slate-500 mb-1 block" x-text="'Sekolah ' + i"></span><div class="px-3 py-2 bg-white rounded-lg border border-slate-100 min-h-[38px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers['nama_sekolah_' + i] || '-'"></div></div>
+                                            <div><span class="text-xs font-medium text-slate-500 mb-1 block">Kota</span><div class="px-3 py-2 bg-white rounded-lg border border-slate-100 min-h-[38px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers['kota_sekolah_' + i] || '-'"></div></div>
+                                            <div><span class="text-xs font-medium text-slate-500 mb-1 block">Tahun Masuk</span><div class="px-3 py-2 bg-white rounded-lg border border-slate-100 min-h-[38px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers['tahun_masuk_sekolah_' + i] || '-'"></div></div>
+                                            <div><span class="text-xs font-medium text-slate-500 mb-1 block">Tahun Keluar</span><div class="px-3 py-2 bg-white rounded-lg border border-slate-100 min-h-[38px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers['tahun_keluar_sekolah_' + i] || '-'"></div></div>
+                                            <div><span class="text-xs font-medium text-slate-500 mb-1 block">Keterangan / Jurusan</span><div class="px-3 py-2 bg-white rounded-lg border border-slate-100 min-h-[38px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers['keterangan_sekolah_' + i] || '-'"></div></div>
+                                        </div>
+                                    </template>
+                                    <div class="pt-2 border-t border-slate-100 space-y-2.5">
+                                        <span class="text-xs font-medium text-slate-500 block">Pendidikan Non-Formal / Kursus</span>
+                                        <template x-for="i in [1,2,3]" :key="'ind_krs_' + i">
+                                            <div class="rounded-xl p-3.5 bg-slate-50 border border-slate-100 grid grid-cols-1 gap-2.5">
+                                                <div><span class="text-xs font-medium text-slate-500 mb-1 block" x-text="'Jenis Kursus ' + i"></span><div class="px-3 py-2 bg-white rounded-lg border border-slate-100 min-h-[38px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers['jenis_kursus_' + i] || '-'"></div></div>
+                                                <div><span class="text-xs font-medium text-slate-500 mb-1 block">Tempat / Penyelenggara</span><div class="px-3 py-2 bg-white rounded-lg border border-slate-100 min-h-[38px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers['tempat_kursus_' + i] || '-'"></div></div>
+                                                <div><span class="text-xs font-medium text-slate-500 mb-1 block">Lama Kursus</span><div class="px-3 py-2 bg-white rounded-lg border border-slate-100 min-h-[38px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers['lama_kursus_' + i] || '-'"></div></div>
+                                            </div>
+                                        </template>
+                                    </div>
+                                </div>
+
+                                {{-- Riwayat Pekerjaan --}}
+                                <div class="bg-white rounded-2xl p-5 border border-[#EDE1FA] space-y-4">
+                                    <h4 class="font-bold text-black text-xs uppercase tracking-wider pb-2.5 border-b border-[#EDE1FA]">Riwayat Pekerjaan &amp; Ekspektasi</h4>
+                                    <div>
+                                        <span class="text-xs font-medium text-slate-500 mb-1 block">Ekspektasi Gaji &amp; Tunjangan</span>
+                                        <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.ekspektasi_gaji_tunjangan || selectedForm.answers.ekspektasi_gaji || '-'"></div>
+                                    </div>
+                                    <template x-for="i in [1,2,3,4,5]" :key="'ind_job_' + i">
+                                        <div class="rounded-xl p-4 bg-slate-50 border border-slate-100 space-y-2.5">
+                                            <h5 class="text-xs font-bold text-black uppercase" x-text="'Pengalaman Kerja ' + i"></h5>
+                                            <div class="grid grid-cols-1 gap-2.5">
+                                                <div><span class="text-xs font-medium text-slate-500 mb-1 block">Nama Instansi</span><div class="px-3 py-2 bg-white rounded-lg border border-slate-100 min-h-[38px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers['instansi_' + i + '_nama'] || '-'"></div></div>
+                                                <div><span class="text-xs font-medium text-slate-500 mb-1 block">Tahun Masuk</span><div class="px-3 py-2 bg-white rounded-lg border border-slate-100 min-h-[38px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers['instansi_' + i + '_tahun_masuk'] || '-'"></div></div>
+                                                <div><span class="text-xs font-medium text-slate-500 mb-1 block">Tahun Keluar</span><div class="px-3 py-2 bg-white rounded-lg border border-slate-100 min-h-[38px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers['instansi_' + i + '_tahun_keluar'] || '-'"></div></div>
+                                                <div><span class="text-xs font-medium text-slate-500 mb-1 block">Jabatan</span><div class="px-3 py-2 bg-white rounded-lg border border-slate-100 min-h-[38px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers['instansi_' + i + '_jabatan'] || '-'"></div></div>
+                                                <div><span class="text-xs font-medium text-slate-500 mb-1 block">Gaji</span><div class="px-3 py-2 bg-white rounded-lg border border-slate-100 min-h-[38px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers['instansi_' + i + '_gaji'] || '-'"></div></div>
+                                                <div><span class="text-xs font-medium text-slate-500 mb-1 block">Alasan Berhenti</span><div class="px-3 py-2 bg-white rounded-lg border border-slate-100 min-h-[38px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers['instansi_' + i + '_alasan_berhenti'] || '-'"></div></div>
+                                                <div><span class="text-xs font-medium text-slate-500 mb-1 block">Tugas &amp; Tanggung Jawab</span><div class="px-3 py-2 bg-white rounded-lg border border-slate-100 min-h-[38px] flex items-center text-sm font-medium text-black whitespace-pre-wrap" x-text="selectedForm.answers['instansi_' + i + '_tugas'] || '-'"></div></div>
+                                            </div>
                                         </div>
                                     </template>
                                 </div>
 
-                                <template x-if="selectedForm.answers.harapan_pernikahan || selectedForm.answers.keluhan_hubungan || selectedForm.answers.keluhan_utama">
-                                    <div class="space-y-3 pt-3 border-t border-slate-100">
-                                        <template x-if="selectedForm.answers.harapan_pernikahan">
-                                            <div>
-                                                <span class="text-xs font-medium text-slate-500 mb-1 block">Harapan dari Pernikahan</span>
-                                                <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black" x-text="selectedForm.answers.harapan_pernikahan"></div>
-                                            </div>
-                                        </template>
-                                        <template x-if="selectedForm.answers.keluhan_hubungan || selectedForm.answers.keluhan_utama">
-                                            <div>
-                                                <span class="text-xs font-medium text-slate-500 mb-1 block">Keluhan / Masalah Hubungan</span>
-                                                <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black" x-text="selectedForm.answers.keluhan_hubungan || selectedForm.answers.keluhan_utama"></div>
-                                            </div>
-                                        </template>
-                                    </div>
-                                </template>
-                            </div>
-                        </template>
-
-                        {{-- Data Industri & Stres PSS (Khusus Formulir Industri) --}}
-                        <template x-if="selectedForm.form_type === 'industri' || selectedForm.answers.posisi_dituju">
-                            <div class="bg-white rounded-2xl p-5 border border-[#EDE1FA] space-y-4">
-                                <h4 class="font-bold text-black text-xs uppercase tracking-wider flex items-center gap-1.5 pb-2.5 border-b border-[#EDE1FA]">
-                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>
-                                    <span>Posisi Dilamar &amp; Pengalaman Industri</span>
-                                </h4>
-                                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                                    <div>
-                                        <span class="text-xs font-medium text-slate-500 mb-1 block">Posisi yang Dituju</span>
-                                        <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black" x-text="selectedForm.answers.posisi_dituju || '-'"></div>
-                                    </div>
-                                    <div>
-                                        <span class="text-xs font-medium text-slate-500 mb-1 block">Pekerjaan Saat Ini</span>
-                                        <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black" x-text="selectedForm.answers.pekerjaan_saat_ini || '-'"></div>
-                                    </div>
-                                    <div>
-                                        <span class="text-xs font-medium text-slate-500 mb-1 block">Ekspektasi Gaji</span>
-                                        <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black" x-text="selectedForm.answers.ekspektasi_gaji || '-'"></div>
-                                    </div>
-                                    <div class="sm:col-span-3">
-                                        <span class="text-xs font-medium text-slate-500 mb-1 block">Pengalaman Kerja</span>
-                                        <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black" x-text="`${selectedForm.answers.pengalaman_kerja_1 || '-'} ${selectedForm.answers.pengalaman_kerja_2 ? ' | ' + selectedForm.answers.pengalaman_kerja_2 : ''}`"></div>
-                                    </div>
-                                </div>
-
-                                {{-- PSS Stress Score Summary --}}
-                                <template x-if="selectedForm.answers.pss_1 !== undefined">
-                                    <div class="mt-3 pt-3 border-t border-slate-100">
-                                        <span class="text-xs font-medium text-slate-500 mb-2 block">Hasil Kuesioner Stres (PSS 10 Butir)</span>
-                                        <div class="grid grid-cols-5 sm:grid-cols-10 gap-1.5 text-center">
-                                            <template x-for="n in 10" :key="n">
-                                                <div class="p-2 rounded-lg border border-slate-200 bg-slate-200">
-                                                    <span class="text-[10px] text-slate-600 block font-medium" x-text="'B' + n"></span>
-                                                    <span class="text-xs font-bold text-black" x-text="selectedForm.answers['pss_' + n] ?? '0'"></span>
-                                                </div>
-                                            </template>
+                                {{-- Organisasi, Prestasi & Deskripsi Diri --}}
+                                <div class="bg-white rounded-2xl p-5 border border-[#EDE1FA] space-y-4">
+                                    <h4 class="font-bold text-black text-xs uppercase tracking-wider pb-2.5 border-b border-[#EDE1FA]">Organisasi, Prestasi &amp; Deskripsi Diri</h4>
+                                    <template x-for="i in [1,2,3]" :key="'ind_org_' + i">
+                                        <div class="rounded-xl p-3.5 bg-slate-50 border border-slate-100 grid grid-cols-1 gap-2.5">
+                                            <div><span class="text-xs font-medium text-slate-500 mb-1 block" x-text="'Organisasi ' + i"></span><div class="px-3 py-2 bg-white rounded-lg border border-slate-100 min-h-[38px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers['organisasi_' + i + '_nama'] || '-'"></div></div>
+                                            <div><span class="text-xs font-medium text-slate-500 mb-1 block">Jabatan</span><div class="px-3 py-2 bg-white rounded-lg border border-slate-100 min-h-[38px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers['organisasi_' + i + '_jabatan'] || '-'"></div></div>
+                                            <div><span class="text-xs font-medium text-slate-500 mb-1 block">Lama Mengikuti</span><div class="px-3 py-2 bg-white rounded-lg border border-slate-100 min-h-[38px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers['organisasi_' + i + '_lama'] || '-'"></div></div>
                                         </div>
-                                    </div>
-                                </template>
-                            </div>
-                        </template>
-
-                        {{-- Profil Orang Tua & Keluarga --}}
-                        <template x-if="selectedForm.answers.nama_ayah || selectedForm.answers.nama_ibu || selectedForm.answers.father_name || selectedForm.answers.mother_name">
-                            <div class="bg-white rounded-2xl p-5 border border-[#EDE1FA] space-y-4">
-                                <h4 class="font-bold text-black text-xs uppercase tracking-wider pb-2.5 border-b border-[#EDE1FA]">Data Orang Tua &amp; Keluarga</h4>
-                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                    <div class="rounded-xl p-4 bg-slate-50 border border-slate-100 space-y-3">
-                                        <h5 class="text-xs font-bold text-black uppercase">Profil Ayah</h5>
+                                    </template>
+                                    <div class="grid grid-cols-1 gap-4 pt-2 border-t border-slate-100">
                                         <div>
-                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Nama</span>
-                                            <div class="px-3.5 py-2.5 bg-white rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black" x-text="selectedForm.answers.nama_ayah || selectedForm.answers.father_name || '-'"></div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Prestasi</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap" x-text="selectedForm.answers.prestasi || '-'"></div>
                                         </div>
-                                        <template x-if="selectedForm.answers.usia_ayah || selectedForm.answers.father_age">
-                                            <div>
-                                                <span class="text-xs font-medium text-slate-500 mb-1 block">Usia</span>
-                                                <div class="px-3.5 py-2.5 bg-white rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black" x-text="selectedForm.answers.usia_ayah || selectedForm.answers.father_age || '-'"></div>
-                                            </div>
-                                        </template>
-                                        <template x-if="selectedForm.answers.pendidikan_ayah || selectedForm.answers.father_education">
-                                            <div>
-                                                <span class="text-xs font-medium text-slate-500 mb-1 block">Pendidikan</span>
-                                                <div class="px-3.5 py-2.5 bg-white rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black" x-text="selectedForm.answers.pendidikan_ayah || selectedForm.answers.father_education || '-'"></div>
-                                            </div>
-                                        </template>
-                                        <template x-if="selectedForm.answers.pekerjaan_ayah || selectedForm.answers.father_occupation">
-                                            <div>
-                                                <span class="text-xs font-medium text-slate-500 mb-1 block">Pekerjaan</span>
-                                                <div class="px-3.5 py-2.5 bg-white rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black" x-text="selectedForm.answers.pekerjaan_ayah || selectedForm.answers.father_occupation || '-'"></div>
-                                            </div>
-                                        </template>
-                                        <template x-if="selectedForm.answers.phone_ayah">
-                                            <div>
-                                                <span class="text-xs font-medium text-slate-500 mb-1 block">HP</span>
-                                                <div class="px-3.5 py-2.5 bg-white rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black" x-text="selectedForm.answers.phone_ayah"></div>
-                                            </div>
-                                        </template>
-                                    </div>
-
-                                    <div class="rounded-xl p-4 bg-slate-50 border border-slate-100 space-y-3">
-                                        <h5 class="text-xs font-bold text-black uppercase">Profil Ibu</h5>
                                         <div>
-                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Nama</span>
-                                            <div class="px-3.5 py-2.5 bg-white rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black" x-text="selectedForm.answers.nama_ibu || selectedForm.answers.mother_name || '-'"></div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Riwayat Trauma</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap" x-text="selectedForm.answers.riwayat_trauma || '-'"></div>
                                         </div>
-                                        <template x-if="selectedForm.answers.usia_ibu || selectedForm.answers.mother_age">
-                                            <div>
-                                                <span class="text-xs font-medium text-slate-500 mb-1 block">Usia</span>
-                                                <div class="px-3.5 py-2.5 bg-white rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black" x-text="selectedForm.answers.usia_ibu || selectedForm.answers.mother_age || '-'"></div>
-                                            </div>
-                                        </template>
-                                        <template x-if="selectedForm.answers.pendidikan_ibu || selectedForm.answers.mother_education">
-                                            <div>
-                                                <span class="text-xs font-medium text-slate-500 mb-1 block">Pendidikan</span>
-                                                <div class="px-3.5 py-2.5 bg-white rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black" x-text="selectedForm.answers.pendidikan_ibu || selectedForm.answers.mother_education || '-'"></div>
-                                            </div>
-                                        </template>
-                                        <template x-if="selectedForm.answers.pekerjaan_ibu || selectedForm.answers.mother_occupation">
-                                            <div>
-                                                <span class="text-xs font-medium text-slate-500 mb-1 block">Pekerjaan</span>
-                                                <div class="px-3.5 py-2.5 bg-white rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black" x-text="selectedForm.answers.pekerjaan_ibu || selectedForm.answers.mother_occupation || '-'"></div>
-                                            </div>
-                                        </template>
-                                        <template x-if="selectedForm.answers.phone_ibu">
-                                            <div>
-                                                <span class="text-xs font-medium text-slate-500 mb-1 block">HP</span>
-                                                <div class="px-3.5 py-2.5 bg-white rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black" x-text="selectedForm.answers.phone_ibu"></div>
-                                            </div>
-                                        </template>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Riwayat Penyakit / Opname</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap" x-text="selectedForm.answers.riwayat_penyakit_opname || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Pernah Konsultasi Psikolog</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap" x-text="selectedForm.answers.konsultasi_psikolog || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Hobi</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap" x-text="selectedForm.answers.hobi || '-'"></div>
+                                        </div>
+                                        <div class="grid grid-cols-1 gap-3">
+                                            <div><span class="text-xs font-medium text-slate-500 mb-1 block">Kelebihan 1</span><div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.kelebihan_1 || '-'"></div></div>
+                                            <div><span class="text-xs font-medium text-slate-500 mb-1 block">Kelebihan 2</span><div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.kelebihan_2 || '-'"></div></div>
+                                            <div><span class="text-xs font-medium text-slate-500 mb-1 block">Kelebihan 3</span><div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.kelebihan_3 || '-'"></div></div>
+                                        </div>
+                                        <div class="grid grid-cols-1 gap-3">
+                                            <div><span class="text-xs font-medium text-slate-500 mb-1 block">Kelemahan 1</span><div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.kelemahan_1 || '-'"></div></div>
+                                            <div><span class="text-xs font-medium text-slate-500 mb-1 block">Kelemahan 2</span><div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.kelemahan_2 || '-'"></div></div>
+                                            <div><span class="text-xs font-medium text-slate-500 mb-1 block">Kelemahan 3</span><div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.kelemahan_3 || '-'"></div></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Deskripsi Diri Bebas</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap" x-text="selectedForm.answers.deskripsi_diri_bebas || '-'"></div>
+                                        </div>
                                     </div>
                                 </div>
-                                <template x-if="selectedForm.answers.data_saudara || selectedForm.answers.siblings_info">
-                                    <div>
-                                        <span class="text-xs font-medium text-slate-500 mb-1 block">Informasi Saudara</span>
-                                        <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black" x-text="selectedForm.answers.data_saudara || selectedForm.answers.siblings_info"></div>
-                                    </div>
-                                </template>
                             </div>
                         </template>
 
-                        {{-- 5. Kondisi & Riwayat Psikologis --}}
-                        <div class="space-y-3">
-                            <h4 class="font-bold text-slate-900 text-xs uppercase tracking-wider">Kondisi & Riwayat Psikologis</h4>
-                            
-                            <template x-if="selectedForm.answers.alasan_konseling">
-                                <div>
-                                    <label class="block text-xs font-medium text-slate-500 mb-1">Alasan Membutuhkan Konseling</label>
-                                    <div class="px-3.5 py-2.5 rounded-xl border border-slate-100 bg-slate-50 min-h-[42px] flex items-center text-sm font-medium text-black">
-                                        <p x-text="selectedForm.answers.alasan_konseling"></p>
+                        {{-- ============================================================ --}}
+                        {{-- 6. FORMULIR RIWAYAT HIDUP - NON-INDUSTRI (1-to-1) --}}
+                        {{-- ============================================================ --}}
+                        <template x-if="selectedForm.form_type === 'non_industri'">
+                            <div class="space-y-6">
+                                {{-- Data Diri --}}
+                                <div class="bg-white rounded-2xl p-5 border border-[#EDE1FA] space-y-4">
+                                    <h4 class="font-bold text-black text-xs uppercase tracking-wider pb-2.5 border-b border-[#EDE1FA]">Data Diri</h4>
+                                    <div class="grid grid-cols-1 gap-4">
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Nama Lengkap &amp; Gelar</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.nama_lengkap || selectedForm.client_name || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Jenis Kelamin</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.jenis_kelamin || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Tempat &amp; Tanggal Lahir</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="formatBirthPlaceDate(selectedForm.answers.tempat_lahir, selectedForm.answers.tanggal_lahir, selectedForm.answers.tempat_tanggal_lahir)"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Urutan Kelahiran</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.urutan_kelahiran || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Asal Kota</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.asal_kota || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">No. Telepon</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.client_phone || selectedForm.answers.phone || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Email</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black break-all whitespace-pre-wrap" x-text="selectedForm.answers.email || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Agama</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.agama || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Suku Bangsa</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.suku_bangsa || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Pendidikan Terakhir</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.pendidikan_terakhir || '-'"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-medium text-slate-500 mb-1 block">Alamat Sekarang</span>
+                                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap" x-text="selectedForm.answers.alamat_sekarang || selectedForm.answers.alamat || '-'"></div>
+                                        </div>
                                     </div>
                                 </div>
-                            </template>
 
-                            <template x-if="selectedForm.answers.kondisi_anak_saat_ini || selectedForm.answers.kondisi_saat_ini">
-                                <div>
-                                    <label class="block text-xs font-medium text-slate-500 mb-1">Gambaran Kondisi Saat Ini</label>
-                                    <div class="px-3.5 py-2.5 rounded-xl border border-slate-100 bg-slate-50 min-h-[42px] flex items-center text-sm font-medium text-black">
-                                        <p x-text="selectedForm.answers.kondisi_anak_saat_ini || selectedForm.answers.kondisi_saat_ini"></p>
+                                {{-- Susunan Anggota Keluarga --}}
+                                <div class="bg-white rounded-2xl p-5 border border-[#EDE1FA] space-y-4">
+                                    <h4 class="font-bold text-black text-xs uppercase tracking-wider pb-2.5 border-b border-[#EDE1FA]">Susunan Anggota Keluarga</h4>
+                                    <div class="grid grid-cols-1 gap-4">
+                                        <div class="rounded-xl p-4 bg-slate-50 border border-slate-100 space-y-2.5">
+                                            <h5 class="text-xs font-bold text-black uppercase">Ayah</h5>
+                                            <div><span class="text-xs font-medium text-slate-500 mb-1 block">Nama</span><div class="px-3 py-2 bg-white rounded-lg border border-slate-100 min-h-[38px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.ayah_nama || '-'"></div></div>
+                                            <div class="grid grid-cols-1 gap-2">
+                                                <div><span class="text-xs font-medium text-slate-500 mb-1 block">Gender</span><div class="px-3 py-2 bg-white rounded-lg border border-slate-100 min-h-[38px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.ayah_jenis_kelamin || '-'"></div></div>
+                                                <div><span class="text-xs font-medium text-slate-500 mb-1 block">Usia</span><div class="px-3 py-2 bg-white rounded-lg border border-slate-100 min-h-[38px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.ayah_usia || '-'"></div></div>
+                                            </div>
+                                            <div class="grid grid-cols-1 gap-2">
+                                                <div><span class="text-xs font-medium text-slate-500 mb-1 block">Pendidikan</span><div class="px-3 py-2 bg-white rounded-lg border border-slate-100 min-h-[38px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.ayah_pendidikan || '-'"></div></div>
+                                                <div><span class="text-xs font-medium text-slate-500 mb-1 block">Pekerjaan</span><div class="px-3 py-2 bg-white rounded-lg border border-slate-100 min-h-[38px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.ayah_pekerjaan || '-'"></div></div>
+                                            </div>
+                                        </div>
+                                        <div class="rounded-xl p-4 bg-slate-50 border border-slate-100 space-y-2.5">
+                                            <h5 class="text-xs font-bold text-black uppercase">Ibu</h5>
+                                            <div><span class="text-xs font-medium text-slate-500 mb-1 block">Nama</span><div class="px-3 py-2 bg-white rounded-lg border border-slate-100 min-h-[38px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.ibu_nama || '-'"></div></div>
+                                            <div class="grid grid-cols-1 gap-2">
+                                                <div><span class="text-xs font-medium text-slate-500 mb-1 block">Gender</span><div class="px-3 py-2 bg-white rounded-lg border border-slate-100 min-h-[38px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.ibu_jenis_kelamin || '-'"></div></div>
+                                                <div><span class="text-xs font-medium text-slate-500 mb-1 block">Usia</span><div class="px-3 py-2 bg-white rounded-lg border border-slate-100 min-h-[38px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.ibu_usia || '-'"></div></div>
+                                            </div>
+                                            <div class="grid grid-cols-1 gap-2">
+                                                <div><span class="text-xs font-medium text-slate-500 mb-1 block">Pendidikan</span><div class="px-3 py-2 bg-white rounded-lg border border-slate-100 min-h-[38px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.ibu_pendidikan || '-'"></div></div>
+                                                <div><span class="text-xs font-medium text-slate-500 mb-1 block">Pekerjaan</span><div class="px-3 py-2 bg-white rounded-lg border border-slate-100 min-h-[38px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.ibu_pekerjaan || '-'"></div></div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="space-y-2.5 pt-2 border-t border-slate-100">
+                                        <span class="text-xs font-medium text-slate-500 block">Saudara Kandung</span>
+                                        <template x-for="i in [1,2,3,4,5]" :key="'ni_sdr_' + i">
+                                            <div class="rounded-xl p-3.5 bg-slate-50 border border-slate-100 grid grid-cols-1 gap-2.5">
+                                                <div><span class="text-xs font-medium text-slate-500 mb-1 block" x-text="'Nama Saudara ' + i"></span><div class="px-3 py-2 bg-white rounded-lg border border-slate-100 min-h-[38px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers['saudara_' + i + '_nama'] || '-'"></div></div>
+                                                <div><span class="text-xs font-medium text-slate-500 mb-1 block">Jenis Kelamin</span><div class="px-3 py-2 bg-white rounded-lg border border-slate-100 min-h-[38px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers['saudara_' + i + '_jenis_kelamin'] || '-'"></div></div>
+                                                <div><span class="text-xs font-medium text-slate-500 mb-1 block">Usia</span><div class="px-3 py-2 bg-white rounded-lg border border-slate-100 min-h-[38px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers['saudara_' + i + '_usia'] || '-'"></div></div>
+                                                <div><span class="text-xs font-medium text-slate-500 mb-1 block">Pendidikan</span><div class="px-3 py-2 bg-white rounded-lg border border-slate-100 min-h-[38px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers['saudara_' + i + '_pendidikan'] || '-'"></div></div>
+                                                <div><span class="text-xs font-medium text-slate-500 mb-1 block">Pekerjaan</span><div class="px-3 py-2 bg-white rounded-lg border border-slate-100 min-h-[38px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers['saudara_' + i + '_pekerjaan'] || '-'"></div></div>
+                                            </div>
+                                        </template>
                                     </div>
                                 </div>
-                            </template>
 
-                            <template x-if="selectedForm.answers.hal_ingin_ditingkatkan">
-                                <div>
-                                    <label class="block text-xs font-medium text-slate-500 mb-1">Hal yang Ingin Ditingkatkan</label>
-                                    <div class="px-3.5 py-2.5 rounded-xl border border-slate-100 bg-slate-50 min-h-[42px] flex items-center text-sm font-medium text-black">
-                                        <p x-text="selectedForm.answers.hal_ingin_ditingkatkan"></p>
+                                {{-- Pendidikan Formal, Non-Formal & Organisasi --}}
+                                <div class="bg-white rounded-2xl p-5 border border-[#EDE1FA] space-y-4">
+                                    <h4 class="font-bold text-black text-xs uppercase tracking-wider pb-2.5 border-b border-[#EDE1FA]">Pendidikan Formal, Non-Formal &amp; Organisasi</h4>
+                                    <template x-for="i in [1,2,3,4,5]" :key="'ni_sch_' + i">
+                                        <div class="rounded-xl p-3.5 bg-slate-50 border border-slate-100 grid grid-cols-1 gap-2.5">
+                                            <div><span class="text-xs font-medium text-slate-500 mb-1 block" x-text="'Sekolah ' + i"></span><div class="px-3 py-2 bg-white rounded-lg border border-slate-100 min-h-[38px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers['nama_sekolah_' + i] || '-'"></div></div>
+                                            <div><span class="text-xs font-medium text-slate-500 mb-1 block">Kota</span><div class="px-3 py-2 bg-white rounded-lg border border-slate-100 min-h-[38px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers['kota_sekolah_' + i] || '-'"></div></div>
+                                            <div><span class="text-xs font-medium text-slate-500 mb-1 block">Tahun Masuk</span><div class="px-3 py-2 bg-white rounded-lg border border-slate-100 min-h-[38px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers['tahun_masuk_sekolah_' + i] || '-'"></div></div>
+                                            <div><span class="text-xs font-medium text-slate-500 mb-1 block">Tahun Keluar</span><div class="px-3 py-2 bg-white rounded-lg border border-slate-100 min-h-[38px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers['tahun_keluar_sekolah_' + i] || '-'"></div></div>
+                                            <div><span class="text-xs font-medium text-slate-500 mb-1 block">Keterangan / Jurusan</span><div class="px-3 py-2 bg-white rounded-lg border border-slate-100 min-h-[38px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers['keterangan_sekolah_' + i] || '-'"></div></div>
+                                        </div>
+                                    </template>
+                                    <div>
+                                        <span class="text-xs font-medium text-slate-500 mb-1 block">Pernah Tidak Naik Kelas &amp; Alasannya</span>
+                                        <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap" x-text="selectedForm.answers.tidak_naik_kelas_alasan || '-'"></div>
+                                    </div>
+                                    <div class="pt-2 border-t border-slate-100 space-y-2.5">
+                                        <span class="text-xs font-medium text-slate-500 block">Pendidikan Non-Formal / Kursus</span>
+                                        <template x-for="i in [1,2,3]" :key="'ni_krs_' + i">
+                                            <div class="rounded-xl p-3.5 bg-slate-50 border border-slate-100 grid grid-cols-1 gap-2.5">
+                                                <div><span class="text-xs font-medium text-slate-500 mb-1 block" x-text="'Jenis Kursus ' + i"></span><div class="px-3 py-2 bg-white rounded-lg border border-slate-100 min-h-[38px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers['jenis_kursus_' + i] || '-'"></div></div>
+                                                <div><span class="text-xs font-medium text-slate-500 mb-1 block">Tempat / Penyelenggara</span><div class="px-3 py-2 bg-white rounded-lg border border-slate-100 min-h-[38px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers['tempat_kursus_' + i] || '-'"></div></div>
+                                                <div><span class="text-xs font-medium text-slate-500 mb-1 block">Lama Kursus</span><div class="px-3 py-2 bg-white rounded-lg border border-slate-100 min-h-[38px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers['lama_kursus_' + i] || '-'"></div></div>
+                                            </div>
+                                        </template>
+                                    </div>
+                                    <div class="pt-2 border-t border-slate-100 space-y-2.5">
+                                        <span class="text-xs font-medium text-slate-500 block">Pengalaman Organisasi</span>
+                                        <template x-for="i in [1,2,3]" :key="'ni_org_' + i">
+                                            <div class="rounded-xl p-3.5 bg-slate-50 border border-slate-100 grid grid-cols-1 gap-2.5">
+                                                <div><span class="text-xs font-medium text-slate-500 mb-1 block" x-text="'Organisasi ' + i"></span><div class="px-3 py-2 bg-white rounded-lg border border-slate-100 min-h-[38px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers['organisasi_' + i + '_nama'] || '-'"></div></div>
+                                                <div><span class="text-xs font-medium text-slate-500 mb-1 block">Jabatan</span><div class="px-3 py-2 bg-white rounded-lg border border-slate-100 min-h-[38px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers['organisasi_' + i + '_jabatan'] || '-'"></div></div>
+                                                <div><span class="text-xs font-medium text-slate-500 mb-1 block">Lama Mengikuti</span><div class="px-3 py-2 bg-white rounded-lg border border-slate-100 min-h-[38px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers['organisasi_' + i + '_lama'] || '-'"></div></div>
+                                            </div>
+                                        </template>
+                                    </div>
+                                    <div>
+                                        <span class="text-xs font-medium text-slate-500 mb-1 block">Prestasi</span>
+                                        <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap" x-text="selectedForm.answers.prestasi || '-'"></div>
                                     </div>
                                 </div>
-                            </template>
 
-                            <template x-if="selectedForm.answers.self_description || selectedForm.answers.deskripsi_diri_bebas">
-                                <div>
-                                    <label class="block text-xs font-medium text-slate-500 mb-1">Deskripsi Diri</label>
-                                    <div class="px-3.5 py-2.5 rounded-xl border border-slate-100 bg-slate-50 min-h-[42px] flex items-center text-sm font-medium text-black">
-                                        <p x-text="selectedForm.answers.self_description || selectedForm.answers.deskripsi_diri_bebas"></p>
+                                {{-- Deskripsi Diri, Akademik & Minat (24 Field) --}}
+                                <div class="bg-white rounded-2xl p-5 border border-[#EDE1FA] space-y-4">
+                                    <h4 class="font-bold text-black text-xs uppercase tracking-wider pb-2.5 border-b border-[#EDE1FA]">Deskripsi Diri, Akademik &amp; Minat</h4>
+                                    <div class="grid grid-cols-1 gap-4">
+                                        <div><span class="text-xs font-medium text-slate-500 mb-1 block">Riwayat Trauma</span><div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap" x-text="selectedForm.answers.riwayat_trauma || '-'"></div></div>
+                                        <div><span class="text-xs font-medium text-slate-500 mb-1 block">Riwayat Penyakit / Opname</span><div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap" x-text="selectedForm.answers.riwayat_penyakit_opname || '-'"></div></div>
+                                        <div><span class="text-xs font-medium text-slate-500 mb-1 block">Pernah Konsultasi Psikolog</span><div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap" x-text="selectedForm.answers.konsultasi_psikolog || '-'"></div></div>
+                                        <div class="grid grid-cols-1 gap-3">
+                                            <div><span class="text-xs font-medium text-slate-500 mb-1 block">Kelebihan 1</span><div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.kelebihan_1 || '-'"></div></div>
+                                            <div><span class="text-xs font-medium text-slate-500 mb-1 block">Kelebihan 2</span><div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.kelebihan_2 || '-'"></div></div>
+                                            <div><span class="text-xs font-medium text-slate-500 mb-1 block">Kelebihan 3</span><div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.kelebihan_3 || '-'"></div></div>
+                                        </div>
+                                        <div class="grid grid-cols-1 gap-3">
+                                            <div><span class="text-xs font-medium text-slate-500 mb-1 block">Kelemahan 1</span><div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.kelemahan_1 || '-'"></div></div>
+                                            <div><span class="text-xs font-medium text-slate-500 mb-1 block">Kelemahan 2</span><div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.kelemahan_2 || '-'"></div></div>
+                                            <div><span class="text-xs font-medium text-slate-500 mb-1 block">Kelemahan 3</span><div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.kelemahan_3 || '-'"></div></div>
+                                        </div>
+                                        <div><span class="text-xs font-medium text-slate-500 mb-1 block">Mapel Nilai Tertinggi</span><div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.mapel_nilai_tertinggi || '-'"></div></div>
+                                        <div><span class="text-xs font-medium text-slate-500 mb-1 block">Mapel Nilai Terendah</span><div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.mapel_nilai_terendah || '-'"></div></div>
+                                        <div><span class="text-xs font-medium text-slate-500 mb-1 block">Mata Pelajaran Disukai</span><div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.mata_pelajaran_disukai || '-'"></div></div>
+                                        <div><span class="text-xs font-medium text-slate-500 mb-1 block">Mata Pelajaran Tidak Disukai</span><div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.mata_pelajaran_tidak_disukai || '-'"></div></div>
+                                        <div><span class="text-xs font-medium text-slate-500 mb-1 block">Gaya Belajar</span><div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap" x-text="selectedForm.answers.gaya_belajar || '-'"></div></div>
+                                        <div><span class="text-xs font-medium text-slate-500 mb-1 block">Kegiatan Disenangi</span><div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap" x-text="selectedForm.answers.kegiatan_disenangi || '-'"></div></div>
+                                        <div><span class="text-xs font-medium text-slate-500 mb-1 block">Kegiatan Tidak Disenangi</span><div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap" x-text="selectedForm.answers.kegiatan_tidak_disenangi || '-'"></div></div>
+                                        <div><span class="text-xs font-medium text-slate-500 mb-1 block">Cita-Cita</span><div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.cita_cita || '-'"></div></div>
+                                        <div><span class="text-xs font-medium text-slate-500 mb-1 block">Usaha Mencapai Cita-Cita</span><div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap" x-text="selectedForm.answers.usaha_cita_cita || '-'"></div></div>
+                                        <div><span class="text-xs font-medium text-slate-500 mb-1 block">Rencana Mencapai Cita-Cita</span><div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap" x-text="selectedForm.answers.rencana_cita_cita || '-'"></div></div>
+                                        <div><span class="text-xs font-medium text-slate-500 mb-1 block">Bidang Pekerjaan Disukai</span><div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap" x-text="selectedForm.answers.bidang_pekerjaan_disukai || '-'"></div></div>
+                                        <div><span class="text-xs font-medium text-slate-500 mb-1 block">Bidang Pekerjaan Tidak Disukai</span><div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap" x-text="selectedForm.answers.bidang_pekerjaan_tidak_disukai || '-'"></div></div>
+                                        <div><span class="text-xs font-medium text-slate-500 mb-1 block">Aktivitas Disukai namun Kurang Mahir</span><div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap" x-text="selectedForm.answers.aktivitas_disukai_kurang_mahir || '-'"></div></div>
+                                        <div><span class="text-xs font-medium text-slate-500 mb-1 block">Aktivitas Tidak Disukai namun Cukup Mahir</span><div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap" x-text="selectedForm.answers.aktivitas_tidak_disukai_cukup_mahir || '-'"></div></div>
+                                        <div><span class="text-xs font-medium text-slate-500 mb-1 block">Deskripsi Diri Bebas</span><div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap" x-text="selectedForm.answers.deskripsi_diri_bebas || '-'"></div></div>
                                     </div>
                                 </div>
-                            </template>
-
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                                <template x-if="selectedForm.answers.karakter_anak || selectedForm.answers.karakter_kepribadian || selectedForm.answers.kelebihan_diri || selectedForm.answers.strengths">
-                                    <div>
-                                        <label class="block text-xs font-medium text-slate-500 mb-1">Karakter / Kelebihan Diri</label>
-                                        <div class="px-3.5 py-2.5 rounded-xl border border-slate-100 bg-slate-50 min-h-[42px] flex items-center text-sm font-medium text-black" x-text="selectedForm.answers.karakter_anak || selectedForm.answers.karakter_kepribadian || selectedForm.answers.kelebihan_diri || selectedForm.answers.strengths || '-'"></div>
-                                    </div>
-                                </template>
-                                <template x-if="selectedForm.answers.kelemahan_diri || selectedForm.answers.weaknesses || selectedForm.answers.pikiran_negatif">
-                                    <div>
-                                        <label class="block text-xs font-medium text-slate-500 mb-1">Kelemahan / Pikiran Negatif</label>
-                                        <div class="px-3.5 py-2.5 rounded-xl border border-slate-100 bg-slate-50 min-h-[42px] flex items-center text-sm font-medium text-black" x-text="selectedForm.answers.kelemahan_diri || selectedForm.answers.weaknesses || selectedForm.answers.pikiran_negatif || '-'"></div>
-                                    </div>
-                                </template>
-                                <template x-if="selectedForm.answers.ketakutan_phobia">
-                                    <div>
-                                        <label class="block text-xs font-medium text-slate-500 mb-1">Ketakutan / Phobia</label>
-                                        <div class="px-3.5 py-2.5 rounded-xl border border-slate-100 bg-slate-50 min-h-[42px] flex items-center text-sm font-medium text-black" x-text="selectedForm.answers.ketakutan_phobia || '-'"></div>
-                                    </div>
-                                </template>
-                                <template x-if="selectedForm.answers.riwayat_trauma || selectedForm.answers.trauma_history">
-                                    <div>
-                                        <label class="block text-xs font-medium text-slate-500 mb-1">Riwayat Trauma</label>
-                                        <div class="px-3.5 py-2.5 rounded-xl border border-slate-100 bg-slate-50 min-h-[42px] flex items-center text-sm font-medium text-black" x-text="selectedForm.answers.riwayat_trauma || selectedForm.answers.trauma_history || '-'"></div>
-                                    </div>
-                                </template>
-                                <template x-if="selectedForm.answers.riwayat_kesehatan || selectedForm.answers.hospitalization_history">
-                                    <div class="col-span-1 sm:col-span-2">
-                                        <label class="block text-xs font-medium text-slate-500 mb-1">Riwayat Kesehatan / Medis</label>
-                                        <div class="px-3.5 py-2.5 rounded-xl border border-slate-100 bg-slate-50 min-h-[42px] flex items-center text-sm font-medium text-black" x-text="selectedForm.answers.riwayat_kesehatan || selectedForm.answers.hospitalization_history || '-'"></div>
-                                    </div>
-                                </template>
                             </div>
-                        </div>
+                        </template>
 
-                        {{-- 6. Lain-Lain & Preferensi Layanan --}}
-                        <div class="space-y-2">
-                            <h4 class="font-bold text-slate-900 text-xs uppercase tracking-wider">Lain-Lain & Preferensi Layanan</h4>
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                                <div>
-                                    <label class="block text-xs font-medium text-slate-500 mb-1">Pernah Konseling</label>
-                                    <div class="px-3.5 py-2.5 rounded-xl border border-slate-100 bg-slate-50 min-h-[42px] flex items-center text-sm font-medium text-black" x-text="`${selectedForm.answers.pernah_konseling || selectedForm.answers.psychologist_consultation || '-'} ${selectedForm.answers.nama_konselor_lama ? '(' + selectedForm.answers.nama_konselor_lama + ')' : ''}`"></div>
+                        {{-- ============================================================ --}}
+                        {{-- 7. BIOGRAPHY FORM (ENGLISH, 1-to-1) --}}
+                        {{-- ============================================================ --}}
+                        <template x-if="selectedForm.form_type === 'biography_en'">
+                            <div class="space-y-6">
+                                {{-- Personal Information --}}
+                                <div class="bg-white rounded-2xl p-5 border border-[#EDE1FA] space-y-4">
+                                    <h4 class="font-bold text-black text-xs uppercase tracking-wider pb-2.5 border-b border-[#EDE1FA]">Personal Information</h4>
+                                    <div class="grid grid-cols-1 gap-4">
+                                        <div><span class="text-xs font-medium text-slate-500 mb-1 block">Full Name</span><div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.full_name || selectedForm.client_name || '-'"></div></div>
+                                        <div><span class="text-xs font-medium text-slate-500 mb-1 block">Gender</span><div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.gender || '-'"></div></div>
+                                        <div><span class="text-xs font-medium text-slate-500 mb-1 block">Place &amp; Date of Birth</span><div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="formatBirthPlaceDate(selectedForm.answers.birth_place, selectedForm.answers.birth_date, selectedForm.answers.birth_place_date)"></div></div>
+                                        <div><span class="text-xs font-medium text-slate-500 mb-1 block">Order of Birth</span><div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.birth_order || '-'"></div></div>
+                                        <div><span class="text-xs font-medium text-slate-500 mb-1 block">City of Origin</span><div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.city_of_origin || '-'"></div></div>
+                                        <div><span class="text-xs font-medium text-slate-500 mb-1 block">Phone Number</span><div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.client_phone || selectedForm.answers.phone || '-'"></div></div>
+                                        <div><span class="text-xs font-medium text-slate-500 mb-1 block">Email</span><div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black break-all whitespace-pre-wrap" x-text="selectedForm.answers.email || '-'"></div></div>
+                                        <div><span class="text-xs font-medium text-slate-500 mb-1 block">Religion</span><div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.religion || '-'"></div></div>
+                                        <div><span class="text-xs font-medium text-slate-500 mb-1 block">Ethnicity</span><div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.ethnicity || '-'"></div></div>
+                                        <div><span class="text-xs font-medium text-slate-500 mb-1 block">Last Education</span><div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.last_education || '-'"></div></div>
+                                        <div><span class="text-xs font-medium text-slate-500 mb-1 block">Current Address</span><div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap" x-text="selectedForm.answers.current_address || '-'"></div></div>
+                                    </div>
                                 </div>
-                                <div>
-                                    <label class="block text-xs font-medium text-slate-500 mb-1">Kontak Darurat</label>
-                                    <div class="px-3.5 py-2.5 rounded-xl border border-slate-100 bg-slate-50 min-h-[42px] flex items-center text-sm font-medium text-black" x-text="selectedForm.answers.kontak_darurat || selectedForm.answers.emergency_contact || '-'"></div>
+
+                                {{-- Family Information --}}
+                                <div class="bg-white rounded-2xl p-5 border border-[#EDE1FA] space-y-4">
+                                    <h4 class="font-bold text-black text-xs uppercase tracking-wider pb-2.5 border-b border-[#EDE1FA]">Family Information</h4>
+                                    <div class="grid grid-cols-1 gap-4">
+                                        <div class="rounded-xl p-4 bg-slate-50 border border-slate-100 space-y-2.5">
+                                            <h5 class="text-xs font-bold text-black uppercase">Father</h5>
+                                            <div><span class="text-xs font-medium text-slate-500 mb-1 block">Name</span><div class="px-3 py-2 bg-white rounded-lg border border-slate-100 min-h-[38px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.father_name || '-'"></div></div>
+                                            <div class="grid grid-cols-1 gap-2">
+                                                <div><span class="text-xs font-medium text-slate-500 mb-1 block">Gender</span><div class="px-3 py-2 bg-white rounded-lg border border-slate-100 min-h-[38px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.father_gender || '-'"></div></div>
+                                                <div><span class="text-xs font-medium text-slate-500 mb-1 block">Age</span><div class="px-3 py-2 bg-white rounded-lg border border-slate-100 min-h-[38px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.father_age || '-'"></div></div>
+                                            </div>
+                                            <div class="grid grid-cols-1 gap-2">
+                                                <div><span class="text-xs font-medium text-slate-500 mb-1 block">Education</span><div class="px-3 py-2 bg-white rounded-lg border border-slate-100 min-h-[38px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.father_education || '-'"></div></div>
+                                                <div><span class="text-xs font-medium text-slate-500 mb-1 block">Occupation</span><div class="px-3 py-2 bg-white rounded-lg border border-slate-100 min-h-[38px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.father_occupation || '-'"></div></div>
+                                            </div>
+                                        </div>
+                                        <div class="rounded-xl p-4 bg-slate-50 border border-slate-100 space-y-2.5">
+                                            <h5 class="text-xs font-bold text-black uppercase">Mother</h5>
+                                            <div><span class="text-xs font-medium text-slate-500 mb-1 block">Name</span><div class="px-3 py-2 bg-white rounded-lg border border-slate-100 min-h-[38px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.mother_name || '-'"></div></div>
+                                            <div class="grid grid-cols-1 gap-2">
+                                                <div><span class="text-xs font-medium text-slate-500 mb-1 block">Gender</span><div class="px-3 py-2 bg-white rounded-lg border border-slate-100 min-h-[38px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.mother_gender || '-'"></div></div>
+                                                <div><span class="text-xs font-medium text-slate-500 mb-1 block">Age</span><div class="px-3 py-2 bg-white rounded-lg border border-slate-100 min-h-[38px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.mother_age || '-'"></div></div>
+                                            </div>
+                                            <div class="grid grid-cols-1 gap-2">
+                                                <div><span class="text-xs font-medium text-slate-500 mb-1 block">Education</span><div class="px-3 py-2 bg-white rounded-lg border border-slate-100 min-h-[38px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.mother_education || '-'"></div></div>
+                                                <div><span class="text-xs font-medium text-slate-500 mb-1 block">Occupation</span><div class="px-3 py-2 bg-white rounded-lg border border-slate-100 min-h-[38px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.mother_occupation || '-'"></div></div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="space-y-2.5 pt-2 border-t border-slate-100">
+                                        <span class="text-xs font-medium text-slate-500 block">Siblings</span>
+                                        <template x-for="i in [1,2,3,4,5]" :key="'bio_sib_' + i">
+                                            <div class="rounded-xl p-3.5 bg-slate-50 border border-slate-100 grid grid-cols-1 gap-2.5">
+                                                <div><span class="text-xs font-medium text-slate-500 mb-1 block" x-text="'Sibling ' + i + ' Name'"></span><div class="px-3 py-2 bg-white rounded-lg border border-slate-100 min-h-[38px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers['sibling_' + i + '_name'] || '-'"></div></div>
+                                                <div><span class="text-xs font-medium text-slate-500 mb-1 block">Gender</span><div class="px-3 py-2 bg-white rounded-lg border border-slate-100 min-h-[38px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers['sibling_' + i + '_gender'] || '-'"></div></div>
+                                                <div><span class="text-xs font-medium text-slate-500 mb-1 block">Age</span><div class="px-3 py-2 bg-white rounded-lg border border-slate-100 min-h-[38px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers['sibling_' + i + '_age'] || '-'"></div></div>
+                                                <div><span class="text-xs font-medium text-slate-500 mb-1 block">Education</span><div class="px-3 py-2 bg-white rounded-lg border border-slate-100 min-h-[38px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers['sibling_' + i + '_education'] || '-'"></div></div>
+                                                <div><span class="text-xs font-medium text-slate-500 mb-1 block">Occupation</span><div class="px-3 py-2 bg-white rounded-lg border border-slate-100 min-h-[38px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers['sibling_' + i + '_occupation'] || '-'"></div></div>
+                                            </div>
+                                        </template>
+                                    </div>
                                 </div>
-                                <div>
-                                    <label class="block text-xs font-medium text-slate-500 mb-1">Sumber Info UC PSC</label>
-                                    <div class="px-3.5 py-2.5 rounded-xl border border-slate-100 bg-slate-50 min-h-[42px] flex items-center text-sm font-medium text-black" x-text="selectedForm.answers.sumber_info || selectedForm.answers.info_source || '-'"></div>
+
+                                {{-- Education & Organizations --}}
+                                <div class="bg-white rounded-2xl p-5 border border-[#EDE1FA] space-y-4">
+                                    <h4 class="font-bold text-black text-xs uppercase tracking-wider pb-2.5 border-b border-[#EDE1FA]">Education, Organizations &amp; Achievements</h4>
+                                    <template x-for="i in [1,2,3,4,5]" :key="'bio_sch_' + i">
+                                        <div class="rounded-xl p-3.5 bg-slate-50 border border-slate-100 grid grid-cols-1 gap-2.5">
+                                            <div><span class="text-xs font-medium text-slate-500 mb-1 block" x-text="'School ' + i"></span><div class="px-3 py-2 bg-white rounded-lg border border-slate-100 min-h-[38px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers['school_' + i + '_name'] || '-'"></div></div>
+                                            <div><span class="text-xs font-medium text-slate-500 mb-1 block">City</span><div class="px-3 py-2 bg-white rounded-lg border border-slate-100 min-h-[38px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers['school_' + i + '_city'] || '-'"></div></div>
+                                            <div><span class="text-xs font-medium text-slate-500 mb-1 block">Year Entry</span><div class="px-3 py-2 bg-white rounded-lg border border-slate-100 min-h-[38px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers['school_' + i + '_year_entry'] || '-'"></div></div>
+                                            <div><span class="text-xs font-medium text-slate-500 mb-1 block">Year Graduation</span><div class="px-3 py-2 bg-white rounded-lg border border-slate-100 min-h-[38px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers['school_' + i + '_year_graduation'] || '-'"></div></div>
+                                            <div><span class="text-xs font-medium text-slate-500 mb-1 block">Major / Info</span><div class="px-3 py-2 bg-white rounded-lg border border-slate-100 min-h-[38px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers['school_' + i + '_info'] || '-'"></div></div>
+                                        </div>
+                                    </template>
+                                    <div>
+                                        <span class="text-xs font-medium text-slate-500 mb-1 block">Failed Grade Reason</span>
+                                        <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap" x-text="selectedForm.answers.failed_grade_reason || '-'"></div>
+                                    </div>
+                                    <div class="pt-2 border-t border-slate-100 space-y-2.5">
+                                        <span class="text-xs font-medium text-slate-500 block">Non-Formal Education</span>
+                                        <template x-for="i in [1,2,3]" :key="'bio_nf_' + i">
+                                            <div class="rounded-xl p-3.5 bg-slate-50 border border-slate-100 grid grid-cols-1 gap-2.5">
+                                                <div><span class="text-xs font-medium text-slate-500 mb-1 block" x-text="'Course / Training ' + i"></span><div class="px-3 py-2 bg-white rounded-lg border border-slate-100 min-h-[38px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers['non_formal_' + i + '_type'] || '-'"></div></div>
+                                                <div><span class="text-xs font-medium text-slate-500 mb-1 block">Organizer</span><div class="px-3 py-2 bg-white rounded-lg border border-slate-100 min-h-[38px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers['non_formal_' + i + '_organizer'] || '-'"></div></div>
+                                                <div><span class="text-xs font-medium text-slate-500 mb-1 block">Duration</span><div class="px-3 py-2 bg-white rounded-lg border border-slate-100 min-h-[38px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers['non_formal_' + i + '_duration'] || '-'"></div></div>
+                                            </div>
+                                        </template>
+                                    </div>
+                                    <div class="pt-2 border-t border-slate-100 space-y-2.5">
+                                        <span class="text-xs font-medium text-slate-500 block">Organizational Experience</span>
+                                        <template x-for="i in [1,2,3]" :key="'bio_org_' + i">
+                                            <div class="rounded-xl p-3.5 bg-slate-50 border border-slate-100 grid grid-cols-1 gap-2.5">
+                                                <div><span class="text-xs font-medium text-slate-500 mb-1 block" x-text="'Organization ' + i"></span><div class="px-3 py-2 bg-white rounded-lg border border-slate-100 min-h-[38px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers['org_' + i + '_name'] || '-'"></div></div>
+                                                <div><span class="text-xs font-medium text-slate-500 mb-1 block">Position</span><div class="px-3 py-2 bg-white rounded-lg border border-slate-100 min-h-[38px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers['org_' + i + '_position'] || '-'"></div></div>
+                                                <div><span class="text-xs font-medium text-slate-500 mb-1 block">Period</span><div class="px-3 py-2 bg-white rounded-lg border border-slate-100 min-h-[38px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers['org_' + i + '_period'] || '-'"></div></div>
+                                            </div>
+                                        </template>
+                                    </div>
+                                    <div>
+                                        <span class="text-xs font-medium text-slate-500 mb-1 block">Achievements</span>
+                                        <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap" x-text="selectedForm.answers.achievements || '-'"></div>
+                                    </div>
                                 </div>
-                                <div>
-                                    <label class="block text-xs font-medium text-slate-500 mb-1">Preferensi Proses Konseling</label>
-                                    <div class="px-3.5 py-2.5 rounded-xl border border-slate-100 bg-slate-50 min-h-[42px] flex items-center text-sm font-medium text-black" x-text="selectedForm.answers.preferensi_konseling || selectedForm.answers.preferred_counseling || '-'"></div>
+
+                                {{-- Self Description & Other Information --}}
+                                <div class="bg-white rounded-2xl p-5 border border-[#EDE1FA] space-y-4">
+                                    <h4 class="font-bold text-black text-xs uppercase tracking-wider pb-2.5 border-b border-[#EDE1FA]">Self Description &amp; Other Information</h4>
+                                    <div class="grid grid-cols-1 gap-4">
+                                        <div class="grid grid-cols-1 gap-3">
+                                            <div><span class="text-xs font-medium text-slate-500 mb-1 block">Strength 1</span><div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.strength_1 || '-'"></div></div>
+                                            <div><span class="text-xs font-medium text-slate-500 mb-1 block">Strength 2</span><div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.strength_2 || '-'"></div></div>
+                                            <div><span class="text-xs font-medium text-slate-500 mb-1 block">Strength 3</span><div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.strength_3 || '-'"></div></div>
+                                        </div>
+                                        <div class="grid grid-cols-1 gap-3">
+                                            <div><span class="text-xs font-medium text-slate-500 mb-1 block">Weakness 1</span><div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.weakness_1 || '-'"></div></div>
+                                            <div><span class="text-xs font-medium text-slate-500 mb-1 block">Weakness 2</span><div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.weakness_2 || '-'"></div></div>
+                                            <div><span class="text-xs font-medium text-slate-500 mb-1 block">Weakness 3</span><div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.weakness_3 || '-'"></div></div>
+                                        </div>
+                                        <div><span class="text-xs font-medium text-slate-500 mb-1 block">Highest Score Subject</span><div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.highest_score_subject || '-'"></div></div>
+                                        <div><span class="text-xs font-medium text-slate-500 mb-1 block">Lowest Score Subject</span><div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.lowest_score_subject || '-'"></div></div>
+                                        <div><span class="text-xs font-medium text-slate-500 mb-1 block">Favorite Subject</span><div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.favorite_subject || '-'"></div></div>
+                                        <div><span class="text-xs font-medium text-slate-500 mb-1 block">Disliked Subject</span><div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.disliked_subject || '-'"></div></div>
+                                        <div><span class="text-xs font-medium text-slate-500 mb-1 block">Learning Style</span><div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap" x-text="selectedForm.answers.learning_style || '-'"></div></div>
+                                        <div><span class="text-xs font-medium text-slate-500 mb-1 block">Liked Activities</span><div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap" x-text="selectedForm.answers.liked_activities || '-'"></div></div>
+                                        <div><span class="text-xs font-medium text-slate-500 mb-1 block">Disliked Activities</span><div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap" x-text="selectedForm.answers.disliked_activities || '-'"></div></div>
+                                        <div><span class="text-xs font-medium text-slate-500 mb-1 block">Dream Job</span><div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers.dream_job || '-'"></div></div>
+                                        <div><span class="text-xs font-medium text-slate-500 mb-1 block">Done for Dream Job</span><div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap" x-text="selectedForm.answers.dream_job_done || '-'"></div></div>
+                                        <div><span class="text-xs font-medium text-slate-500 mb-1 block">Future Plan for Dream Job</span><div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap" x-text="selectedForm.answers.dream_job_future || '-'"></div></div>
+                                        <div><span class="text-xs font-medium text-slate-500 mb-1 block">Liked Field of Work</span><div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap" x-text="selectedForm.answers.liked_field || '-'"></div></div>
+                                        <div><span class="text-xs font-medium text-slate-500 mb-1 block">Disliked Field of Work</span><div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap" x-text="selectedForm.answers.disliked_field || '-'"></div></div>
+                                        <div><span class="text-xs font-medium text-slate-500 mb-1 block">Liked Activity (Unskilled)</span><div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap" x-text="selectedForm.answers.liked_unskilled_activity || '-'"></div></div>
+                                        <div><span class="text-xs font-medium text-slate-500 mb-1 block">Disliked Activity (Skilled)</span><div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap" x-text="selectedForm.answers.disliked_skilled_activity || '-'"></div></div>
+                                        <div><span class="text-xs font-medium text-slate-500 mb-1 block">Serious Illness / Hospitalization</span><div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap" x-text="selectedForm.answers.serious_illness || '-'"></div></div>
+                                        <div><span class="text-xs font-medium text-slate-500 mb-1 block">Psychological Consultation History</span><div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap" x-text="selectedForm.answers.psychological_consultation || '-'"></div></div>
+                                        <div><span class="text-xs font-medium text-slate-500 mb-1 block">Traumatic Experience</span><div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap" x-text="selectedForm.answers.traumatic_experience || '-'"></div></div>
+                                        <div><span class="text-xs font-medium text-slate-500 mb-1 block">Self Description Essay</span><div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap" x-text="selectedForm.answers.self_description_essay || selectedForm.answers.life_highlights || '-'"></div></div>
+                                    </div>
                                 </div>
                             </div>
-                        </div>
+                        </template>
 
-                        {{-- 7. DOSSIER LENGKAP SEMUA JAWABAN (INSPECTOR) --}}
+                        {{-- Inspeksi Seluruh Data Jawaban Klien (Lengkap) --}}
                         <div class="pt-4 border-t border-slate-200">
                             <details class="group cursor-pointer">
                                 <summary class="flex items-center justify-between text-xs font-bold text-slate-700 hover:text-purple-deep py-2 select-none">
@@ -1047,11 +2128,11 @@
                                     </span>
                                     <span class="text-slate-400 group-open:rotate-180 transition-transform">&darr;</span>
                                 </summary>
-                                <div class="mt-3 p-3 bg-slate-50 rounded-xl border border-slate-200 overflow-x-auto text-[11px] font-mono space-y-1.5 max-h-60 overflow-y-auto">
+                                <div class="mt-3 p-3 bg-slate-50 rounded-xl border border-slate-200 overflow-x-auto text-[11px] font-mono space-y-1.5 max-h-60 overflow-y-auto custom-scrollbar">
                                     <template x-for="(val, key) in selectedForm.answers" :key="key">
                                         <div class="flex items-start gap-2 py-1 border-b border-slate-200/60 last:border-b-0">
-                                            <span class="w-44 text-slate-500 font-semibold flex-shrink-0" x-text="key + ':'"></span>
-                                            <span class="text-slate-900 break-words flex-1" x-text="val !== null && val !== '' ? val : '-'"></span>
+                                            <span class="w-44 text-slate-500 font-medium flex-shrink-0" x-text="key + ':'"></span>
+                                            <span class="text-black break-words flex-1 font-medium" x-text="val !== null && val !== '' ? val : '-'"></span>
                                         </div>
                                     </template>
                                 </div>

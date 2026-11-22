@@ -149,6 +149,7 @@
             flex: 1;
             color: #000000;
             word-break: break-word;
+            white-space: pre-wrap;
         }
         /* Sub-field menjorok ke dalam (misal anggota keluarga) */
         .field-row-sub {
@@ -166,8 +167,12 @@
         .text-paragraph {
             margin-top: 4px;
             margin-bottom: 10px;
-            text-align: justify;
+            text-align: left;
             line-height: 1.4;
+        }
+        .text-paragraph p {
+            white-space: pre-wrap;
+            word-break: break-word;
         }
         .text-paragraph-label {
             font-weight: normal;
@@ -186,9 +191,11 @@
         }
         /* Item Blok Berulang (misal: pekerjaan, sekolah, kursus) */
         .item-block {
-            margin-bottom: 8px;
-            padding-left: 12px;
-            border-left: 2px solid #cccccc;
+            margin-bottom: 10px;
+            padding-left: 0;
+            border-left: none;
+            break-inside: avoid;
+            page-break-inside: avoid;
         }
         .item-block-title {
             font-weight: bold;
@@ -233,8 +240,8 @@
                 <div class="kop-title-main">BERKAS FORMULIR PENDAFTARAN & RIWAYAT HIDUP</div>
                 <div class="kop-title-sub">{{ $clientForm->form_type_label }}</div>
                 <div class="kop-meta">
-                    Nomor Berkas: {{ $clientForm->ticket_number ?? 'DRAFT' }} &nbsp;|&nbsp; 
-                    Waktu Pengisian: {{ $clientForm->created_at ? $clientForm->created_at->format('d F Y, H:i') . ' WIB' : '-' }}
+                    ID Formulir: {{ $clientForm->ticket_number ?? 'DRAFT' }} &nbsp;|&nbsp; 
+                    Waktu Formulir Masuk: {{ $clientForm->created_at ? $clientForm->created_at->locale('id')->isoFormat('D MMMM Y, HH:mm') : '-' }}
                 </div>
             </div>
         </div>
@@ -257,11 +264,6 @@ $ft = $clientForm->form_type;
 <span class="field-label">Status Persetujuan</span>
 <span class="field-colon">:</span>
 <span class="field-value">{{ $ans['consent_agree'] ?? ($clientForm->consent_agreed ? 'Setuju' : 'Setuju') }}</span>
-</div>
-<div class="field-row">
-<span class="field-label">Waktu Validasi Persetujuan</span>
-<span class="field-colon">:</span>
-<span class="field-value">{{ $clientForm->created_at ? $clientForm->created_at->format('d F Y, H:i:s') . ' WIB' : '-' }}</span>
 </div>
 <div class="field-row">
 <span class="field-label">Keterangan Pernyataan</span>
@@ -334,20 +336,23 @@ $ft = $clientForm->form_type;
 
 {{-- 3. ALASAN KONSELING & KELUHAN UTAMA --}}
 <div class="section-header">ALASAN KONSELING & KELUHAN UTAMA</div>
-<div class="text-paragraph">
-<span class="text-paragraph-label">Alasan Ingin Melakukan Konseling / Keluhan:</span>
-<p>{{ !empty($ans['alasan_konseling']) ? $ans['alasan_konseling'] : '-' }}</p>
+<div class="field-row">
+<span class="field-label">Alasan Ingin Melakukan Konseling / Keluhan</span>
+<span class="field-colon">:</span>
+<span class="field-value">{{ !empty($ans['alasan_konseling']) ? $ans['alasan_konseling'] : '-' }}</span>
 </div>
 
 {{-- 4. DATA KONDISI PSIKOLOGIS --}}
 <div class="section-header">DATA KONDISI PSIKOLOGIS</div>
-<div class="text-paragraph">
-<span class="text-paragraph-label">Gambaran Kondisi Saat Ini terhadap Permasalahan yang Dirasakan:</span>
-<p>{{ !empty($ans['kondisi_saat_ini']) ? $ans['kondisi_saat_ini'] : '-' }}</p>
+<div class="field-row">
+<span class="field-label">Gambaran Kondisi Saat Ini</span>
+<span class="field-colon">:</span>
+<span class="field-value">{{ !empty($ans['kondisi_saat_ini']) ? $ans['kondisi_saat_ini'] : '-' }}</span>
 </div>
-<div class="text-paragraph">
-<span class="text-paragraph-label">Pikiran-Pikiran Negatif yang Sering Muncul Akhir-Akhir Ini:</span>
-<p>{{ !empty($ans['pikiran_negatif']) ? $ans['pikiran_negatif'] : '-' }}</p>
+<div class="field-row">
+<span class="field-label">Pikiran-Pikiran Negatif</span>
+<span class="field-colon">:</span>
+<span class="field-value">{{ !empty($ans['pikiran_negatif']) ? $ans['pikiran_negatif'] : '-' }}</span>
 </div>
 <div class="field-row">
 <span class="field-label">Hal-Hal yang Ingin Ditingkatkan</span>
@@ -451,11 +456,6 @@ $ft = $clientForm->form_type;
 <span class="field-value">{{ $ans['consent_agree'] ?? ($clientForm->consent_agreed ? 'Setuju' : 'Setuju') }}</span>
 </div>
 <div class="field-row">
-<span class="field-label">Waktu Validasi Persetujuan</span>
-<span class="field-colon">:</span>
-<span class="field-value">{{ $clientForm->created_at ? $clientForm->created_at->format('d F Y, H:i:s') . ' WIB' : '-' }}</span>
-</div>
-<div class="field-row">
 <span class="field-label">Keterangan Pernyataan</span>
 <span class="field-colon">:</span>
 <span class="field-value">Orang tua / wali menyatakan telah membaca, memahami, dan menyetujui seluruh ketentuan layanan konseling anak di UC PSC.</span>
@@ -518,16 +518,18 @@ $ft = $clientForm->form_type;
 <span class="field-colon">:</span>
 <span class="field-value">{{ $ans['status_pernikahan_ortu'] ?? '-' }}</span>
 </div>
-<div class="text-paragraph">
-<span class="text-paragraph-label">Alasan Anak Membutuhkan Konseling:</span>
-<p>{{ !empty($ans['alasan_konseling']) ? $ans['alasan_konseling'] : '-' }}</p>
+<div class="field-row">
+<span class="field-label">Alasan Anak Membutuhkan Konseling</span>
+<span class="field-colon">:</span>
+<span class="field-value">{{ !empty($ans['alasan_konseling']) ? $ans['alasan_konseling'] : '-' }}</span>
 </div>
 
 {{-- 3. DATA KONDISI PSIKOLOGIS ANAK --}}
 <div class="section-header">DATA KONDISI PSIKOLOGIS ANAK</div>
-<div class="text-paragraph">
-<span class="text-paragraph-label">Gambaran Kondisi Anak Saat Ini:</span>
-<p>{{ !empty($ans['kondisi_anak_saat_ini']) ? $ans['kondisi_anak_saat_ini'] : ($ans['kondisi_saat_ini'] ?? '-') }}</p>
+<div class="field-row">
+<span class="field-label">Gambaran Kondisi Anak Saat Ini</span>
+<span class="field-colon">:</span>
+<span class="field-value">{{ !empty($ans['kondisi_anak_saat_ini']) ? $ans['kondisi_anak_saat_ini'] : ($ans['kondisi_saat_ini'] ?? '-') }}</span>
 </div>
 <div class="field-row">
 <span class="field-label">Hal yang Ingin Ditingkatkan</span>
@@ -591,9 +593,14 @@ $ft = $clientForm->form_type;
 <span class="field-value">{{ $ans['nama_ayah'] ?? '-' }}</span>
 </div>
 <div class="field-row">
+<span class="field-label">Jenis Kelamin Ayah</span>
+<span class="field-colon">:</span>
+<span class="field-value">{{ $ans['jenis_kelamin_ayah'] ?? '-' }}</span>
+</div>
+<div class="field-row">
 <span class="field-label">Usia Ayah</span>
 <span class="field-colon">:</span>
-<span class="field-value">{{ !empty($ans['usia_ayah']) ? $ans['usia_ayah'] . ' tahun' : '-' }}</span>
+<span class="field-value">{{ !empty($ans['usia_ayah']) ? $ans['usia_ayah'] : '-' }}</span>
 </div>
 <div class="field-row">
 <span class="field-label">Pendidikan Terakhir Ayah</span>
@@ -649,9 +656,14 @@ $ft = $clientForm->form_type;
 <span class="field-value">{{ $ans['nama_ibu'] ?? '-' }}</span>
 </div>
 <div class="field-row">
+<span class="field-label">Jenis Kelamin Ibu</span>
+<span class="field-colon">:</span>
+<span class="field-value">{{ $ans['jenis_kelamin_ibu'] ?? '-' }}</span>
+</div>
+<div class="field-row">
 <span class="field-label">Usia Ibu</span>
 <span class="field-colon">:</span>
-<span class="field-value">{{ !empty($ans['usia_ibu']) ? $ans['usia_ibu'] . ' tahun' : '-' }}</span>
+<span class="field-value">{{ !empty($ans['usia_ibu']) ? $ans['usia_ibu'] : '-' }}</span>
 </div>
 <div class="field-row">
 <span class="field-label">Pendidikan Terakhir Ibu</span>
@@ -698,6 +710,13 @@ $ft = $clientForm->form_type;
 <span class="field-colon">:</span>
 <span class="field-value">{{ $ans['status_nikah_ibu'] ?? '-' }}</span>
 </div>
+@if(!empty($ans['keterangan_orang_tua']))
+<div class="field-row">
+<span class="field-label">Keterangan Tambahan Orang Tua</span>
+<span class="field-colon">:</span>
+<span class="field-value">{{ $ans['keterangan_orang_tua'] }}</span>
+</div>
+@endif
 
 {{-- 7. LAIN-LAIN & PREFERENSI --}}
 <div class="section-header">LAIN-LAIN & PREFERENSI LAYANAN</div>
@@ -740,11 +759,6 @@ $ft = $clientForm->form_type;
 <span class="field-label">Status Persetujuan</span>
 <span class="field-colon">:</span>
 <span class="field-value">{{ $ans['consent_agree'] ?? ($clientForm->consent_agreed ? 'Setuju' : 'Setuju') }}</span>
-</div>
-<div class="field-row">
-<span class="field-label">Waktu Validasi Persetujuan</span>
-<span class="field-colon">:</span>
-<span class="field-value">{{ $clientForm->created_at ? $clientForm->created_at->format('d F Y, H:i:s') . ' WIB' : '-' }}</span>
 </div>
 <div class="field-row">
 <span class="field-label">Keterangan Pernyataan</span>
@@ -819,9 +833,10 @@ $ft = $clientForm->form_type;
 <span class="field-colon">:</span>
 <span class="field-value">{{ $ans['jumlah_anak'] ?? '-' }}</span>
 </div>
-<div class="text-paragraph">
-<span class="text-paragraph-label">Alasan Mengikuti Konseling Pra Nikah:</span>
-<p>{{ !empty($ans['alasan_konseling']) ? $ans['alasan_konseling'] : '-' }}</p>
+<div class="field-row">
+<span class="field-label">Alasan Mengikuti Konseling Pra Nikah</span>
+<span class="field-colon">:</span>
+<span class="field-value">{{ !empty($ans['alasan_konseling']) ? $ans['alasan_konseling'] : '-' }}</span>
 </div>
 
 {{-- 3. DATA DIRI CALON PASANGAN --}}
@@ -909,9 +924,10 @@ $ft = $clientForm->form_type;
 <span class="field-colon">:</span>
 <span class="field-value">{{ $ans['lama_berpacaran'] ?? '-' }}</span>
 </div>
-<div class="text-paragraph">
-<span class="text-paragraph-label">Harapan terhadap Pernikahan:</span>
-<p>{{ !empty($ans['harapan_pernikahan']) ? $ans['harapan_pernikahan'] : '-' }}</p>
+<div class="field-row">
+<span class="field-label">Harapan terhadap Pernikahan</span>
+<span class="field-colon">:</span>
+<span class="field-value">{{ !empty($ans['harapan_pernikahan']) ? $ans['harapan_pernikahan'] : '-' }}</span>
 </div>
 <div class="field-row">
 <span class="field-label">Hal yang Ingin Ditingkatkan</span>
@@ -928,9 +944,10 @@ $ft = $clientForm->form_type;
 <span class="field-colon">:</span>
 <span class="field-value">{{ $ans['kekurangan_peran'] ?? '-' }}</span>
 </div>
-<div class="text-paragraph">
-<span class="text-paragraph-label">Keluhan atau Konflik dalam Hubungan yang Sering Muncul:</span>
-<p>{{ !empty($ans['keluhan_hubungan']) ? $ans['keluhan_hubungan'] : '-' }}</p>
+<div class="field-row">
+<span class="field-label">Keluhan / Konflik dalam Hubungan</span>
+<span class="field-colon">:</span>
+<span class="field-value">{{ !empty($ans['keluhan_hubungan']) ? $ans['keluhan_hubungan'] : '-' }}</span>
 </div>
 <div class="field-row">
 <span class="field-label">Riwayat Trauma Masa Lalu</span>
@@ -984,11 +1001,6 @@ $ft = $clientForm->form_type;
 <span class="field-label">Status Persetujuan</span>
 <span class="field-colon">:</span>
 <span class="field-value">{{ $ans['consent_agree'] ?? ($clientForm->consent_agreed ? 'Setuju' : 'Setuju') }}</span>
-</div>
-<div class="field-row">
-<span class="field-label">Waktu Validasi Persetujuan</span>
-<span class="field-colon">:</span>
-<span class="field-value">{{ $clientForm->created_at ? $clientForm->created_at->format('d F Y, H:i:s') . ' WIB' : '-' }}</span>
 </div>
 <div class="field-row">
 <span class="field-label">Keterangan Pernyataan</span>
@@ -1063,9 +1075,10 @@ $ft = $clientForm->form_type;
 <span class="field-colon">:</span>
 <span class="field-value">{{ $ans['jumlah_anak'] ?? '-' }}</span>
 </div>
-<div class="text-paragraph">
-<span class="text-paragraph-label">Alasan Mengikuti Konseling Pernikahan:</span>
-<p>{{ !empty($ans['alasan_konseling']) ? $ans['alasan_konseling'] : '-' }}</p>
+<div class="field-row">
+<span class="field-label">Alasan Mengikuti Konseling Pernikahan</span>
+<span class="field-colon">:</span>
+<span class="field-value">{{ !empty($ans['alasan_konseling']) ? $ans['alasan_konseling'] : '-' }}</span>
 </div>
 
 {{-- 3. DATA DIRI PASANGAN --}}
@@ -1158,12 +1171,13 @@ $ft = $clientForm->form_type;
 <span class="field-colon">:</span>
 <span class="field-value">{{ $ans['lama_berpacaran'] ?? '-' }}</span>
 </div>
-<div class="text-paragraph">
-<span class="text-paragraph-label">Keluhan Utama / Masalah Pernikahan:</span>
-<p>{{ !empty($ans['keluhan_utama']) ? $ans['keluhan_utama'] : '-' }}</p>
+<div class="field-row">
+<span class="field-label">Keluhan Utama / Masalah Pernikahan</span>
+<span class="field-colon">:</span>
+<span class="field-value">{{ !empty($ans['keluhan_utama']) ? $ans['keluhan_utama'] : '-' }}</span>
 </div>
 <div class="field-row">
-<span class="field-label">Kemungkinan untuk Diperbaiki</span>
+<span class="field-label">Kemungkinan Perbaikan Pernikahan</span>
 <span class="field-colon">:</span>
 <span class="field-value">{{ $ans['kemungkinan_perbaikan'] ?? '-' }}</span>
 </div>
@@ -1198,17 +1212,24 @@ $ft = $clientForm->form_type;
 @php $hasAnak = false; @endphp
 @foreach(range(1, 3) as $ankIdx)
 
-@if(!empty($ans["anak_{$ankIdx}_nama"]))
+@if(!empty($ans["anak_{$ankIdx}_nama"]) || !empty($ans["anak_{$ankIdx}_jenis_kelamin"]) || !empty($ans["anak_{$ankIdx}_usia"]) || !empty($ans["anak_{$ankIdx}_alamat"]) || !empty($ans["anak_{$ankIdx}_pendidikan"]))
 @php $hasAnak = true; @endphp
 <div class="item-block">
-<div class="item-block-title">Anak Ke-{{ $ankIdx }}: {{ $ans["anak_{$ankIdx}_nama"] }}</div>
+<div class="item-block-title">Anak Ke-{{ $ankIdx }}{{ !empty($ans["anak_{$ankIdx}_nama"]) ? ': ' . $ans["anak_{$ankIdx}_nama"] : '' }}</div>
 <div class="field-row">
 <span class="field-label">Jenis Kelamin / Usia</span>
 <span class="field-colon">:</span>
-<span class="field-value">{{ $ans["anak_{$ankIdx}_jenis_kelamin"] ?? '-' }} / {{ !empty($ans["anak_{$ankIdx}_usia"]) ? $ans["anak_{$ankIdx}_usia"] . ' tahun' : '-' }}</span>
+<span class="field-value">{{ $ans["anak_{$ankIdx}_jenis_kelamin"] ?? '-' }} / {{ $ans["anak_{$ankIdx}_usia"] ?? '-' }}</span>
 </div>
+@if(!empty($ans["anak_{$ankIdx}_alamat"]))
 <div class="field-row">
-<span class="field-label">Pendidikan</span>
+<span class="field-label">Alamat Anak</span>
+<span class="field-colon">:</span>
+<span class="field-value">{{ $ans["anak_{$ankIdx}_alamat"] }}</span>
+</div>
+@endif
+<div class="field-row">
+<span class="field-label">Pendidikan / Pekerjaan</span>
 <span class="field-colon">:</span>
 <span class="field-value">{{ $ans["anak_{$ankIdx}_pendidikan"] ?? '-' }}</span>
 </div>
@@ -1261,11 +1282,6 @@ $ft = $clientForm->form_type;
 <span class="field-label">Status Persetujuan</span>
 <span class="field-colon">:</span>
 <span class="field-value">{{ $ans['consent_agree'] ?? 'Setuju' }}</span>
-</div>
-<div class="field-row">
-<span class="field-label">Waktu Validasi</span>
-<span class="field-colon">:</span>
-<span class="field-value">{{ $clientForm->created_at ? $clientForm->created_at->format('d F Y, H:i:s') . ' WIB' : '-' }}</span>
 </div>
 <div class="field-row">
 <span class="field-label">Keterangan Pernyataan</span>
@@ -1321,6 +1337,11 @@ $ft = $clientForm->form_type;
 <span class="field-value">{{ $ans['suku_bangsa'] ?? '-' }}</span>
 </div>
 <div class="field-row">
+<span class="field-label">Status Perkawinan</span>
+<span class="field-colon">:</span>
+<span class="field-value">{{ $ans['status_perkawinan'] ?? '-' }}</span>
+</div>
+<div class="field-row">
 <span class="field-label">Pendidikan Terakhir</span>
 <span class="field-colon">:</span>
 <span class="field-value">{{ $ans['pendidikan_terakhir'] ?? '-' }}</span>
@@ -1328,16 +1349,21 @@ $ft = $clientForm->form_type;
 <div class="field-row">
 <span class="field-label">Pekerjaan Saat Ini</span>
 <span class="field-colon">:</span>
-<span class="field-value">{{ $ans['pekerjaan'] ?? '-' }}</span>
+<span class="field-value">{{ $ans['pekerjaan_saat_ini'] ?? $ans['pekerjaan'] ?? '-' }}</span>
 </div>
 <div class="field-row">
-<span class="field-label">Alamat Tempat Tinggal</span>
+<span class="field-label">Asal Kota</span>
 <span class="field-colon">:</span>
-<span class="field-value">{{ $ans['alamat'] ?? '-' }}</span>
+<span class="field-value">{{ $ans['asal_kota'] ?? '-' }}</span>
+</div>
+<div class="field-row">
+<span class="field-label">Alamat Sekarang</span>
+<span class="field-colon">:</span>
+<span class="field-value">{{ $ans['alamat_sekarang'] ?? $ans['alamat'] ?? '-' }}</span>
 </div>
 
-{{-- 3. KUESIONER STRES PSS-10 --}}
-<div class="section-header">KUESIONER TINGKAT STRES (PSS-10)</div>
+{{-- 3. KUISIONER SINGKAT --}}
+<div class="section-header">KUISIONER SINGKAT</div>
 <p style="font-size: 9pt; color: #444; margin-bottom: 6px;">Skala penilaian: 0 = Tidak Pernah, 1 = Hampir Tidak Pernah, 2 = Kadang-kadang, 3 = Cukup Sering, 4 = Sangat Sering.</p>
 @php
 $pssQuestions = [
@@ -1368,7 +1394,12 @@ $pssQuestions = [
 <div class="field-row">
 <span class="field-label">Nama Ayah</span>
 <span class="field-colon">:</span>
-<span class="field-value">{{ $ans['ayah_nama'] ?? '-' }} {{ !empty($ans['ayah_usia']) ? '(' . $ans['ayah_usia'] . ' tahun)' : '' }}</span>
+<span class="field-value">{{ $ans['ayah_nama'] ?? '-' }} {{ !empty($ans['ayah_usia']) ? '(' . $ans['ayah_usia'] . ')' : '' }}</span>
+</div>
+<div class="field-row">
+<span class="field-label">Jenis Kelamin Ayah</span>
+<span class="field-colon">:</span>
+<span class="field-value">{{ $ans['ayah_jenis_kelamin'] ?? '-' }}</span>
 </div>
 <div class="field-row">
 <span class="field-label">Pendidikan & Pekerjaan Ayah</span>
@@ -1378,7 +1409,12 @@ $pssQuestions = [
 <div class="field-row">
 <span class="field-label">Nama Ibu</span>
 <span class="field-colon">:</span>
-<span class="field-value">{{ $ans['ibu_nama'] ?? '-' }} {{ !empty($ans['ibu_usia']) ? '(' . $ans['ibu_usia'] . ' tahun)' : '' }}</span>
+<span class="field-value">{{ $ans['ibu_nama'] ?? '-' }} {{ !empty($ans['ibu_usia']) ? '(' . $ans['ibu_usia'] . ')' : '' }}</span>
+</div>
+<div class="field-row">
+<span class="field-label">Jenis Kelamin Ibu</span>
+<span class="field-colon">:</span>
+<span class="field-value">{{ $ans['ibu_jenis_kelamin'] ?? '-' }}</span>
 </div>
 <div class="field-row">
 <span class="field-label">Pendidikan & Pekerjaan Ibu</span>
@@ -1391,7 +1427,12 @@ $pssQuestions = [
 <div class="field-row">
 <span class="field-label">Nama Pasangan</span>
 <span class="field-colon">:</span>
-<span class="field-value">{{ $ans['pasangan_nama'] }} {{ !empty($ans['pasangan_usia']) ? '(' . $ans['pasangan_usia'] . ' tahun)' : '' }}</span>
+<span class="field-value">{{ $ans['pasangan_nama'] }} {{ !empty($ans['pasangan_usia']) ? '(' . $ans['pasangan_usia'] . ')' : '' }}</span>
+</div>
+<div class="field-row">
+<span class="field-label">Jenis Kelamin Pasangan</span>
+<span class="field-colon">:</span>
+<span class="field-value">{{ $ans['pasangan_jenis_kelamin'] ?? '-' }}</span>
 </div>
 <div class="field-row">
 <span class="field-label">Pendidikan & Pekerjaan Pasangan</span>
@@ -1410,7 +1451,7 @@ $pssQuestions = [
 <div class="field-row">
 <span class="field-label">Gender / Usia</span>
 <span class="field-colon">:</span>
-<span class="field-value">{{ $ans["saudara_{$sdrIdx}_jenis_kelamin"] ?? '-' }} / {{ !empty($ans["saudara_{$sdrIdx}_usia"]) ? $ans["saudara_{$sdrIdx}_usia"] . ' tahun' : '-' }}</span>
+<span class="field-value">{{ $ans["saudara_{$sdrIdx}_jenis_kelamin"] ?? '-' }} / {{ !empty($ans["saudara_{$sdrIdx}_usia"]) ? $ans["saudara_{$sdrIdx}_usia"] : '-' }}</span>
 </div>
 <div class="field-row">
 <span class="field-label">Pendidikan / Pekerjaan</span>
@@ -1436,7 +1477,7 @@ $pssQuestions = [
 <div class="field-row">
 <span class="field-label">Gender / Usia</span>
 <span class="field-colon">:</span>
-<span class="field-value">{{ $ans["anak_{$ankIdx}_jenis_kelamin"] ?? '-' }} / {{ !empty($ans["anak_{$ankIdx}_usia"]) ? $ans["anak_{$ankIdx}_usia"] . ' tahun' : '-' }}</span>
+<span class="field-value">{{ $ans["anak_{$ankIdx}_jenis_kelamin"] ?? '-' }} / {{ !empty($ans["anak_{$ankIdx}_usia"]) ? $ans["anak_{$ankIdx}_usia"] : '-' }}</span>
 </div>
 <div class="field-row">
 <span class="field-label">Pendidikan / Pekerjaan</span>
@@ -1609,9 +1650,10 @@ $pssQuestions = [
 <span class="field-colon">:</span>
 <span class="field-value">{{ $ans['hobi'] ?? '-' }}</span>
 </div>
-<div class="text-paragraph">
-<span class="text-paragraph-label">Deskripsi Diri Bebas:</span>
-<p>{{ !empty($ans['deskripsi_diri_bebas']) ? $ans['deskripsi_diri_bebas'] : '-' }}</p>
+<div class="field-row">
+<span class="field-label">Deskripsi Diri Bebas</span>
+<span class="field-colon">:</span>
+<span class="field-value">{{ !empty($ans['deskripsi_diri_bebas']) ? $ans['deskripsi_diri_bebas'] : '-' }}</span>
 </div>
 
 {{-- ========================================================================= --}}
@@ -1627,11 +1669,6 @@ $pssQuestions = [
 <span class="field-label">Status Persetujuan</span>
 <span class="field-colon">:</span>
 <span class="field-value">{{ $ans['consent_agree'] ?? 'Setuju' }}</span>
-</div>
-<div class="field-row">
-<span class="field-label">Waktu Validasi</span>
-<span class="field-colon">:</span>
-<span class="field-value">{{ $clientForm->created_at ? $clientForm->created_at->format('d F Y, H:i:s') . ' WIB' : '-' }}</span>
 </div>
 <div class="field-row">
 <span class="field-label">Keterangan Pernyataan</span>
@@ -1662,9 +1699,14 @@ $pssQuestions = [
 <span class="field-value">{{ $ans['urutan_kelahiran'] ?? '-' }}</span>
 </div>
 <div class="field-row">
-<span class="field-label">Alamat Tempat Tinggal</span>
+<span class="field-label">Asal Kota</span>
 <span class="field-colon">:</span>
-<span class="field-value">{{ $ans['alamat'] ?? '-' }}</span>
+<span class="field-value">{{ $ans['asal_kota'] ?? '-' }}</span>
+</div>
+<div class="field-row">
+<span class="field-label">Alamat Sekarang</span>
+<span class="field-colon">:</span>
+<span class="field-value">{{ $ans['alamat_sekarang'] ?? $ans['alamat'] ?? '-' }}</span>
 </div>
 <div class="field-row">
 <span class="field-label">No. Telepon</span>
@@ -1703,7 +1745,12 @@ $pssQuestions = [
 <div class="field-row">
 <span class="field-label">Nama Ayah</span>
 <span class="field-colon">:</span>
-<span class="field-value">{{ $ans['ayah_nama'] ?? '-' }} {{ !empty($ans['ayah_usia']) ? '(' . $ans['ayah_usia'] . ' tahun)' : '' }}</span>
+<span class="field-value">{{ $ans['ayah_nama'] ?? '-' }} {{ !empty($ans['ayah_usia']) ? '(' . $ans['ayah_usia'] . ')' : '' }}</span>
+</div>
+<div class="field-row">
+<span class="field-label">Jenis Kelamin Ayah</span>
+<span class="field-colon">:</span>
+<span class="field-value">{{ $ans['ayah_jenis_kelamin'] ?? '-' }}</span>
 </div>
 <div class="field-row">
 <span class="field-label">Pendidikan & Pekerjaan Ayah</span>
@@ -1713,7 +1760,12 @@ $pssQuestions = [
 <div class="field-row">
 <span class="field-label">Nama Ibu</span>
 <span class="field-colon">:</span>
-<span class="field-value">{{ $ans['ibu_nama'] ?? '-' }} {{ !empty($ans['ibu_usia']) ? '(' . $ans['ibu_usia'] . ' tahun)' : '' }}</span>
+<span class="field-value">{{ $ans['ibu_nama'] ?? '-' }} {{ !empty($ans['ibu_usia']) ? '(' . $ans['ibu_usia'] . ')' : '' }}</span>
+</div>
+<div class="field-row">
+<span class="field-label">Jenis Kelamin Ibu</span>
+<span class="field-colon">:</span>
+<span class="field-value">{{ $ans['ibu_jenis_kelamin'] ?? '-' }}</span>
 </div>
 <div class="field-row">
 <span class="field-label">Pendidikan & Pekerjaan Ibu</span>
@@ -1726,7 +1778,12 @@ $pssQuestions = [
 <div class="field-row">
 <span class="field-label">Nama Pasangan</span>
 <span class="field-colon">:</span>
-<span class="field-value">{{ $ans['pasangan_nama'] }} {{ !empty($ans['pasangan_usia']) ? '(' . $ans['pasangan_usia'] . ' tahun)' : '' }}</span>
+<span class="field-value">{{ $ans['pasangan_nama'] }} {{ !empty($ans['pasangan_usia']) ? '(' . $ans['pasangan_usia'] . ')' : '' }}</span>
+</div>
+<div class="field-row">
+<span class="field-label">Jenis Kelamin Pasangan</span>
+<span class="field-colon">:</span>
+<span class="field-value">{{ $ans['pasangan_jenis_kelamin'] ?? '-' }}</span>
 </div>
 <div class="field-row">
 <span class="field-label">Pendidikan & Pekerjaan Pasangan</span>
@@ -1745,7 +1802,7 @@ $pssQuestions = [
 <div class="field-row">
 <span class="field-label">Gender / Usia</span>
 <span class="field-colon">:</span>
-<span class="field-value">{{ $ans["saudara_{$sdrIdx}_jenis_kelamin"] ?? '-' }} / {{ !empty($ans["saudara_{$sdrIdx}_usia"]) ? $ans["saudara_{$sdrIdx}_usia"] . ' tahun' : '-' }}</span>
+<span class="field-value">{{ $ans["saudara_{$sdrIdx}_jenis_kelamin"] ?? '-' }} / {{ !empty($ans["saudara_{$sdrIdx}_usia"]) ? $ans["saudara_{$sdrIdx}_usia"] : '-' }}</span>
 </div>
 <div class="field-row">
 <span class="field-label">Pendidikan / Pekerjaan</span>
@@ -1771,7 +1828,7 @@ $pssQuestions = [
 <div class="field-row">
 <span class="field-label">Gender / Usia</span>
 <span class="field-colon">:</span>
-<span class="field-value">{{ $ans["anak_{$ankIdx}_jenis_kelamin"] ?? '-' }} / {{ !empty($ans["anak_{$ankIdx}_usia"]) ? $ans["anak_{$ankIdx}_usia"] . ' tahun' : '-' }}</span>
+<span class="field-value">{{ $ans["anak_{$ankIdx}_jenis_kelamin"] ?? '-' }} / {{ !empty($ans["anak_{$ankIdx}_usia"]) ? $ans["anak_{$ankIdx}_usia"] : '-' }}</span>
 </div>
 <div class="field-row">
 <span class="field-label">Pendidikan / Pekerjaan</span>
@@ -1895,13 +1952,64 @@ $pssQuestions = [
 <span class="field-value">{{ implode(', ', array_filter([$ans['kelemahan_1'] ?? null, $ans['kelemahan_2'] ?? null, $ans['kelemahan_3'] ?? null])) ?: '-' }}</span>
 </div>
 <div class="field-row">
-<span class="field-label">Hobi / Minat Kegemaran</span>
+<span class="field-label">Pernah Tidak Naik Kelas</span>
 <span class="field-colon">:</span>
-<span class="field-value">{{ $ans['hobi'] ?? '-' }}</span>
+<span class="field-value">{{ $ans['tidak_naik_kelas_alasan'] ?? '-' }}</span>
 </div>
-<div class="text-paragraph">
-<span class="text-paragraph-label">Deskripsi Diri Bebas:</span>
-<p>{{ !empty($ans['deskripsi_diri_bebas']) ? $ans['deskripsi_diri_bebas'] : '-' }}</p>
+<div class="field-row">
+<span class="field-label">Mapel Nilai Tertinggi / Terendah</span>
+<span class="field-colon">:</span>
+<span class="field-value">{{ $ans['mapel_nilai_tertinggi'] ?? '-' }} / {{ $ans['mapel_nilai_terendah'] ?? '-' }}</span>
+</div>
+<div class="field-row">
+<span class="field-label">Mapel Disukai / Tidak Disukai</span>
+<span class="field-colon">:</span>
+<span class="field-value">{{ $ans['mata_pelajaran_disukai'] ?? '-' }} / {{ $ans['mata_pelajaran_tidak_disukai'] ?? '-' }}</span>
+</div>
+<div class="field-row">
+<span class="field-label">Gaya Belajar</span>
+<span class="field-colon">:</span>
+<span class="field-value">{{ $ans['gaya_belajar'] ?? '-' }}</span>
+</div>
+<div class="field-row">
+<span class="field-label">Kegiatan Disenangi / Tidak Disenangi</span>
+<span class="field-colon">:</span>
+<span class="field-value">{{ $ans['kegiatan_disenangi'] ?? ($ans['hobi'] ?? '-') }} / {{ $ans['kegiatan_tidak_disenangi'] ?? '-' }}</span>
+</div>
+<div class="field-row">
+<span class="field-label">Cita-Cita</span>
+<span class="field-colon">:</span>
+<span class="field-value">{{ $ans['cita_cita'] ?? '-' }}</span>
+</div>
+<div class="field-row">
+<span class="field-label">Usaha yang Telah Dilakukan</span>
+<span class="field-colon">:</span>
+<span class="field-value">{{ $ans['usaha_cita_cita'] ?? '-' }}</span>
+</div>
+<div class="field-row">
+<span class="field-label">Hal yang Akan Dilakukan</span>
+<span class="field-colon">:</span>
+<span class="field-value">{{ $ans['rencana_cita_cita'] ?? '-' }}</span>
+</div>
+<div class="field-row">
+<span class="field-label">Bidang Pekerjaan Disukai / Tidak Disukai</span>
+<span class="field-colon">:</span>
+<span class="field-value">{{ $ans['bidang_pekerjaan_disukai'] ?? '-' }} / {{ $ans['bidang_pekerjaan_tidak_disukai'] ?? '-' }}</span>
+</div>
+<div class="field-row">
+<span class="field-label">Disukai namun Kurang Mahir</span>
+<span class="field-colon">:</span>
+<span class="field-value">{{ $ans['aktivitas_disukai_kurang_mahir'] ?? '-' }}</span>
+</div>
+<div class="field-row">
+<span class="field-label">Tidak Disukai namun Cukup Mahir</span>
+<span class="field-colon">:</span>
+<span class="field-value">{{ $ans['aktivitas_tidak_disukai_cukup_mahir'] ?? '-' }}</span>
+</div>
+<div class="field-row">
+<span class="field-label">Deskripsi Diri Bebas</span>
+<span class="field-colon">:</span>
+<span class="field-value">{{ !empty($ans['deskripsi_diri_bebas']) ? $ans['deskripsi_diri_bebas'] : '-' }}</span>
 </div>
 
 {{-- ========================================================================= --}}
@@ -1917,11 +2025,6 @@ $pssQuestions = [
 <span class="field-label">Declaration Status</span>
 <span class="field-colon">:</span>
 <span class="field-value">{{ $ans['consent_agree'] ?? 'Agreed' }}</span>
-</div>
-<div class="field-row">
-<span class="field-label">Submission Timestamp</span>
-<span class="field-colon">:</span>
-<span class="field-value">{{ $clientForm->created_at ? $clientForm->created_at->format('d F Y, H:i:s') . ' WIB' : '-' }}</span>
 </div>
 <div class="field-row">
 <span class="field-label">Statement</span>
@@ -1944,7 +2047,7 @@ $pssQuestions = [
 <div class="field-row">
 <span class="field-label">Place and Date of Birth</span>
 <span class="field-colon">:</span>
-<span class="field-value">{{ $formatBirthPlaceDate(null, null, $ans['birth_place_date'] ?? null) }}</span>
+<span class="field-value">{{ $formatBirthPlaceDate($ans['birth_place'] ?? null, $ans['birth_date'] ?? null, $ans['birth_place_date'] ?? null) }}</span>
 </div>
 <div class="field-row">
 <span class="field-label">Order of Birth</span>
@@ -1993,7 +2096,12 @@ $pssQuestions = [
 <div class="field-row">
 <span class="field-label">Father's Full Name</span>
 <span class="field-colon">:</span>
-<span class="field-value">{{ $ans['father_name'] ?? '-' }} {{ !empty($ans['father_age']) ? '(' . $ans['father_age'] . ' years old)' : '' }}</span>
+<span class="field-value">{{ $ans['father_name'] ?? '-' }} {{ !empty($ans['father_age']) ? '(' . $ans['father_age'] . ')' : '' }}</span>
+</div>
+<div class="field-row">
+<span class="field-label">Father's Gender</span>
+<span class="field-colon">:</span>
+<span class="field-value">{{ $ans['father_gender'] ?? '-' }}</span>
 </div>
 <div class="field-row">
 <span class="field-label">Education & Occupation</span>
@@ -2004,7 +2112,12 @@ $pssQuestions = [
 <div class="field-row">
 <span class="field-label">Mother's Full Name</span>
 <span class="field-colon">:</span>
-<span class="field-value">{{ $ans['mother_name'] ?? '-' }} {{ !empty($ans['mother_age']) ? '(' . $ans['mother_age'] . ' years old)' : '' }}</span>
+<span class="field-value">{{ $ans['mother_name'] ?? '-' }} {{ !empty($ans['mother_age']) ? '(' . $ans['mother_age'] . ')' : '' }}</span>
+</div>
+<div class="field-row">
+<span class="field-label">Mother's Gender</span>
+<span class="field-colon">:</span>
+<span class="field-value">{{ $ans['mother_gender'] ?? '-' }}</span>
 </div>
 <div class="field-row">
 <span class="field-label">Education & Occupation</span>
@@ -2022,7 +2135,7 @@ $pssQuestions = [
 <div class="field-row">
 <span class="field-label">Gender / Age</span>
 <span class="field-colon">:</span>
-<span class="field-value">{{ $ans["sibling_{$sibIdx}_gender"] ?? '-' }} / {{ !empty($ans["sibling_{$sibIdx}_age"]) ? $ans["sibling_{$sibIdx}_age"] . ' years' : '-' }}</span>
+<span class="field-value">{{ $ans["sibling_{$sibIdx}_gender"] ?? '-' }} / {{ !empty($ans["sibling_{$sibIdx}_age"]) ? $ans["sibling_{$sibIdx}_age"] : '-' }}</span>
 </div>
 <div class="field-row">
 <span class="field-label">Education / Occupation</span>
@@ -2040,7 +2153,7 @@ $pssQuestions = [
 {{-- 4. FORMAL EDUCATION HISTORY --}}
 <div class="section-header">FORMAL EDUCATION HISTORY</div>
 @php $hasEduEn = false; @endphp
-@foreach(range(1, 4) as $eduIdx)
+@foreach(range(1, 5) as $eduIdx)
 
 @if(!empty($ans["school_{$eduIdx}_name"]))
 @php $hasEduEn = true; @endphp
@@ -2133,17 +2246,58 @@ $pssQuestions = [
 <span class="field-colon">:</span>
 <span class="field-value">{{ implode(', ', array_filter([$ans['weakness_1'] ?? null, $ans['weakness_2'] ?? null, $ans['weakness_3'] ?? null])) ?: '-' }}</span>
 </div>
-<div class="text-paragraph">
-<span class="text-paragraph-label">Life Highlights / History:</span>
-<p>{{ !empty($ans['life_highlights']) ? $ans['life_highlights'] : '-' }}</p>
+<div class="field-row">
+<span class="field-label">Life Highlights / History</span>
+<span class="field-colon">:</span>
+<span class="field-value">{{ !empty($ans['life_highlights']) ? $ans['life_highlights'] : '-' }}</span>
 </div>
 
 {{-- 9. OTHER INFORMATION --}}
 <div class="section-header">OTHER INFORMATION</div>
 <div class="field-row">
-<span class="field-label">Hobbies / Interests</span>
+<span class="field-label">Highest / Lowest Score Subject</span>
 <span class="field-colon">:</span>
-<span class="field-value">{{ $ans['hobbies'] ?? '-' }}</span>
+<span class="field-value">{{ $ans['highest_score_subject'] ?? '-' }} / {{ $ans['lowest_score_subject'] ?? '-' }}</span>
+</div>
+<div class="field-row">
+<span class="field-label">Favorite / Disliked Subject</span>
+<span class="field-colon">:</span>
+<span class="field-value">{{ $ans['favorite_subject'] ?? '-' }} / {{ $ans['disliked_subject'] ?? '-' }}</span>
+</div>
+<div class="field-row">
+<span class="field-label">Learning Style</span>
+<span class="field-colon">:</span>
+<span class="field-value">{{ $ans['learning_style'] ?? '-' }}</span>
+</div>
+<div class="field-row">
+<span class="field-label">Liked / Disliked Activities</span>
+<span class="field-colon">:</span>
+<span class="field-value">{{ $ans['liked_activities'] ?? ($ans['hobbies'] ?? '-') }} / {{ $ans['disliked_activities'] ?? '-' }}</span>
+</div>
+<div class="field-row">
+<span class="field-label">Dream Job</span>
+<span class="field-colon">:</span>
+<span class="field-value">{{ $ans['dream_job'] ?? '-' }}</span>
+</div>
+<div class="field-row">
+<span class="field-label">Done for Dream Job</span>
+<span class="field-colon">:</span>
+<span class="field-value">{{ $ans['dream_job_done'] ?? '-' }}</span>
+</div>
+<div class="field-row">
+<span class="field-label">Future Plan for Dream Job</span>
+<span class="field-colon">:</span>
+<span class="field-value">{{ $ans['dream_job_future'] ?? '-' }}</span>
+</div>
+<div class="field-row">
+<span class="field-label">Liked / Disliked Field of Work</span>
+<span class="field-colon">:</span>
+<span class="field-value">{{ $ans['liked_field'] ?? '-' }} / {{ $ans['disliked_field'] ?? '-' }}</span>
+</div>
+<div class="field-row">
+<span class="field-label">Liked (Unskilled) / Disliked (Skilled)</span>
+<span class="field-colon">:</span>
+<span class="field-value">{{ $ans['liked_unskilled_activity'] ?? '-' }} / {{ $ans['disliked_skilled_activity'] ?? '-' }}</span>
 </div>
 <div class="field-row">
 <span class="field-label">Serious Illness / Hospitalization</span>
@@ -2159,6 +2313,11 @@ $pssQuestions = [
 <span class="field-label">Traumatic Experience</span>
 <span class="field-colon">:</span>
 <span class="field-value">{{ $ans['traumatic_experience'] ?? '-' }}</span>
+</div>
+<div class="field-row">
+<span class="field-label">Self Description (1-2 Paragraphs)</span>
+<span class="field-colon">:</span>
+<span class="field-value">{{ !empty($ans['self_description_essay']) ? $ans['self_description_essay'] : ($ans['life_highlights'] ?? '-') }}</span>
 </div>
 @endif
 </div>

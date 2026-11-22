@@ -10,7 +10,6 @@
     search: '{{ addslashes(request('search', '')) }}',
     sort: '{{ request('sort', '') }}',
     direction: '{{ request('direction', 'desc') }}',
-    perPage: '{{ request('per_page', $perPage ?? 25) }}',
     loading: false,
     timer: null,
 
@@ -29,11 +28,6 @@
 
     clearSearch() {
         this.search = '';
-        this.fetchResults();
-    },
-
-    setPerPage(val) {
-        this.perPage = val;
         this.fetchResults();
     },
 
@@ -72,7 +66,6 @@
             if (this.search && this.search.trim() !== '') params.set('search', this.search.trim());
             if (this.sort) params.set('sort', this.sort);
             if (this.direction) params.set('direction', this.direction);
-            if (this.perPage) params.set('per_page', this.perPage);
 
             const queryString = params.toString();
             const url = '{{ route('clients.index') }}' + (queryString ? '?' + queryString : '');
@@ -306,7 +299,7 @@
                         @forelse($clients as $client)
                         <tr class="transition-colors duration-150">
                             <td class="text-center align-middle px-3 py-3.5 text-black font-medium">
-                                {{ $loop->iteration + ($clients->currentPage() - 1) * $clients->perPage() }}
+                                {{ $loop->iteration }}
                             </td>
                             <td class="text-left align-middle px-6 py-3.5">
                                 <a href="{{ route('clients.show', $client) }}" class="font-medium text-black hover-orange hover:text-orange transition block cursor-pointer">{{ $client->name }}</a>
@@ -360,118 +353,6 @@
                         @endforelse
                     </tbody>
                 </table>
-            </div>
-            {{-- Pagination & View Limit Footer --}}
-            @php
-                $currentPage = $clients->currentPage();
-                $lastPage = $clients->lastPage();
-                $total = $clients->total();
-                $delta = 2;
-
-                $range = [];
-                for ($i = max(2, $currentPage - $delta); $i <= min($lastPage - 1, $currentPage + $delta); $i++) {
-                    $range[] = $i;
-                }
-
-                $pageNumbers = [1];
-                if (!empty($range)) {
-                    if ($range[0] > 2) {
-                        $pageNumbers[] = '...';
-                    }
-                    foreach ($range as $p) {
-                        $pageNumbers[] = $p;
-                    }
-                    if (end($range) < $lastPage - 1) {
-                        $pageNumbers[] = '...';
-                    }
-                } elseif ($lastPage > 2) {
-                    $pageNumbers[] = '...';
-                }
-
-                if ($lastPage > 1) {
-                    $pageNumbers[] = $lastPage;
-                }
-            @endphp
-
-            <div class="px-6 py-4 border-t border-white/70 bg-white/35 relative flex flex-col md:flex-row items-center justify-between gap-4">
-                {{-- Left Side: Per-Page Selector --}}
-                <div class="flex items-center gap-2 text-xs text-black font-medium w-full md:w-auto justify-start">
-                    <span class="text-xs font-medium text-black">Tampilkan</span>
-                    <select
-                        @change="setPerPage($event.target.value)"
-                        class="px-2.5 py-1 text-xs rounded-lg border border-[#D9C2F0]/80 bg-white/80 text-black font-medium focus:outline-none focus:ring-2 focus:ring-purple-deep cursor-pointer">
-                        <option value="25" {{ ($perPage ?? 25) == 25 ? 'selected' : '' }}>25</option>
-                        <option value="50" {{ ($perPage ?? 25) == 50 ? 'selected' : '' }}>50</option>
-                        <option value="100" {{ ($perPage ?? 25) == 100 ? 'selected' : '' }}>100</option>
-                    </select>
-                    <span class="text-xs font-medium text-black">per hal.</span>
-                </div>
-
-                {{-- Center: Item Counter (Posisi tepat di tengah diantara per-page dan pagination) --}}
-                <div class="text-xs text-black font-medium text-center md:absolute md:left-1/2 md:-translate-x-1/2">
-                    Menampilkan
-                    <span class="font-medium text-black">{{ $clients->firstItem() ?? 0 }}</span>–<span class="font-medium text-black">{{ $clients->lastItem() ?? 0 }}</span>
-                    dari
-                    <span class="font-medium text-black">{{ $total }}</span> klien
-                </div>
-
-                {{-- Right Side: Numbered Pagination with Total Pages Indicator --}}
-                <div class="flex items-center gap-1.5 flex-wrap justify-center font-medium">
-                    {{-- Previous Page Button --}}
-                    @if ($clients->onFirstPage())
-                        <span class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[#EDE1FA] bg-gray-50 text-gray-400 text-xs font-medium cursor-not-allowed select-none" title="Halaman pertama">
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
-                            <span class="hidden md:inline">Prev</span>
-                        </span>
-                    @else
-                        <a href="{{ $clients->previousPageUrl() }}"
-                           @click.prevent="goToUrl('{{ $clients->previousPageUrl() }}')"
-                           class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[#EDE1FA] bg-white text-black hover:bg-gray-100 hover:border-gray-300 text-xs font-medium transition cursor-pointer select-none"
-                           title="Halaman sebelumnya">
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
-                            <span class="hidden md:inline">Prev</span>
-                        </a>
-                    @endif
-
-                    {{-- Page Numbers --}}
-                    @foreach ($pageNumbers as $p)
-                        @if ($p === '...')
-                            <span class="w-8 h-8 flex items-center justify-center text-xs text-gray-400 font-medium select-none">…</span>
-                        @elseif ($p == $currentPage)
-                            <span class="w-8 h-8 flex items-center justify-center rounded-lg bg-purple-deep text-white text-xs font-medium shadow-sm select-none" aria-current="page">
-                                {{ $p }}
-                            </span>
-                        @else
-                            <a href="{{ $clients->url($p) }}"
-                               @click.prevent="goToUrl('{{ $clients->url($p) }}')"
-                               class="w-8 h-8 flex items-center justify-center rounded-lg border border-[#EDE1FA] bg-white text-black hover:bg-gray-100 hover:border-gray-300 text-xs font-medium transition cursor-pointer select-none"
-                               title="Halaman {{ $p }}">
-                                {{ $p }}
-                            </a>
-                        @endif
-                    @endforeach
-
-                    {{-- Next Page Button --}}
-                    @if ($clients->hasMorePages())
-                        <a href="{{ $clients->nextPageUrl() }}"
-                           @click.prevent="goToUrl('{{ $clients->nextPageUrl() }}')"
-                           class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[#EDE1FA] bg-white text-black hover:bg-gray-100 hover:border-gray-300 text-xs font-medium transition cursor-pointer select-none"
-                           title="Halaman berikutnya">
-                            <span class="hidden md:inline">Next</span>
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg>
-                        </a>
-                    @else
-                        <span class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[#EDE1FA] bg-gray-50 text-gray-400 text-xs font-medium cursor-not-allowed select-none" title="Halaman terakhir">
-                            <span class="hidden md:inline">Next</span>
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg>
-                        </span>
-                    @endif
-
-                    {{-- Total Pages indicator badge --}}
-                    <span class="text-xs text-black font-medium ml-1.5 px-2.5 py-1 rounded-md bg-[#F7F5FB] border border-[#EDE1FA] whitespace-nowrap">
-                        Hal. <span class="font-medium text-black">{{ $currentPage }}</span> dari <span class="font-medium text-black">{{ $lastPage }}</span>
-                    </span>
-                </div>
             </div>
         </div>
     </div>

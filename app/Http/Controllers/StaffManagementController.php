@@ -32,16 +32,62 @@ class StaffManagementController extends Controller
             });
         }
 
-        $staffs = $query->paginate(15)->withQueryString();
+        $staffs = $query->get();
         $counselors = Counselor::where('status', 'active')->orderBy('name')->get();
 
-        // Hitung tugas aktif per user untuk ditampilkan di tabel
+        // Hitung tugas aktif per user secara batch (hindari N+1 query per baris)
+        $counselorIds = $staffs->where('role', 'psikolog')->pluck('counselor_id')->filter()->unique()->values();
+        $staffUserIds = $staffs->where('role', '!=', 'psikolog')->pluck('id')->values();
+
+        $counselingCounts = $counselorIds->isNotEmpty()
+            ? Booking::where('kategori', 'konseling')
+                ->whereNotIn('status', ['selesai', 'batal'])
+                ->whereIn('counselor_id', $counselorIds)
+                ->groupBy('counselor_id')
+                ->selectRaw('counselor_id, count(*) as total')
+                ->pluck('total', 'counselor_id')
+            : collect();
+
+        $psychotestCounselorCounts = $counselorIds->isNotEmpty()
+            ? BookingCandidate::whereIn('assigned_psikolog_id', $counselorIds)
+                ->where('attendance_status', '!=', 'absen')
+                ->whereNull('step_draft_hpp_at')
+                ->where(fn ($q) => $q->where('is_kilat', false)->orWhereNull('kilat_sent_at'))
+                ->whereHas('booking', fn ($q) => $q->where('kategori', 'psikotes')->where('status', '!=', 'batal'))
+                ->groupBy('assigned_psikolog_id')
+                ->selectRaw('assigned_psikolog_id, count(*) as total')
+                ->pluck('total', 'assigned_psikolog_id')
+            : collect();
+
+        $batchStaffCounts = $staffUserIds->isNotEmpty()
+            ? BookingAssignee::whereIn('user_id', $staffUserIds)
+                ->whereNull('batch_completed_at')
+                ->whereHas('booking', fn ($q) => $q->where('kategori', 'psikotes')->whereNotIn('status', ['selesai', 'batal']))
+                ->groupBy('user_id')
+                ->selectRaw('user_id, count(*) as total')
+                ->pluck('total', 'user_id')
+            : collect();
+
+        $editorStaffCounts = $staffUserIds->isNotEmpty()
+            ? BookingCandidate::whereIn('assigned_editor_id', $staffUserIds)
+                ->where('attendance_status', '!=', 'absen')
+                ->whereNull('step_editing_at')
+                ->where(fn ($q) => $q->where('is_kilat', false)->orWhereNull('kilat_sent_at'))
+                ->whereHas('booking', fn ($q) => $q->where('kategori', 'psikotes')->whereNotIn('status', ['selesai', 'batal']))
+                ->groupBy('assigned_editor_id')
+                ->selectRaw('assigned_editor_id, count(*) as total')
+                ->pluck('total', 'assigned_editor_id')
+            : collect();
+
         $taskCounts = [];
         foreach ($staffs as $u) {
             if ($u->isPsikolog()) {
-                $taskCounts[$u->id] = $u->counselor?->countActiveTasks() ?? 0;
+                $cId = $u->counselor_id;
+                $taskCounts[$u->id] = $cId
+                    ? ((int) ($counselingCounts[$cId] ?? 0) + (int) ($psychotestCounselorCounts[$cId] ?? 0))
+                    : 0;
             } else {
-                $taskCounts[$u->id] = $this->countActiveStaffTasks($u);
+                $taskCounts[$u->id] = (int) ($batchStaffCounts[$u->id] ?? 0) + (int) ($editorStaffCounts[$u->id] ?? 0);
             }
         }
 

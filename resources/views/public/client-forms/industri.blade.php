@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="id" class="h-full bg-[#FAF9FD]">
+<html lang="id" class="h-full bg-[#ECEFF4]">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
@@ -21,7 +21,7 @@
         html { font-size: 100% !important; }
         body { 
             font-family: 'Plus Jakarta Sans', 'Montserrat', sans-serif; 
-            background-color: #FAF9FD;
+            background-color: #ECEFF4;
             font-size: 16px;
         }
         [x-cloak] { display: none !important; }
@@ -37,13 +37,17 @@
             font-size: 0.9rem !important;
             line-height: 1.45 !important;
         }
+            textarea {
+            field-sizing: content;
+            min-height: 4.25rem;
+        }
     </style>
 </head>
 <body class="min-h-full flex flex-col text-slate-800 antialiased selection:bg-purple-deep selection:text-white pb-16 relative">
 
     {{-- Ambient UC PSC Brand Atmosphere --}}
     <div class="fixed inset-0 pointer-events-none -z-10 overflow-hidden">
-        <div class="absolute -top-40 left-1/2 -translate-x-1/2 w-[1000px] h-[450px] bg-gradient-to-b from-[#F3EAFB] via-[#FAF9FD]/80 to-transparent rounded-full blur-3xl opacity-90"></div>
+        <div class="absolute -top-40 left-1/2 -translate-x-1/2 w-[1000px] h-[450px] bg-gradient-to-b from-[#E5DCF2]/70 via-[#ECEFF4]/60 to-transparent rounded-full blur-3xl opacity-90"></div>
         <div class="absolute top-48 -right-24 w-96 h-96 bg-purple-200/20 rounded-full blur-3xl"></div>
         <div class="absolute top-96 -left-20 w-80 h-80 bg-blue-100/25 rounded-full blur-3xl"></div>
     </div>
@@ -55,6 +59,7 @@
         errors: {},
         draftSaved: false,
         hasRestoredDraft: false,
+        hasUserInput: false,
         formSubmitted: false,
         draftTimer: null,
         lastSavedTime: '',
@@ -71,6 +76,7 @@
         alamat_sekarang: @js(old('alamat_sekarang', '')),
         asal_kota: @js(old('asal_kota', '')),
         phone: @js(old('phone', '')),
+        email: @js(old('email', '')),
         agama: @js(old('agama', '')),
         suku_bangsa: @js(old('suku_bangsa', '')),
         status_perkawinan: @js(old('status_perkawinan', '')),
@@ -92,13 +98,13 @@
 
         // Halaman 4: Data Keluarga
         ayah_nama: @js(old('ayah_nama', '')),
-        ayah_jenis_kelamin: @js(old('ayah_jenis_kelamin', 'Laki-Laki')),
+        ayah_jenis_kelamin: @js(old('ayah_jenis_kelamin', '')),
         ayah_usia: @js(old('ayah_usia', '')),
         ayah_pendidikan: @js(old('ayah_pendidikan', '')),
         ayah_pekerjaan: @js(old('ayah_pekerjaan', '')),
 
         ibu_nama: @js(old('ibu_nama', '')),
-        ibu_jenis_kelamin: @js(old('ibu_jenis_kelamin', 'Perempuan')),
+        ibu_jenis_kelamin: @js(old('ibu_jenis_kelamin', '')),
         ibu_usia: @js(old('ibu_usia', '')),
         ibu_pendidikan: @js(old('ibu_pendidikan', '')),
         ibu_pekerjaan: @js(old('ibu_pekerjaan', '')),
@@ -289,31 +295,58 @@
         init() {
             @if(!session('error') && !$errors->any())
                 this.restoreDraft();
+            this.$nextTick(() => { this.syncDomToState(); });
+            @else
+                this.$nextTick(() => { this.refreshUserInputState(); });
             @endif
+            document.addEventListener('visibilitychange', () => {
+                if (document.visibilityState === 'hidden' && !this.formSubmitted && this.hasBeyondPageOneInput()) {
+                    this.saveDraft(true);
+                }
+            });
+            window.addEventListener('beforeunload', (e) => {
+                if (!this.formSubmitted && this.hasBeyondPageOneInput()) {
+                    this.saveDraft(true);
+                    e.preventDefault();
+                    e.returnValue = '';
+                }
+            });
         },
 
-        saveDraft() {
+        saveDraft(silent = false) {
             if (this.formSubmitted) return;
+            if (!this.hasBeyondPageOneInput()) {
+                this.hasUserInput = false;
+                this.hasRestoredDraft = false;
+                this.draftSaved = false;
+                try { localStorage.removeItem('ucpsc_draft_industri_gform_v2'); } catch (e) {}
+                return;
+            }
+            this.hasUserInput = true;
             const formEl = document.getElementById('industriUCPSCForm');
             if (!formEl) return;
+            this.syncDomToState();
 
             const draft = {};
             const formData = new FormData(formEl);
             for (const [key, value] of formData.entries()) {
-                if (key === '_token') continue;
+                if (key === '_token' || key === 'website_url') continue;
                 draft[key] = value;
             }
 
             draft['_saved_page'] = this.page;
             draft['_saved_at'] = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+            draft['_has_user_input'] = true;
 
             try {
                 localStorage.setItem('ucpsc_draft_industri_gform_v2', JSON.stringify(draft));
-                this.draftSaved = true;
                 this.hasRestoredDraft = true;
                 this.lastSavedTime = draft['_saved_at'];
-                clearTimeout(this.draftTimer);
-                this.draftTimer = setTimeout(() => { this.draftSaved = false; }, 3000);
+                if (!silent) {
+                    this.draftSaved = true;
+                    clearTimeout(this.draftTimer);
+                    this.draftTimer = setTimeout(() => { this.draftSaved = false; }, 3000);
+                }
             } catch (err) {}
         },
 
@@ -325,18 +358,79 @@
                 if (!draft || typeof draft !== 'object') return;
 
                 const keys = Object.keys(draft).filter(k => !k.startsWith('_'));
+                if (keys.length === 0) return;
+
+                if (!this.hasBeyondPageOneInput(draft)) {
+                    try { localStorage.removeItem('ucpsc_draft_industri_gform_v2'); } catch (e) {}
+                    return;
+                }
+
                 keys.forEach(key => {
-                    if (this.hasOwnProperty(key)) {
-                        this[key] = draft[key];
+                    if ((key in this && typeof this[key] !== 'function') && draft[key] !== undefined && draft[key] !== null) {
+                        this[key] = String(draft[key]);
                     }
+                });
+
+                this.$nextTick(() => {
+                    const formEl = document.getElementById('industriUCPSCForm');
+                    keys.forEach(key => {
+                        if ((key in this && typeof this[key] !== 'function') && draft[key] !== undefined && draft[key] !== null) {
+                            this[key] = String(draft[key]);
+                        }
+                        if (formEl) {
+                            const field = formEl.elements[key];
+                            if (field && !(field instanceof RadioNodeList) && field.type !== 'radio') {
+                                field.value = draft[key];
+                            }
+                        }
+                    });
                 });
 
                 if (draft._saved_page && draft._saved_page >= 1 && draft._saved_page <= this.totalPages) {
                     this.page = draft._saved_page;
                 }
+                this.hasUserInput = true;
                 this.hasRestoredDraft = true;
                 this.lastSavedTime = draft._saved_at || '';
             } catch (err) {}
+        },
+
+
+        hasBeyondPageOneInput(sourceObj = null) {
+            const defaults = {};
+            if (sourceObj && typeof sourceObj === 'object') {
+                return Object.keys(sourceObj).some(k => {
+                    if (k.startsWith('_') || k === 'consent_agree' || k === 'website_url') return false;
+                    const v = String(sourceObj[k] ?? '').trim();
+                    return v !== '' && defaults[k] !== v;
+                });
+            }
+            const formEl = document.getElementById('industriUCPSCForm');
+            if (!formEl) return false;
+            const formData = new FormData(formEl);
+            for (const [k, value] of formData.entries()) {
+                if (k === '_token' || k === 'website_url' || k === 'consent_agree') continue;
+                const v = String(value ?? '').trim();
+                if (v !== '' && defaults[k] !== v) return true;
+            }
+            for (const el of formEl.elements) {
+                const k = el && el.name;
+                if (!k || k === '_token' || k === 'website_url' || k === 'consent_agree') continue;
+                if (k in this && typeof this[k] !== 'function') {
+                    const v = String(this[k] ?? '').trim();
+                    if (v !== '' && defaults[k] !== v) return true;
+                }
+            }
+            return false;
+        },
+
+        refreshUserInputState() {
+            this.hasUserInput = this.hasBeyondPageOneInput();
+            if (!this.hasUserInput) {
+                this.draftSaved = false;
+                this.hasRestoredDraft = false;
+                try { localStorage.removeItem('ucpsc_draft_industri_gform_v2'); } catch (e) {}
+            }
         },
 
         clearDraftOnSubmit() {
@@ -344,7 +438,23 @@
             try { localStorage.removeItem('ucpsc_draft_industri_gform_v2'); } catch (e) {}
         },
 
+        syncDomToState() {
+            const formEl = document.getElementById('industriUCPSCForm');
+            if (!formEl) return;
+            const formData = new FormData(formEl);
+            for (const [key, value] of formData.entries()) {
+                if (key === '_token' || key === 'website_url') continue;
+                if (key in this && typeof this[key] !== 'function') {
+                    const domVal = String(value ?? '');
+                    if (domVal !== '' && String(this[key] ?? '').trim() === '') {
+                        this[key] = domVal;
+                    }
+                }
+            }
+        },
+
         validateCurrentPage() {
+            this.syncDomToState();
             this.errors = {};
 
             if (this.page === 1) {
@@ -359,8 +469,15 @@
                 if (!this.tempat_lahir.trim()) this.errors['tempat_lahir'] = 'Tempat lahir wajib diisi';
                 if (!this.tanggal_lahir) this.errors['tanggal_lahir'] = 'Tanggal lahir wajib diisi';
                 if (!this.urutan_kelahiran.trim()) this.errors['urutan_kelahiran'] = 'Pertanyaan ini wajib diisi';
+                if (!this.alamat_sekarang.trim()) this.errors['alamat_sekarang'] = 'Pertanyaan ini wajib diisi';
                 if (!this.asal_kota.trim()) this.errors['asal_kota'] = 'Pertanyaan ini wajib diisi';
                 if (!this.phone.trim()) this.errors['phone'] = 'Pertanyaan ini wajib diisi';
+                if (!this.email.trim()) {
+                    this.errors['email'] = 'Alamat email aktif wajib diisi';
+                } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(this.email.trim())) {
+                    this.errors['email'] = 'Format alamat email tidak valid';
+                }
+                if (!this.agama.trim()) this.errors['agama'] = 'Pertanyaan ini wajib diisi';
                 if (!this.suku_bangsa.trim()) this.errors['suku_bangsa'] = 'Pertanyaan ini wajib diisi';
                 if (!this.status_perkawinan) this.errors['status_perkawinan'] = 'Pertanyaan ini wajib diisi';
                 if (!this.pendidikan_terakhir) this.errors['pendidikan_terakhir'] = 'Pertanyaan ini wajib diisi';
@@ -419,48 +536,32 @@
     }">
         <div class="max-w-3xl mx-auto space-y-4">
 
-            {{-- Progress Header Bar --}}
-            <div class="bg-white rounded-xl p-4 border border-[#EDE1FA] shadow-xs flex items-center justify-between gap-4">
-                <div class="flex items-center gap-2">
-                    <span class="text-xs font-bold uppercase tracking-wider text-purple-deep">Formulir Riwayat Hidup - Industri</span>
-                    <span class="text-xs text-slate-400">&bull;</span>
-                    <span class="text-xs font-semibold text-slate-600" x-text="'Halaman ' + page + ' dari ' + totalPages"></span>
-                </div>
-                <div class="flex items-center gap-3">
-                    <span x-show="draftSaved" x-transition class="text-xs font-medium text-emerald-600 flex items-center gap-1">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
-                        <span>Draf tersimpan</span>
-                    </span>
-                    <div class="w-24 sm:w-36 bg-slate-100 rounded-full h-2 overflow-hidden border border-slate-200">
-                        <div class="bg-purple-deep h-full rounded-full transition-all duration-300" :style="'width: ' + ((page / totalPages) * 100) + '%'"></div>
-                    </div>
-                </div>
-            </div>
+            @include('public.client-forms.partials.progress-bar', ['formTitle' => 'Formulir Riwayat Hidup - Industri'])
+
+            @include('public.client-forms.partials.server-errors')
 
             {{-- FORM START --}}
             <form action="{{ route('public.client-form.industri.store') }}" 
                   method="POST" 
                   id="industriUCPSCForm" 
-                  @input.debounce.400ms="saveDraft()" 
-                  @change="saveDraft()"
+                  novalidate 
+                  @input="refreshUserInputState()"
+                  @input.debounce.300ms="saveDraft()" 
+                  @change="refreshUserInputState(); saveDraft()"
                   @submit="if(!validateCurrentPage()){ $event.preventDefault(); } else { clearDraftOnSubmit(); }">
                 @csrf
+                <div class="hidden" aria-hidden="true">
+                    <input type="text" name="website_url" tabindex="-1" autocomplete="off" value="">
+                </div>
 
                 {{-- ============================================================== --}}
                 {{-- HALAMAN 1 DARI 10: PERNYATAAN KEJUJURAN                        --}}
                 {{-- ============================================================== --}}
                 <div x-show="page === 1" class="space-y-4">
-                    <div class="bg-gradient-to-r from-purple-deep via-[#4A2F85] to-purple-light rounded-xl p-6 sm:p-8 text-white shadow-md relative overflow-hidden">
-                        <div class="relative z-10 space-y-2">
-                            <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight">Formulir Riwayat Hidup - Industri</h1>
-                            <p class="text-white/90 text-sm sm:text-base leading-relaxed">
-                                Formulir ini digunakan untuk asesmen psikologis seleksi, rekrutmen, dan pemetaan kompetensi kerja UC Psychological Service Center.
-                            </p>
-                            <div class="pt-3 border-t border-white/20 text-xs sm:text-sm text-rose-200 font-medium">
-                                * Menunjukkan pertanyaan yang wajib diisi
-                            </div>
-                        </div>
-                    </div>
+                    @include('public.client-forms.partials.hero-card', [
+                        'title' => 'Formulir Riwayat Hidup - Industri',
+                        'description' => 'Formulir Riwayat Hidup ini digunakan untuk memberikan informasi lengkap tentang diri Anda. Segala data yang Anda berikan dalam Formulir Riwayat Hidup ini akan terjamin kerahasiaannya dan hanya akan digunakan untuk keperluan psikotes semata.',
+                    ])
 
                     <div id="card_consent_agree" class="bg-white rounded-xl border shadow-xs p-6 space-y-4 transition"
                          :class="errors['consent_agree'] ? 'border-rose-400 bg-rose-50/20' : 'border-[#EDE1FA]'">
@@ -496,10 +597,13 @@
                 {{-- HALAMAN 2 DARI 10: DATA DIRI                                   --}}
                 {{-- ============================================================== --}}
                 <div x-show="page === 2" x-cloak class="space-y-4">
-                    <div class="bg-white rounded-xl border border-[#EDE1FA] shadow-xs p-6">
-                        <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900">Data Diri</h2>
-                        <p class="text-xs sm:text-sm text-slate-500 mt-1">Identitas diri peserta asesmen secara lengkap.</p>
-                    </div>
+                    <div class="bg-gradient-to-r from-purple-deep via-[#4A2F85] to-purple-light rounded-2xl p-6 text-white shadow-md relative overflow-hidden">
+    <div class="absolute -right-8 -bottom-8 w-36 h-36 bg-white/10 rounded-full blur-2xl pointer-events-none"></div>
+    <div class="relative z-10 space-y-1.5">
+<h2 class="text-xl sm:text-2xl font-extrabold text-white">Data Diri</h2>
+                        <p class="text-xs sm:text-sm text-white/90 mt-1">Identitas diri peserta asesmen secara lengkap.</p>
+    </div>
+</div>
 
                     {{-- 1. Nama Lengkap --}}
                     <div id="card_nama_lengkap" class="bg-white rounded-xl border shadow-xs p-5 space-y-2 transition" :class="errors['nama_lengkap'] ? 'border-rose-400 bg-rose-50/20' : 'border-[#EDE1FA]'">
@@ -509,20 +613,14 @@
                     </div>
 
                     {{-- 2. Jenis Kelamin --}}
-                    <div id="card_jenis_kelamin" class="bg-white rounded-xl border shadow-xs p-5 space-y-3 transition" :class="errors['jenis_kelamin'] ? 'border-rose-400 bg-rose-50/20' : 'border-[#EDE1FA]'">
+                    <div id="card_jenis_kelamin" class="bg-white rounded-xl border shadow-xs p-5 space-y-2 transition" :class="errors['jenis_kelamin'] ? 'border-rose-400 bg-rose-50/20' : 'border-[#EDE1FA]'">
                         <label class="block text-sm font-bold text-slate-900">Jenis Kelamin <span class="text-rose-500">*</span></label>
-                        <div class="grid grid-cols-2 gap-3">
-                            <label class="p-3 rounded-lg border-2 transition cursor-pointer font-semibold text-sm flex items-center justify-center gap-2"
-                                   :class="jenis_kelamin === 'Laki-Laki' ? 'border-purple-deep bg-[#F3EAFB] text-purple-deep ring-2 ring-purple-deep/15' : 'border-[#EDE1FA] text-slate-700 hover:bg-[#FAF9FD]'">
-                                <input type="radio" name="jenis_kelamin" value="Laki-Laki" x-model="jenis_kelamin" @change="delete errors['jenis_kelamin']" class="w-4 h-4 text-purple-deep">
-                                <span>Laki-Laki</span>
-                            </label>
-                            <label class="p-3 rounded-lg border-2 transition cursor-pointer font-semibold text-sm flex items-center justify-center gap-2"
-                                   :class="jenis_kelamin === 'Perempuan' ? 'border-purple-deep bg-[#F3EAFB] text-purple-deep ring-2 ring-purple-deep/15' : 'border-[#EDE1FA] text-slate-700 hover:bg-[#FAF9FD]'">
-                                <input type="radio" name="jenis_kelamin" value="Perempuan" x-model="jenis_kelamin" @change="delete errors['jenis_kelamin']" class="w-4 h-4 text-purple-deep">
-                                <span>Perempuan</span>
-                            </label>
-                        </div>
+                        <select name="jenis_kelamin" x-model="jenis_kelamin" @change="delete errors['jenis_kelamin']" class="w-full px-4 py-2.5 rounded-lg border border-[#E4D2F5] focus:border-purple-deep focus:ring-4 focus:ring-purple-deep/10 text-sm outline-none transition bg-[#FAF9FD]/40 focus:bg-white">
+                            <option value="">-- Pilih Jenis Kelamin --</option>
+                            @foreach(config('form_options.id.gender') as $opt)
+                                <option value="{{ $opt }}">{{ $opt }}</option>
+                            @endforeach
+                        </select>
                         <template x-if="errors['jenis_kelamin']"><p class="text-xs text-rose-600 font-medium" x-text="errors['jenis_kelamin']"></p></template>
                     </div>
 
@@ -542,7 +640,7 @@
                                     <p class="text-xs text-rose-600 font-medium mt-1" x-text="errors['tempat_lahir']"></p>
                                 </template>
                             </div>
-                            <div>
+                            <div id="card_tanggal_lahir">
                                 <span class="block text-xs text-slate-500 mb-1">Tanggal Lahir</span>
                                 <input type="date" name="tanggal_lahir" x-model="tanggal_lahir" @change="delete errors['tanggal_lahir']"
                                        class="w-full px-4 py-2.5 rounded-lg border border-[#E4D2F5] focus:border-purple-deep focus:ring-4 focus:ring-purple-deep/10 text-sm outline-none transition bg-[#FAF9FD]/40 focus:bg-white">
@@ -562,9 +660,10 @@
                     </div>
 
                     {{-- 5. Alamat Sekarang --}}
-                    <div id="card_alamat_sekarang" class="bg-white rounded-xl border border-[#EDE1FA] shadow-xs p-5 space-y-2 transition">
-                        <label class="block text-sm font-bold text-slate-900">Alamat Sekarang <span class="text-xs font-normal text-slate-400">(Opsional)</span></label>
-                        <textarea name="alamat_sekarang" rows="3" x-model="alamat_sekarang" placeholder="Alamat domisili tempat tinggal saat ini..." class="w-full px-4 py-2.5 rounded-lg border border-[#E4D2F5] focus:border-purple-deep focus:ring-4 focus:ring-purple-deep/10 text-sm outline-none transition bg-[#FAF9FD]/40 focus:bg-white"></textarea>
+                    <div id="card_alamat_sekarang" class="bg-white rounded-xl border shadow-xs p-5 space-y-2 transition" :class="errors['alamat_sekarang'] ? 'border-rose-400 bg-rose-50/20' : 'border-[#EDE1FA]'">
+                        <label class="block text-sm font-bold text-slate-900">Alamat Sekarang <span class="text-rose-500">*</span></label>
+                        <textarea name="alamat_sekarang" rows="3" x-model="alamat_sekarang" @input="delete errors['alamat_sekarang']" placeholder="Alamat domisili tempat tinggal saat ini..." class="w-full px-4 py-2.5 rounded-lg border border-[#E4D2F5] focus:border-purple-deep focus:ring-4 focus:ring-purple-deep/10 text-sm outline-none transition bg-[#FAF9FD]/40 focus:bg-white"></textarea>
+                        <template x-if="errors['alamat_sekarang']"><p class="text-xs text-rose-600 font-medium" x-text="errors['alamat_sekarang']"></p></template>
                     </div>
 
                     {{-- 6. Asal Kota --}}
@@ -574,17 +673,30 @@
                         <template x-if="errors['asal_kota']"><p class="text-xs text-rose-600 font-medium" x-text="errors['asal_kota']"></p></template>
                     </div>
 
-                    {{-- 7. No. Telepon --}}
+                    {{-- 7. No. Telp/HP --}}
                     <div id="card_phone" class="bg-white rounded-xl border shadow-xs p-5 space-y-2 transition" :class="errors['phone'] ? 'border-rose-400 bg-rose-50/20' : 'border-[#EDE1FA]'">
-                        <label class="block text-sm font-bold text-slate-900">No. Telepon <span class="text-rose-500">*</span></label>
+                        <label class="block text-sm font-bold text-slate-900">No. Telp/HP <span class="text-rose-500">*</span></label>
                         <input type="tel" name="phone" x-model="phone" inputmode="numeric" pattern="[0-9]+" title="Hanya boleh diisi angka (0-9)" @input="phone = $el.value.replace(/[^0-9]/g, ''); $el.value = phone; delete errors['phone']" @keydown="if (!/[0-9]/.test($event.key) && !['Backspace', 'Delete', 'ArrowLeft', 'ArrowRight', 'Tab', 'Home', 'End', 'Enter'].includes($event.key) && !$event.ctrlKey && !$event.metaKey) $event.preventDefault()" placeholder="Contoh: 081234567890" class="w-full px-4 py-2.5 rounded-lg border border-[#E4D2F5] focus:border-purple-deep focus:ring-4 focus:ring-purple-deep/10 text-sm outline-none transition bg-[#FAF9FD]/40 focus:bg-white">
                         <template x-if="errors['phone']"><p class="text-xs text-rose-600 font-medium" x-text="errors['phone']"></p></template>
                     </div>
 
+                    {{-- 7b. Alamat Email Aktif --}}
+                    <div id="card_email" class="bg-white rounded-xl border shadow-xs p-5 space-y-2 transition" :class="errors['email'] ? 'border-rose-400 bg-rose-50/20' : 'border-[#EDE1FA]'">
+                        <label class="block text-sm font-bold text-slate-900">Alamat Email Aktif <span class="text-rose-500">*</span></label>
+                        <input type="email" name="email" x-model="email" @input="delete errors['email']" placeholder="nama@email.com" class="w-full px-4 py-2.5 rounded-lg border border-[#E4D2F5] focus:border-purple-deep focus:ring-4 focus:ring-purple-deep/10 text-sm outline-none transition bg-[#FAF9FD]/40 focus:bg-white">
+                        <template x-if="errors['email']"><p class="text-xs text-rose-600 font-medium" x-text="errors['email']"></p></template>
+                    </div>
+
                     {{-- 8. Agama/Kepercayaan --}}
-                    <div id="card_agama" class="bg-white rounded-xl border border-[#EDE1FA] shadow-xs p-5 space-y-2 transition">
-                        <label class="block text-sm font-bold text-slate-900">Agama/Kepercayaan <span class="text-xs font-normal text-slate-400">(Opsional)</span></label>
-                        <input type="text" name="agama" x-model="agama" placeholder="Contoh: Islam / Kristen / Katolik / Hindu / Buddha / Khonghucu" class="w-full px-4 py-2.5 rounded-lg border border-[#E4D2F5] focus:border-purple-deep focus:ring-4 focus:ring-purple-deep/10 text-sm outline-none transition bg-[#FAF9FD]/40 focus:bg-white">
+                    <div id="card_agama" class="bg-white rounded-xl border shadow-xs p-5 space-y-2 transition" :class="errors['agama'] ? 'border-rose-400 bg-rose-50/20' : 'border-[#EDE1FA]'">
+                        <label class="block text-sm font-bold text-slate-900">Agama/Kepercayaan <span class="text-rose-500">*</span></label>
+                        <select name="agama" x-model="agama" @change="delete errors['agama']" class="w-full px-4 py-2.5 rounded-lg border border-[#E4D2F5] focus:border-purple-deep focus:ring-4 focus:ring-purple-deep/10 text-sm outline-none transition bg-[#FAF9FD]/40 focus:bg-white">
+                            <option value="">-- Pilih Agama / Kepercayaan --</option>
+                            @foreach(config('form_options.id.religion') as $opt)
+                                <option value="{{ $opt }}">{{ $opt }}</option>
+                            @endforeach
+                        </select>
+                        <template x-if="errors['agama']"><p class="text-xs text-rose-600 font-medium" x-text="errors['agama']"></p></template>
                     </div>
 
                     {{-- 9. Suku Bangsa --}}
@@ -595,32 +707,26 @@
                     </div>
 
                     {{-- 10. Status Perkawinan --}}
-                    <div id="card_status_perkawinan" class="bg-white rounded-xl border shadow-xs p-5 space-y-3 transition" :class="errors['status_perkawinan'] ? 'border-rose-400 bg-rose-50/20' : 'border-[#EDE1FA]'">
+                    <div id="card_status_perkawinan" class="bg-white rounded-xl border shadow-xs p-5 space-y-2 transition" :class="errors['status_perkawinan'] ? 'border-rose-400 bg-rose-50/20' : 'border-[#EDE1FA]'">
                         <label class="block text-sm font-bold text-slate-900">Status Perkawinan <span class="text-rose-500">*</span></label>
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                            @foreach(['Belum Menikah', 'Menikah', 'Bercerai', 'Pasangan Meninggal'] as $st)
-                            <label class="p-3 rounded-lg border-2 transition cursor-pointer font-semibold text-sm flex items-center gap-3"
-                                   :class="status_perkawinan === '{{ $st }}' ? 'border-purple-deep bg-[#F3EAFB] text-purple-deep ring-2 ring-purple-deep/15' : 'border-[#EDE1FA] text-slate-700 hover:bg-[#FAF9FD]'">
-                                <input type="radio" name="status_perkawinan" value="{{ $st }}" x-model="status_perkawinan" @change="delete errors['status_perkawinan']" class="w-4 h-4 text-purple-deep">
-                                <span>{{ $st }}</span>
-                            </label>
+                        <select name="status_perkawinan" x-model="status_perkawinan" @change="delete errors['status_perkawinan']" class="w-full px-4 py-2.5 rounded-lg border border-[#E4D2F5] focus:border-purple-deep focus:ring-4 focus:ring-purple-deep/10 text-sm outline-none transition bg-[#FAF9FD]/40 focus:bg-white">
+                            <option value="">-- Pilih Status Perkawinan --</option>
+                            @foreach(config('form_options.id.marital_status') as $opt)
+                                <option value="{{ $opt }}">{{ $opt }}</option>
                             @endforeach
-                        </div>
+                        </select>
                         <template x-if="errors['status_perkawinan']"><p class="text-xs text-rose-600 font-medium" x-text="errors['status_perkawinan']"></p></template>
                     </div>
 
                     {{-- 11. Pendidikan Terakhir --}}
-                    <div id="card_pendidikan_terakhir" class="bg-white rounded-xl border shadow-xs p-5 space-y-3 transition" :class="errors['pendidikan_terakhir'] ? 'border-rose-400 bg-rose-50/20' : 'border-[#EDE1FA]'">
+                    <div id="card_pendidikan_terakhir" class="bg-white rounded-xl border shadow-xs p-5 space-y-2 transition" :class="errors['pendidikan_terakhir'] ? 'border-rose-400 bg-rose-50/20' : 'border-[#EDE1FA]'">
                         <label class="block text-sm font-bold text-slate-900">Pendidikan Terakhir <span class="text-rose-500">*</span></label>
-                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                            @foreach(['SMA', 'SMK', 'D3', 'D4', 'S1', 'S2', 'S3'] as $pend)
-                            <label class="p-3 rounded-lg border-2 transition cursor-pointer font-semibold text-sm flex items-center justify-center gap-2"
-                                   :class="pendidikan_terakhir === '{{ $pend }}' ? 'border-purple-deep bg-[#F3EAFB] text-purple-deep ring-2 ring-purple-deep/15' : 'border-[#EDE1FA] text-slate-700 hover:bg-[#FAF9FD]'">
-                                <input type="radio" name="pendidikan_terakhir" value="{{ $pend }}" x-model="pendidikan_terakhir" @change="delete errors['pendidikan_terakhir']" class="w-4 h-4 text-purple-deep">
-                                <span>{{ $pend }}</span>
-                            </label>
+                        <select name="pendidikan_terakhir" x-model="pendidikan_terakhir" @change="delete errors['pendidikan_terakhir']" class="w-full px-4 py-2.5 rounded-lg border border-[#E4D2F5] focus:border-purple-deep focus:ring-4 focus:ring-purple-deep/10 text-sm outline-none transition bg-[#FAF9FD]/40 focus:bg-white">
+                            <option value="">-- Pilih Pendidikan Terakhir --</option>
+                            @foreach(config('form_options.id.education_industri') as $opt)
+                                <option value="{{ $opt }}">{{ $opt }}</option>
                             @endforeach
-                        </div>
+                        </select>
                         <template x-if="errors['pendidikan_terakhir']"><p class="text-xs text-rose-600 font-medium" x-text="errors['pendidikan_terakhir']"></p></template>
                     </div>
 
@@ -639,7 +745,7 @@
 
                     {{-- Navigasi --}}
                     <div class="flex items-center justify-between pt-3">
-                        <button type="button" @click="prevPage()" class="px-5 py-3 rounded-lg border border-[#EDE1FA] bg-white hover:bg-slate-50 text-slate-700 font-semibold text-sm transition">Kembali</button>
+                        <button type="button" @click="prevPage()" class="px-5 py-3 rounded-lg border border-[#D9C2F0] bg-white hover:bg-purple-50 text-purple-deep font-semibold text-sm transition cursor-pointer">Kembali</button>
                         <button type="button" @click="nextPage()" class="px-5 py-3 rounded-lg bg-purple-deep hover:bg-[#3D1D66] text-white font-semibold text-sm shadow-md transition flex items-center gap-2">
                             <span>Berikutnya</span>
                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
@@ -651,12 +757,17 @@
                 {{-- HALAMAN 3 DARI 10: KUESIONER STRES (PSS-10)                   --}}
                 {{-- ============================================================== --}}
                 <div x-show="page === 3" x-cloak class="space-y-4">
-                    <div class="bg-white rounded-xl border border-[#EDE1FA] shadow-xs p-6 space-y-2">
-                        <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900">Kuesioner Stres (PSS-10)</h2>
-                        <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                    <div class="bg-gradient-to-r from-purple-deep via-[#4A2F85] to-purple-light rounded-2xl p-6 text-white shadow-md relative overflow-hidden">
+    <div class="absolute -right-8 -bottom-8 w-36 h-36 bg-white/10 rounded-full blur-2xl pointer-events-none"></div>
+    <div class="relative z-10 space-y-1.5">
+<h2 class="text-xl sm:text-2xl font-extrabold text-white">Kuisioner Singkat</h2>
+                        <p class="text-xs sm:text-sm text-white/90 leading-relaxed">
                             Kuesioner ini bertujuan untuk mengetahui bagaimana Anda merasakan dan menghadapi situasi selama proses pencarian kerja dalam sebulan terakhir. Tidak ada jawaban benar atau salah. Harap menjawab dengan jujur sesuai apa yang Anda alami.
                         </p>
-                        <div class="p-3 bg-purple-50 rounded-lg border border-purple-100 text-xs text-purple-900 mt-2 space-y-1">
+                        <p class="text-xs sm:text-sm text-white/90 leading-relaxed">
+                            Beri tanda pada satu jawaban untuk setiap pernyataan, sesuai dengan seberapa sering Anda merasakan hal tersebut dalam 30 hari terakhir.
+                        </p>
+                        <div class="p-3 bg-white/15 rounded-lg border border-white/25 text-xs text-white mt-2 space-y-1">
                             <p class="font-bold">Skala jawaban:</p>
                             <div class="grid grid-cols-2 sm:grid-cols-5 gap-1.5 pt-1">
                                 <span><strong>0</strong> = Tidak Pernah</span>
@@ -666,7 +777,8 @@
                                 <span><strong>4</strong> = Sangat Sering</span>
                             </div>
                         </div>
-                    </div>
+    </div>
+</div>
 
                     @php
                     $pssQuestions = [
@@ -701,7 +813,7 @@
 
                     {{-- Navigasi --}}
                     <div class="flex items-center justify-between pt-3">
-                        <button type="button" @click="prevPage()" class="px-5 py-3 rounded-lg border border-[#EDE1FA] bg-white hover:bg-slate-50 text-slate-700 font-semibold text-sm transition">Kembali</button>
+                        <button type="button" @click="prevPage()" class="px-5 py-3 rounded-lg border border-[#D9C2F0] bg-white hover:bg-purple-50 text-purple-deep font-semibold text-sm transition cursor-pointer">Kembali</button>
                         <button type="button" @click="nextPage()" class="px-5 py-3 rounded-lg bg-purple-deep hover:bg-[#3D1D66] text-white font-semibold text-sm shadow-md transition flex items-center gap-2">
                             <span>Berikutnya</span>
                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
@@ -713,10 +825,13 @@
                 {{-- HALAMAN 4 DARI 10: DATA KELUARGA                               --}}
                 {{-- ============================================================== --}}
                 <div x-show="page === 4" x-cloak class="space-y-4">
-                    <div class="bg-white rounded-xl border border-[#EDE1FA] shadow-xs p-6">
-                        <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900">Data Keluarga</h2>
-                        <p class="text-xs sm:text-sm text-slate-500 mt-1">Informasi latar belakang keluarga (orang tua, pasangan, saudara, dan anak).</p>
-                    </div>
+                    <div class="bg-gradient-to-r from-purple-deep via-[#4A2F85] to-purple-light rounded-2xl p-6 text-white shadow-md relative overflow-hidden">
+    <div class="absolute -right-8 -bottom-8 w-36 h-36 bg-white/10 rounded-full blur-2xl pointer-events-none"></div>
+    <div class="relative z-10 space-y-1.5">
+<h2 class="text-xl sm:text-2xl font-extrabold text-white">Data Keluarga</h2>
+                        <p class="text-xs sm:text-sm text-white/90 mt-1">Informasi latar belakang keluarga (orang tua, pasangan, saudara, dan anak).</p>
+    </div>
+</div>
 
                     {{-- 1. Ayah --}}
                     <div class="bg-white rounded-xl border border-[#EDE1FA] shadow-xs p-5 space-y-4">
@@ -725,12 +840,21 @@
                             <div><label class="block text-xs font-bold text-slate-700 mb-1">Nama Ayah</label><input type="text" name="ayah_nama" x-model="ayah_nama" placeholder="Nama ayah" class="w-full px-3.5 py-2 rounded-lg border border-[#E4D2F5] text-sm"></div>
                             <div><label class="block text-xs font-bold text-slate-700 mb-1">Jenis Kelamin Ayah</label>
                                 <select name="ayah_jenis_kelamin" x-model="ayah_jenis_kelamin" class="w-full px-3.5 py-2 rounded-lg border border-[#E4D2F5] text-sm bg-white">
-                                    <option value="Laki-Laki">Laki-Laki</option>
-                                    <option value="Perempuan">Perempuan</option>
+                                    <option value="">-- Pilih --</option>
+                                    @foreach(config('form_options.id.gender') as $opt)
+                                        <option value="{{ $opt }}">{{ $opt }}</option>
+                                    @endforeach
                                 </select>
                             </div>
                             <div><label class="block text-xs font-bold text-slate-700 mb-1">Usia Ayah</label><input type="text" name="ayah_usia" x-model="ayah_usia" placeholder="Contoh: 58 Tahun" class="w-full px-3.5 py-2 rounded-lg border border-[#E4D2F5] text-sm"></div>
-                            <div><label class="block text-xs font-bold text-slate-700 mb-1">Pendidikan Ayah</label><input type="text" name="ayah_pendidikan" x-model="ayah_pendidikan" placeholder="Contoh: S1" class="w-full px-3.5 py-2 rounded-lg border border-[#E4D2F5] text-sm"></div>
+                            <div><label class="block text-xs font-bold text-slate-700 mb-1">Pendidikan Ayah</label>
+                                <select name="ayah_pendidikan" x-model="ayah_pendidikan" class="w-full px-3.5 py-2 rounded-lg border border-[#E4D2F5] text-sm bg-white">
+                                    <option value="">-- Pilih Pendidikan --</option>
+                                    @foreach(config('form_options.id.education_adult') as $opt)
+                                        <option value="{{ $opt }}">{{ $opt }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
                             <div class="sm:col-span-2"><label class="block text-xs font-bold text-slate-700 mb-1">Pekerjaan Ayah</label><input type="text" name="ayah_pekerjaan" x-model="ayah_pekerjaan" placeholder="Contoh: Pensiunan PNS / Wiraswasta" class="w-full px-3.5 py-2 rounded-lg border border-[#E4D2F5] text-sm"></div>
                         </div>
                     </div>
@@ -742,12 +866,21 @@
                             <div><label class="block text-xs font-bold text-slate-700 mb-1">Nama Ibu</label><input type="text" name="ibu_nama" x-model="ibu_nama" placeholder="Nama ibu" class="w-full px-3.5 py-2 rounded-lg border border-[#E4D2F5] text-sm"></div>
                             <div><label class="block text-xs font-bold text-slate-700 mb-1">Jenis Kelamin Ibu</label>
                                 <select name="ibu_jenis_kelamin" x-model="ibu_jenis_kelamin" class="w-full px-3.5 py-2 rounded-lg border border-[#E4D2F5] text-sm bg-white">
-                                    <option value="Perempuan">Perempuan</option>
-                                    <option value="Laki-Laki">Laki-Laki</option>
+                                    <option value="">-- Pilih --</option>
+                                    @foreach(config('form_options.id.gender') as $opt)
+                                        <option value="{{ $opt }}">{{ $opt }}</option>
+                                    @endforeach
                                 </select>
                             </div>
                             <div><label class="block text-xs font-bold text-slate-700 mb-1">Usia Ibu</label><input type="text" name="ibu_usia" x-model="ibu_usia" placeholder="Contoh: 54 Tahun" class="w-full px-3.5 py-2 rounded-lg border border-[#E4D2F5] text-sm"></div>
-                            <div><label class="block text-xs font-bold text-slate-700 mb-1">Pendidikan Ibu</label><input type="text" name="ibu_pendidikan" x-model="ibu_pendidikan" placeholder="Contoh: SMA" class="w-full px-3.5 py-2 rounded-lg border border-[#E4D2F5] text-sm"></div>
+                            <div><label class="block text-xs font-bold text-slate-700 mb-1">Pendidikan Ibu</label>
+                                <select name="ibu_pendidikan" x-model="ibu_pendidikan" class="w-full px-3.5 py-2 rounded-lg border border-[#E4D2F5] text-sm bg-white">
+                                    <option value="">-- Pilih Pendidikan --</option>
+                                    @foreach(config('form_options.id.education_adult') as $opt)
+                                        <option value="{{ $opt }}">{{ $opt }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
                             <div class="sm:col-span-2"><label class="block text-xs font-bold text-slate-700 mb-1">Pekerjaan Ibu</label><input type="text" name="ibu_pekerjaan" x-model="ibu_pekerjaan" placeholder="Contoh: Ibu Rumah Tangga / Guru" class="w-full px-3.5 py-2 rounded-lg border border-[#E4D2F5] text-sm"></div>
                         </div>
                     </div>
@@ -757,16 +890,24 @@
                         <h3 class="font-bold text-purple-deep text-base border-b border-purple-100 pb-2">Data Suami / Istri <span class="text-xs text-slate-400 font-normal">(Jika sudah menikah)</span></h3>
                         <div class="grid sm:grid-cols-2 gap-3.5">
                             <div><label class="block text-xs font-bold text-slate-700 mb-1">Nama Suami/Istri</label><input type="text" name="pasangan_nama" x-model="pasangan_nama" placeholder="Nama pasangan" class="w-full px-3.5 py-2 rounded-lg border border-[#E4D2F5] text-sm"></div>
-                            <div><label class="block text-xs font-bold text-slate-700 mb-1">Jenis Kelamin</label>
+                            <div><label class="block text-xs font-bold text-slate-700 mb-1">Jenis Kelamin Suami/Istri</label>
                                 <select name="pasangan_jenis_kelamin" x-model="pasangan_jenis_kelamin" class="w-full px-3.5 py-2 rounded-lg border border-[#E4D2F5] text-sm bg-white">
                                     <option value="">-- Pilih --</option>
-                                    <option value="Laki-Laki">Laki-Laki</option>
-                                    <option value="Perempuan">Perempuan</option>
+                                    @foreach(config('form_options.id.gender') as $opt)
+                                        <option value="{{ $opt }}">{{ $opt }}</option>
+                                    @endforeach
                                 </select>
                             </div>
-                            <div><label class="block text-xs font-bold text-slate-700 mb-1">Usia</label><input type="text" name="pasangan_usia" x-model="pasangan_usia" placeholder="Usia pasangan" class="w-full px-3.5 py-2 rounded-lg border border-[#E4D2F5] text-sm"></div>
-                            <div><label class="block text-xs font-bold text-slate-700 mb-1">Pendidikan</label><input type="text" name="pasangan_pendidikan" x-model="pasangan_pendidikan" placeholder="Pendidikan pasangan" class="w-full px-3.5 py-2 rounded-lg border border-[#E4D2F5] text-sm"></div>
-                            <div class="sm:col-span-2"><label class="block text-xs font-bold text-slate-700 mb-1">Pekerjaan</label><input type="text" name="pasangan_pekerjaan" x-model="pasangan_pekerjaan" placeholder="Pekerjaan pasangan" class="w-full px-3.5 py-2 rounded-lg border border-[#E4D2F5] text-sm"></div>
+                            <div><label class="block text-xs font-bold text-slate-700 mb-1">Usia Suami/Istri</label><input type="text" name="pasangan_usia" x-model="pasangan_usia" placeholder="Usia pasangan" class="w-full px-3.5 py-2 rounded-lg border border-[#E4D2F5] text-sm"></div>
+                            <div><label class="block text-xs font-bold text-slate-700 mb-1">Pendidikan Suami/Istri</label>
+                                <select name="pasangan_pendidikan" x-model="pasangan_pendidikan" class="w-full px-3.5 py-2 rounded-lg border border-[#E4D2F5] text-sm bg-white">
+                                    <option value="">-- Pilih Pendidikan --</option>
+                                    @foreach(config('form_options.id.education_adult') as $opt)
+                                        <option value="{{ $opt }}">{{ $opt }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div class="sm:col-span-2"><label class="block text-xs font-bold text-slate-700 mb-1">Pekerjaan Suami/Istri</label><input type="text" name="pasangan_pekerjaan" x-model="pasangan_pekerjaan" placeholder="Pekerjaan pasangan" class="w-full px-3.5 py-2 rounded-lg border border-[#E4D2F5] text-sm"></div>
                         </div>
                     </div>
 
@@ -776,16 +917,24 @@
                         <h4 class="font-bold text-purple-deep text-sm">Data Saudara {{ $s }} <span class="text-xs text-slate-400 font-normal">(Opsional)</span></h4>
                         <div class="grid sm:grid-cols-2 gap-3">
                             <div><label class="block text-xs font-bold text-slate-700 mb-1">Nama Saudara {{ $s }}</label><input type="text" name="saudara_{{ $s }}_nama" x-model="saudara_{{ $s }}_nama" class="w-full px-3 py-2 rounded-lg border border-[#E4D2F5] text-sm"></div>
-                            <div><label class="block text-xs font-bold text-slate-700 mb-1">Jenis Kelamin</label>
+                            <div><label class="block text-xs font-bold text-slate-700 mb-1">Jenis Kelamin Saudara {{ $s }}</label>
                                 <select name="saudara_{{ $s }}_jenis_kelamin" x-model="saudara_{{ $s }}_jenis_kelamin" class="w-full px-3 py-2 rounded-lg border border-[#E4D2F5] text-sm bg-white">
                                     <option value="">-- Pilih --</option>
-                                    <option value="Laki-Laki">Laki-Laki</option>
-                                    <option value="Perempuan">Perempuan</option>
+                                    @foreach(config('form_options.id.gender') as $opt)
+                                        <option value="{{ $opt }}">{{ $opt }}</option>
+                                    @endforeach
                                 </select>
                             </div>
-                            <div><label class="block text-xs font-bold text-slate-700 mb-1">Usia</label><input type="text" name="saudara_{{ $s }}_usia" x-model="saudara_{{ $s }}_usia" class="w-full px-3 py-2 rounded-lg border border-[#E4D2F5] text-sm"></div>
-                            <div><label class="block text-xs font-bold text-slate-700 mb-1">Pendidikan</label><input type="text" name="saudara_{{ $s }}_pendidikan" x-model="saudara_{{ $s }}_pendidikan" class="w-full px-3 py-2 rounded-lg border border-[#E4D2F5] text-sm"></div>
-                            <div class="sm:col-span-2"><label class="block text-xs font-bold text-slate-700 mb-1">Pekerjaan</label><input type="text" name="saudara_{{ $s }}_pekerjaan" x-model="saudara_{{ $s }}_pekerjaan" class="w-full px-3 py-2 rounded-lg border border-[#E4D2F5] text-sm"></div>
+                            <div><label class="block text-xs font-bold text-slate-700 mb-1">Usia Saudara {{ $s }}</label><input type="text" name="saudara_{{ $s }}_usia" x-model="saudara_{{ $s }}_usia" class="w-full px-3 py-2 rounded-lg border border-[#E4D2F5] text-sm"></div>
+                            <div><label class="block text-xs font-bold text-slate-700 mb-1">Pendidikan Saudara {{ $s }}</label>
+                                <select name="saudara_{{ $s }}_pendidikan" x-model="saudara_{{ $s }}_pendidikan" class="w-full px-3 py-2 rounded-lg border border-[#E4D2F5] text-sm bg-white">
+                                    <option value="">-- Pilih Pendidikan --</option>
+                                    @foreach(config('form_options.id.education_child') as $opt)
+                                        <option value="{{ $opt }}">{{ $opt }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div class="sm:col-span-2"><label class="block text-xs font-bold text-slate-700 mb-1">Pekerjaan Saudara {{ $s }}</label><input type="text" name="saudara_{{ $s }}_pekerjaan" x-model="saudara_{{ $s }}_pekerjaan" class="w-full px-3 py-2 rounded-lg border border-[#E4D2F5] text-sm"></div>
                         </div>
                     </div>
                     @endfor
@@ -796,23 +945,31 @@
                         <h4 class="font-bold text-purple-deep text-sm">Data Anak {{ $a }} <span class="text-xs text-slate-400 font-normal">(Opsional)</span></h4>
                         <div class="grid sm:grid-cols-2 gap-3">
                             <div><label class="block text-xs font-bold text-slate-700 mb-1">Nama Anak {{ $a }}</label><input type="text" name="anak_{{ $a }}_nama" x-model="anak_{{ $a }}_nama" class="w-full px-3 py-2 rounded-lg border border-[#E4D2F5] text-sm"></div>
-                            <div><label class="block text-xs font-bold text-slate-700 mb-1">Jenis Kelamin</label>
+                            <div><label class="block text-xs font-bold text-slate-700 mb-1">Jenis Kelamin Anak {{ $a }}</label>
                                 <select name="anak_{{ $a }}_jenis_kelamin" x-model="anak_{{ $a }}_jenis_kelamin" class="w-full px-3 py-2 rounded-lg border border-[#E4D2F5] text-sm bg-white">
                                     <option value="">-- Pilih --</option>
-                                    <option value="Laki-Laki">Laki-Laki</option>
-                                    <option value="Perempuan">Perempuan</option>
+                                    @foreach(config('form_options.id.gender') as $opt)
+                                        <option value="{{ $opt }}">{{ $opt }}</option>
+                                    @endforeach
                                 </select>
                             </div>
-                            <div><label class="block text-xs font-bold text-slate-700 mb-1">Usia</label><input type="text" name="anak_{{ $a }}_usia" x-model="anak_{{ $a }}_usia" class="w-full px-3 py-2 rounded-lg border border-[#E4D2F5] text-sm"></div>
-                            <div><label class="block text-xs font-bold text-slate-700 mb-1">Pendidikan</label><input type="text" name="anak_{{ $a }}_pendidikan" x-model="anak_{{ $a }}_pendidikan" class="w-full px-3 py-2 rounded-lg border border-[#E4D2F5] text-sm"></div>
-                            <div class="sm:col-span-2"><label class="block text-xs font-bold text-slate-700 mb-1">Pekerjaan</label><input type="text" name="anak_{{ $a }}_pekerjaan" x-model="anak_{{ $a }}_pekerjaan" class="w-full px-3 py-2 rounded-lg border border-[#E4D2F5] text-sm"></div>
+                            <div><label class="block text-xs font-bold text-slate-700 mb-1">Usia Anak {{ $a }}</label><input type="text" name="anak_{{ $a }}_usia" x-model="anak_{{ $a }}_usia" class="w-full px-3 py-2 rounded-lg border border-[#E4D2F5] text-sm"></div>
+                            <div><label class="block text-xs font-bold text-slate-700 mb-1">Pendidikan Anak {{ $a }}</label>
+                                <select name="anak_{{ $a }}_pendidikan" x-model="anak_{{ $a }}_pendidikan" class="w-full px-3 py-2 rounded-lg border border-[#E4D2F5] text-sm bg-white">
+                                    <option value="">-- Pilih Pendidikan --</option>
+                                    @foreach(config('form_options.id.education_child') as $opt)
+                                        <option value="{{ $opt }}">{{ $opt }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div class="sm:col-span-2"><label class="block text-xs font-bold text-slate-700 mb-1">Pekerjaan Anak {{ $a }}</label><input type="text" name="anak_{{ $a }}_pekerjaan" x-model="anak_{{ $a }}_pekerjaan" class="w-full px-3 py-2 rounded-lg border border-[#E4D2F5] text-sm"></div>
                         </div>
                     </div>
                     @endfor
 
                     {{-- Navigasi --}}
                     <div class="flex items-center justify-between pt-3">
-                        <button type="button" @click="prevPage()" class="px-5 py-3 rounded-lg border border-[#EDE1FA] bg-white hover:bg-slate-50 text-slate-700 font-semibold text-sm transition">Kembali</button>
+                        <button type="button" @click="prevPage()" class="px-5 py-3 rounded-lg border border-[#D9C2F0] bg-white hover:bg-purple-50 text-purple-deep font-semibold text-sm transition cursor-pointer">Kembali</button>
                         <button type="button" @click="nextPage()" class="px-5 py-3 rounded-lg bg-purple-deep hover:bg-[#3D1D66] text-white font-semibold text-sm shadow-md transition flex items-center gap-2">
                             <span>Berikutnya</span>
                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
@@ -824,10 +981,13 @@
                 {{-- HALAMAN 5 DARI 10: RIWAYAT PENDIDIKAN FORMAL                   --}}
                 {{-- ============================================================== --}}
                 <div x-show="page === 5" x-cloak class="space-y-4">
-                    <div class="bg-white rounded-xl border border-[#EDE1FA] shadow-xs p-6">
-                        <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900">Riwayat Pendidikan Formal</h2>
-                        <p class="text-xs sm:text-sm text-slate-500 mt-1">Tuliskan dari yang paling akhir.</p>
-                    </div>
+                    <div class="bg-gradient-to-r from-purple-deep via-[#4A2F85] to-purple-light rounded-2xl p-6 text-white shadow-md relative overflow-hidden">
+    <div class="absolute -right-8 -bottom-8 w-36 h-36 bg-white/10 rounded-full blur-2xl pointer-events-none"></div>
+    <div class="relative z-10 space-y-1.5">
+<h2 class="text-xl sm:text-2xl font-extrabold text-white">Riwayat Pendidikan Formal</h2>
+                        <p class="text-xs sm:text-sm text-white/90 mt-1">Tuliskan dari yang paling akhir.</p>
+    </div>
+</div>
 
                     <div class="bg-white rounded-xl border border-[#EDE1FA] shadow-xs p-5 space-y-2">
                         <label class="block text-sm font-bold text-slate-900">IPK Terakhir (Jika Ada)</label>
@@ -865,7 +1025,7 @@
                             <div id="card_keterangan_sekolah_1">
                                 <label class="block text-xs font-bold text-slate-700 mb-0.5">Keterangan Sekolah 1 <span class="text-rose-500">*</span></label>
                                 <p class="text-[11px] text-slate-500 mb-1">Tuliskan jurusan jika ada</p>
-                                <input type="text" name="keterangan_sekolah_1" x-model="keterangan_sekolah_1" @input="delete errors['keterangan_sekolah_1']" placeholder="Contoh: S1 Manajemen / IPA / Teknik Informatika" class="w-full px-3.5 py-2 rounded-lg border border-[#E4D2F5] text-sm">
+                                <textarea name="keterangan_sekolah_1" rows="2" x-model="keterangan_sekolah_1" @input="delete errors['keterangan_sekolah_1']" placeholder="Contoh: S1 Manajemen / IPA / Teknik Informatika" class="w-full px-3.5 py-2.5 rounded-lg border border-[#E4D2F5] focus:border-purple-deep focus:ring-4 focus:ring-purple-deep/10 text-sm outline-none transition bg-[#FAF9FD]/40 focus:bg-white"></textarea>
                                 <template x-if="errors['keterangan_sekolah_1']"><p class="text-xs text-rose-600 font-medium" x-text="errors['keterangan_sekolah_1']"></p></template>
                             </div>
                         </div>
@@ -879,13 +1039,13 @@
                             <div><label class="block text-xs font-bold text-slate-700 mb-1">Nama Sekolah {{ $sk }}</label><input type="text" name="nama_sekolah_{{ $sk }}" x-model="nama_sekolah_{{ $sk }}" class="w-full px-3.5 py-2 rounded-lg border border-[#E4D2F5] text-sm"></div>
                             <div><label class="block text-xs font-bold text-slate-700 mb-1">Kota Sekolah {{ $sk }}</label><input type="text" name="kota_sekolah_{{ $sk }}" x-model="kota_sekolah_{{ $sk }}" class="w-full px-3.5 py-2 rounded-lg border border-[#E4D2F5] text-sm"></div>
                             <div class="grid grid-cols-2 gap-3">
-                                <div><label class="block text-xs font-bold text-slate-700 mb-1">Tahun Masuk</label><input type="text" name="tahun_masuk_sekolah_{{ $sk }}" x-model="tahun_masuk_sekolah_{{ $sk }}" class="w-full px-3.5 py-2 rounded-lg border border-[#E4D2F5] text-sm"></div>
-                                <div><label class="block text-xs font-bold text-slate-700 mb-1">Tahun Keluar</label><input type="text" name="tahun_keluar_sekolah_{{ $sk }}" x-model="tahun_keluar_sekolah_{{ $sk }}" class="w-full px-3.5 py-2 rounded-lg border border-[#E4D2F5] text-sm"></div>
+                                <div><label class="block text-xs font-bold text-slate-700 mb-1">Tahun Masuk Sekolah {{ $sk }}</label><input type="text" name="tahun_masuk_sekolah_{{ $sk }}" x-model="tahun_masuk_sekolah_{{ $sk }}" class="w-full px-3.5 py-2 rounded-lg border border-[#E4D2F5] text-sm"></div>
+                                <div><label class="block text-xs font-bold text-slate-700 mb-1">Tahun Keluar Sekolah {{ $sk }}</label><input type="text" name="tahun_keluar_sekolah_{{ $sk }}" x-model="tahun_keluar_sekolah_{{ $sk }}" class="w-full px-3.5 py-2 rounded-lg border border-[#E4D2F5] text-sm"></div>
                             </div>
                             <div>
                                 <label class="block text-xs font-bold text-slate-700 mb-0.5">Keterangan Sekolah {{ $sk }}</label>
                                 <p class="text-[11px] text-slate-500 mb-1">Tuliskan jurusan jika ada</p>
-                                <input type="text" name="keterangan_sekolah_{{ $sk }}" x-model="keterangan_sekolah_{{ $sk }}" class="w-full px-3.5 py-2 rounded-lg border border-[#E4D2F5] text-sm">
+                                <textarea name="keterangan_sekolah_{{ $sk }}" rows="2" x-model="keterangan_sekolah_{{ $sk }}" class="w-full px-3.5 py-2.5 rounded-lg border border-[#E4D2F5] focus:border-purple-deep focus:ring-4 focus:ring-purple-deep/10 text-sm outline-none transition bg-[#FAF9FD]/40 focus:bg-white"></textarea>
                             </div>
                         </div>
                     </div>
@@ -893,7 +1053,7 @@
 
                     {{-- Navigasi --}}
                     <div class="flex items-center justify-between pt-3">
-                        <button type="button" @click="prevPage()" class="px-5 py-3 rounded-lg border border-[#EDE1FA] bg-white hover:bg-slate-50 text-slate-700 font-semibold text-sm transition">Kembali</button>
+                        <button type="button" @click="prevPage()" class="px-5 py-3 rounded-lg border border-[#D9C2F0] bg-white hover:bg-purple-50 text-purple-deep font-semibold text-sm transition cursor-pointer">Kembali</button>
                         <button type="button" @click="nextPage()" class="px-5 py-3 rounded-lg bg-purple-deep hover:bg-[#3D1D66] text-white font-semibold text-sm shadow-md transition flex items-center gap-2">
                             <span>Berikutnya</span>
                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
@@ -905,25 +1065,37 @@
                 {{-- HALAMAN 6 DARI 10: PENDIDIKAN NON FORMAL                       --}}
                 {{-- ============================================================== --}}
                 <div x-show="page === 6" x-cloak class="space-y-4">
-                    <div class="bg-white rounded-xl border border-[#EDE1FA] shadow-xs p-6">
-                        <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900">Pendidikan Non Formal</h2>
-                        <p class="text-xs sm:text-sm text-slate-500 mt-1">Tuliskan dari yang paling akhir.</p>
-                    </div>
+                    <div class="bg-gradient-to-r from-purple-deep via-[#4A2F85] to-purple-light rounded-2xl p-6 text-white shadow-md relative overflow-hidden">
+    <div class="absolute -right-8 -bottom-8 w-36 h-36 bg-white/10 rounded-full blur-2xl pointer-events-none"></div>
+    <div class="relative z-10 space-y-1.5">
+<h2 class="text-xl sm:text-2xl font-extrabold text-white">Pendidikan Non Formal</h2>
+                        <p class="text-xs sm:text-sm text-white/90 mt-1">Tuliskan dari yang paling akhir.</p>
+    </div>
+</div>
 
                     @for($c = 1; $c <= 3; $c++)
                     <div class="bg-white rounded-xl border border-[#EDE1FA] shadow-xs p-5 space-y-3">
                         <h3 class="font-bold text-purple-deep text-base">Kursus / Pelatihan {{ $c }} <span class="text-xs text-slate-400 font-normal">(Opsional)</span></h3>
                         <div class="space-y-3">
-                            <div><label class="block text-xs font-bold text-slate-700 mb-1">Jenis Kursus {{ $c }}</label><input type="text" name="jenis_kursus_{{ $c }}" x-model="jenis_kursus_{{ $c }}" placeholder="Contoh: Digital Marketing / Brevet Pajak" class="w-full px-3.5 py-2 rounded-lg border border-[#E4D2F5] text-sm"></div>
-                            <div><label class="block text-xs font-bold text-slate-700 mb-1">Tempat Kursus {{ $c }}</label><input type="text" name="tempat_kursus_{{ $c }}" x-model="tempat_kursus_{{ $c }}" placeholder="Lembaga / Kota" class="w-full px-3.5 py-2 rounded-lg border border-[#E4D2F5] text-sm"></div>
-                            <div><label class="block text-xs font-bold text-slate-700 mb-1">Lama Kursus {{ $c }}</label><input type="text" name="lama_kursus_{{ $c }}" x-model="lama_kursus_{{ $c }}" placeholder="Contoh: 3 Bulan (Januari - Maret 2024)" class="w-full px-3.5 py-2 rounded-lg border border-[#E4D2F5] text-sm"></div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Jenis Kursus {{ $c }}</label>
+                                <textarea name="jenis_kursus_{{ $c }}" rows="2" x-model="jenis_kursus_{{ $c }}" placeholder="Contoh: Digital Marketing / Brevet Pajak" class="w-full px-3.5 py-2.5 rounded-lg border border-[#E4D2F5] focus:border-purple-deep focus:ring-4 focus:ring-purple-deep/10 text-sm outline-none transition bg-[#FAF9FD]/40 focus:bg-white"></textarea>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Tempat Kursus {{ $c }}</label>
+                                <textarea name="tempat_kursus_{{ $c }}" rows="2" x-model="tempat_kursus_{{ $c }}" placeholder="Lembaga / Kota" class="w-full px-3.5 py-2.5 rounded-lg border border-[#E4D2F5] focus:border-purple-deep focus:ring-4 focus:ring-purple-deep/10 text-sm outline-none transition bg-[#FAF9FD]/40 focus:bg-white"></textarea>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Lama Kursus {{ $c }}</label>
+                                <textarea name="lama_kursus_{{ $c }}" rows="2" x-model="lama_kursus_{{ $c }}" placeholder="Contoh: 3 Bulan (Januari - Maret 2024)" class="w-full px-3.5 py-2.5 rounded-lg border border-[#E4D2F5] focus:border-purple-deep focus:ring-4 focus:ring-purple-deep/10 text-sm outline-none transition bg-[#FAF9FD]/40 focus:bg-white"></textarea>
+                            </div>
                         </div>
                     </div>
                     @endfor
 
                     {{-- Navigasi --}}
                     <div class="flex items-center justify-between pt-3">
-                        <button type="button" @click="prevPage()" class="px-5 py-3 rounded-lg border border-[#EDE1FA] bg-white hover:bg-slate-50 text-slate-700 font-semibold text-sm transition">Kembali</button>
+                        <button type="button" @click="prevPage()" class="px-5 py-3 rounded-lg border border-[#D9C2F0] bg-white hover:bg-purple-50 text-purple-deep font-semibold text-sm transition cursor-pointer">Kembali</button>
                         <button type="button" @click="nextPage()" class="px-5 py-3 rounded-lg bg-purple-deep hover:bg-[#3D1D66] text-white font-semibold text-sm shadow-md transition flex items-center gap-2">
                             <span>Berikutnya</span>
                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
@@ -935,10 +1107,13 @@
                 {{-- HALAMAN 7 DARI 10: RIWAYAT PEKERJAAN                           --}}
                 {{-- ============================================================== --}}
                 <div x-show="page === 7" x-cloak class="space-y-4">
-                    <div class="bg-white rounded-xl border border-[#EDE1FA] shadow-xs p-6">
-                        <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900">Riwayat Pekerjaan</h2>
-                        <p class="text-xs sm:text-sm text-slate-500 mt-1">Tuliskan dari yang paling akhir. Bagi fresh graduated, bisa menuliskan pengalaman magang.</p>
-                    </div>
+                    <div class="bg-gradient-to-r from-purple-deep via-[#4A2F85] to-purple-light rounded-2xl p-6 text-white shadow-md relative overflow-hidden">
+    <div class="absolute -right-8 -bottom-8 w-36 h-36 bg-white/10 rounded-full blur-2xl pointer-events-none"></div>
+    <div class="relative z-10 space-y-1.5">
+<h2 class="text-xl sm:text-2xl font-extrabold text-white">Riwayat Pekerjaan</h2>
+                        <p class="text-xs sm:text-sm text-white/90 mt-1">Tuliskan dari yang paling akhir. Bagi fresh graduated, bisa menuliskan pengalaman magang.</p>
+    </div>
+</div>
 
                     @for($w = 1; $w <= 5; $w++)
                     <div class="bg-white rounded-xl border border-[#EDE1FA] shadow-xs p-5 space-y-3">
@@ -947,13 +1122,13 @@
                             <div><label class="block text-xs font-bold text-slate-700 mb-1">Nama Instansi {{ $w }}</label><input type="text" name="instansi_{{ $w }}_nama" x-model="instansi_{{ $w }}_nama" placeholder="Nama perusahaan / instansi" class="w-full px-3.5 py-2 rounded-lg border border-[#E4D2F5] text-sm"></div>
                             <div><label class="block text-xs font-bold text-slate-700 mb-1">Jabatan Instansi {{ $w }}</label><input type="text" name="instansi_{{ $w }}_jabatan" x-model="instansi_{{ $w }}_jabatan" placeholder="Jabatan terakhir" class="w-full px-3.5 py-2 rounded-lg border border-[#E4D2F5] text-sm"></div>
                             <div class="grid grid-cols-2 gap-3">
-                                <div><label class="block text-xs font-bold text-slate-700 mb-1">Tahun Masuk</label><input type="text" name="instansi_{{ $w }}_tahun_masuk" x-model="instansi_{{ $w }}_tahun_masuk" class="w-full px-3.5 py-2 rounded-lg border border-[#E4D2F5] text-sm"></div>
-                                <div><label class="block text-xs font-bold text-slate-700 mb-1">Tahun Keluar</label><input type="text" name="instansi_{{ $w }}_tahun_keluar" x-model="instansi_{{ $w }}_tahun_keluar" class="w-full px-3.5 py-2 rounded-lg border border-[#E4D2F5] text-sm"></div>
+                                <div><label class="block text-xs font-bold text-slate-700 mb-1">Tahun Masuk Instansi {{ $w }}</label><input type="text" name="instansi_{{ $w }}_tahun_masuk" x-model="instansi_{{ $w }}_tahun_masuk" class="w-full px-3.5 py-2 rounded-lg border border-[#E4D2F5] text-sm"></div>
+                                <div><label class="block text-xs font-bold text-slate-700 mb-1">Tahun Keluar Instansi {{ $w }}</label><input type="text" name="instansi_{{ $w }}_tahun_keluar" x-model="instansi_{{ $w }}_tahun_keluar" class="w-full px-3.5 py-2 rounded-lg border border-[#E4D2F5] text-sm"></div>
                             </div>
                             <div><label class="block text-xs font-bold text-slate-700 mb-1">Ringkasan Tugas Instansi {{ $w }}</label><textarea name="instansi_{{ $w }}_tugas" rows="2" x-model="instansi_{{ $w }}_tugas" placeholder="Deskripsikan tanggung jawab utama Anda..." class="w-full px-3.5 py-2 rounded-lg border border-[#E4D2F5] text-sm"></textarea></div>
-                            <div class="grid sm:grid-cols-2 gap-3">
-                                <div><label class="block text-xs font-bold text-slate-700 mb-1">Gaji dan Tunjangan</label><input type="text" name="instansi_{{ $w }}_gaji" x-model="instansi_{{ $w }}_gaji" placeholder="Contoh: Rp 5.000.000" class="w-full px-3.5 py-2 rounded-lg border border-[#E4D2F5] text-sm"></div>
-                                <div><label class="block text-xs font-bold text-slate-700 mb-1">Alasan Berhenti</label><input type="text" name="instansi_{{ $w }}_alasan_berhenti" x-model="instansi_{{ $w }}_alasan_berhenti" placeholder="Alasan keluar / selesai" class="w-full px-3.5 py-2 rounded-lg border border-[#E4D2F5] text-sm"></div>
+                            <div class="space-y-3">
+                                <div><label class="block text-xs font-bold text-slate-700 mb-1">Gaji dan Tunjangan Instansi {{ $w }}</label><input type="text" name="instansi_{{ $w }}_gaji" x-model="instansi_{{ $w }}_gaji" placeholder="Contoh: Rp 5.000.000" class="w-full px-3.5 py-2 rounded-lg border border-[#E4D2F5] text-sm"></div>
+                                <div><label class="block text-xs font-bold text-slate-700 mb-1">Alasan Berhenti Instansi {{ $w }}</label><textarea rows="2" name="instansi_{{ $w }}_alasan_berhenti" x-model="instansi_{{ $w }}_alasan_berhenti" placeholder="Alasan keluar / selesai" class="w-full px-3.5 py-2 rounded-lg border border-[#E4D2F5] text-sm"></textarea></div>
                             </div>
                         </div>
                     </div>
@@ -962,13 +1137,13 @@
                     {{-- Ekspektasi Gaji (Wajib) --}}
                     <div id="card_ekspektasi_gaji_tunjangan" class="bg-white rounded-xl border shadow-xs p-5 space-y-2 transition" :class="errors['ekspektasi_gaji_tunjangan'] ? 'border-rose-400 bg-rose-50/20' : 'border-[#EDE1FA]'">
                         <label class="block text-sm font-bold text-slate-900">Ekspektasi Gaji dan Tunjangan pada Perusahaan Ini <span class="text-rose-500">*</span></label>
-                        <input type="text" name="ekspektasi_gaji_tunjangan" x-model="ekspektasi_gaji_tunjangan" @input="delete errors['ekspektasi_gaji_tunjangan']" placeholder="Contoh: Rp 7.000.000 - Rp 9.000.000 beserta BPJS dan tunjangan transport" class="w-full px-4 py-2.5 rounded-lg border border-[#E4D2F5] focus:border-purple-deep focus:ring-4 focus:ring-purple-deep/10 text-sm outline-none transition bg-[#FAF9FD]/40 focus:bg-white">
+                        <textarea rows="2" name="ekspektasi_gaji_tunjangan" x-model="ekspektasi_gaji_tunjangan" @input="delete errors['ekspektasi_gaji_tunjangan']" placeholder="Contoh: Rp 7.000.000 - Rp 9.000.000 beserta BPJS dan tunjangan transport" class="w-full px-4 py-2.5 rounded-lg border border-[#E4D2F5] focus:border-purple-deep focus:ring-4 focus:ring-purple-deep/10 text-sm outline-none transition bg-[#FAF9FD]/40 focus:bg-white"></textarea>
                         <template x-if="errors['ekspektasi_gaji_tunjangan']"><p class="text-xs text-rose-600 font-medium" x-text="errors['ekspektasi_gaji_tunjangan']"></p></template>
                     </div>
 
                     {{-- Navigasi --}}
                     <div class="flex items-center justify-between pt-3">
-                        <button type="button" @click="prevPage()" class="px-5 py-3 rounded-lg border border-[#EDE1FA] bg-white hover:bg-slate-50 text-slate-700 font-semibold text-sm transition">Kembali</button>
+                        <button type="button" @click="prevPage()" class="px-5 py-3 rounded-lg border border-[#D9C2F0] bg-white hover:bg-purple-50 text-purple-deep font-semibold text-sm transition cursor-pointer">Kembali</button>
                         <button type="button" @click="nextPage()" class="px-5 py-3 rounded-lg bg-purple-deep hover:bg-[#3D1D66] text-white font-semibold text-sm shadow-md transition flex items-center gap-2">
                             <span>Berikutnya</span>
                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
@@ -980,25 +1155,37 @@
                 {{-- HALAMAN 8 DARI 10: PENGALAMAN ORGANISASI                       --}}
                 {{-- ============================================================== --}}
                 <div x-show="page === 8" x-cloak class="space-y-4">
-                    <div class="bg-white rounded-xl border border-[#EDE1FA] shadow-xs p-6">
-                        <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900">Pengalaman Organisasi</h2>
-                        <p class="text-xs sm:text-sm text-slate-500 mt-1">Tuliskan dari yang paling akhir.</p>
-                    </div>
+                    <div class="bg-gradient-to-r from-purple-deep via-[#4A2F85] to-purple-light rounded-2xl p-6 text-white shadow-md relative overflow-hidden">
+    <div class="absolute -right-8 -bottom-8 w-36 h-36 bg-white/10 rounded-full blur-2xl pointer-events-none"></div>
+    <div class="relative z-10 space-y-1.5">
+<h2 class="text-xl sm:text-2xl font-extrabold text-white">Pengalaman Organisasi</h2>
+                        <p class="text-xs sm:text-sm text-white/90 mt-1">Tuliskan dari yang paling akhir.</p>
+    </div>
+</div>
 
                     @for($o = 1; $o <= 3; $o++)
                     <div class="bg-white rounded-xl border border-[#EDE1FA] shadow-xs p-5 space-y-3">
                         <h3 class="font-bold text-purple-deep text-base">Organisasi {{ $o }} <span class="text-xs text-slate-400 font-normal">(Opsional)</span></h3>
                         <div class="space-y-3">
-                            <div><label class="block text-xs font-bold text-slate-700 mb-1">Nama Organisasi {{ $o }}</label><input type="text" name="organisasi_{{ $o }}_nama" x-model="organisasi_{{ $o }}_nama" placeholder="Nama organisasi" class="w-full px-3.5 py-2 rounded-lg border border-[#E4D2F5] text-sm"></div>
-                            <div><label class="block text-xs font-bold text-slate-700 mb-1">Posisi/Jabatan Organisasi {{ $o }}</label><input type="text" name="organisasi_{{ $o }}_jabatan" x-model="organisasi_{{ $o }}_jabatan" placeholder="Jabatan dalam organisasi" class="w-full px-3.5 py-2 rounded-lg border border-[#E4D2F5] text-sm"></div>
-                            <div><label class="block text-xs font-bold text-slate-700 mb-1">Lama Berorganisasi di Organisasi {{ $o }}</label><input type="text" name="organisasi_{{ $o }}_lama" x-model="organisasi_{{ $o }}_lama" placeholder="Contoh: 1 Tahun (2022 - 2023)" class="w-full px-3.5 py-2 rounded-lg border border-[#E4D2F5] text-sm"></div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Nama Organisasi {{ $o }}</label>
+                                <textarea name="organisasi_{{ $o }}_nama" rows="2" x-model="organisasi_{{ $o }}_nama" placeholder="Nama organisasi" class="w-full px-3.5 py-2.5 rounded-lg border border-[#E4D2F5] focus:border-purple-deep focus:ring-4 focus:ring-purple-deep/10 text-sm outline-none transition bg-[#FAF9FD]/40 focus:bg-white"></textarea>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Posisi/Jabatan Organisasi {{ $o }}</label>
+                                <textarea name="organisasi_{{ $o }}_jabatan" rows="2" x-model="organisasi_{{ $o }}_jabatan" placeholder="Jabatan dalam organisasi" class="w-full px-3.5 py-2.5 rounded-lg border border-[#E4D2F5] focus:border-purple-deep focus:ring-4 focus:ring-purple-deep/10 text-sm outline-none transition bg-[#FAF9FD]/40 focus:bg-white"></textarea>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Lama Berorganisasi di Organisasi {{ $o }}</label>
+                                <textarea name="organisasi_{{ $o }}_lama" rows="2" x-model="organisasi_{{ $o }}_lama" placeholder="Contoh: 1 Tahun (2022 - 2023)" class="w-full px-3.5 py-2.5 rounded-lg border border-[#E4D2F5] focus:border-purple-deep focus:ring-4 focus:ring-purple-deep/10 text-sm outline-none transition bg-[#FAF9FD]/40 focus:bg-white"></textarea>
+                            </div>
                         </div>
                     </div>
                     @endfor
 
                     {{-- Navigasi --}}
                     <div class="flex items-center justify-between pt-3">
-                        <button type="button" @click="prevPage()" class="px-5 py-3 rounded-lg border border-[#EDE1FA] bg-white hover:bg-slate-50 text-slate-700 font-semibold text-sm transition">Kembali</button>
+                        <button type="button" @click="prevPage()" class="px-5 py-3 rounded-lg border border-[#D9C2F0] bg-white hover:bg-purple-50 text-purple-deep font-semibold text-sm transition cursor-pointer">Kembali</button>
                         <button type="button" @click="nextPage()" class="px-5 py-3 rounded-lg bg-purple-deep hover:bg-[#3D1D66] text-white font-semibold text-sm shadow-md transition flex items-center gap-2">
                             <span>Berikutnya</span>
                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
@@ -1010,10 +1197,13 @@
                 {{-- HALAMAN 9 DARI 10: PRESTASI                                    --}}
                 {{-- ============================================================== --}}
                 <div x-show="page === 9" x-cloak class="space-y-4">
-                    <div class="bg-white rounded-xl border border-[#EDE1FA] shadow-xs p-6">
-                        <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900">Prestasi</h2>
-                        <p class="text-xs sm:text-sm text-slate-500 mt-1">Pencapaian akademik maupun non-akademik.</p>
-                    </div>
+                    <div class="bg-gradient-to-r from-purple-deep via-[#4A2F85] to-purple-light rounded-2xl p-6 text-white shadow-md relative overflow-hidden">
+    <div class="absolute -right-8 -bottom-8 w-36 h-36 bg-white/10 rounded-full blur-2xl pointer-events-none"></div>
+    <div class="relative z-10 space-y-1.5">
+<h2 class="text-xl sm:text-2xl font-extrabold text-white">Prestasi</h2>
+                        <p class="text-xs sm:text-sm text-white/90 mt-1">Pencapaian akademik maupun non-akademik.</p>
+    </div>
+</div>
 
                     <div class="bg-white rounded-xl border border-[#EDE1FA] shadow-xs p-5 space-y-2">
                         <label class="block text-sm font-bold text-slate-900 leading-snug">
@@ -1024,7 +1214,7 @@
 
                     {{-- Navigasi --}}
                     <div class="flex items-center justify-between pt-3">
-                        <button type="button" @click="prevPage()" class="px-5 py-3 rounded-lg border border-[#EDE1FA] bg-white hover:bg-slate-50 text-slate-700 font-semibold text-sm transition">Kembali</button>
+                        <button type="button" @click="prevPage()" class="px-5 py-3 rounded-lg border border-[#D9C2F0] bg-white hover:bg-purple-50 text-purple-deep font-semibold text-sm transition cursor-pointer">Kembali</button>
                         <button type="button" @click="nextPage()" class="px-5 py-3 rounded-lg bg-purple-deep hover:bg-[#3D1D66] text-white font-semibold text-sm shadow-md transition flex items-center gap-2">
                             <span>Berikutnya</span>
                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
@@ -1036,10 +1226,13 @@
                 {{-- HALAMAN 10 DARI 10: DESKRIPSI DIRI                             --}}
                 {{-- ============================================================== --}}
                 <div x-show="page === 10" x-cloak class="space-y-4">
-                    <div class="bg-white rounded-xl border border-[#EDE1FA] shadow-xs p-6">
-                        <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900">Deskripsi Diri</h2>
-                        <p class="text-xs sm:text-sm text-slate-500 mt-1">Refleksi diri, kekuatan, area pengembangan, dan riwayat kesehatan.</p>
-                    </div>
+                    <div class="bg-gradient-to-r from-purple-deep via-[#4A2F85] to-purple-light rounded-2xl p-6 text-white shadow-md relative overflow-hidden">
+    <div class="absolute -right-8 -bottom-8 w-36 h-36 bg-white/10 rounded-full blur-2xl pointer-events-none"></div>
+    <div class="relative z-10 space-y-1.5">
+<h2 class="text-xl sm:text-2xl font-extrabold text-white">Deskripsi Diri</h2>
+                        <p class="text-xs sm:text-sm text-white/90 mt-1">Refleksi diri, kekuatan, area pengembangan, dan riwayat kesehatan.</p>
+    </div>
+</div>
 
                     {{-- 1. Trauma --}}
                     <div class="bg-white rounded-xl border border-[#EDE1FA] shadow-xs p-5 space-y-2">
@@ -1070,17 +1263,17 @@
                         <h3 class="font-bold text-slate-900 text-sm">Kelebihan Diri <span class="text-rose-500">*</span></h3>
                         <div id="card_kelebihan_1">
                             <label class="block text-xs font-bold text-slate-700 mb-1">Kelebihan Diri 1 <span class="text-rose-500">*</span></label>
-                            <input type="text" name="kelebihan_1" x-model="kelebihan_1" @input="delete errors['kelebihan_1']" placeholder="Kelebihan 1" class="w-full px-3.5 py-2 rounded-lg border border-[#E4D2F5] text-sm">
+                            <textarea rows="2" name="kelebihan_1" x-model="kelebihan_1" @input="delete errors['kelebihan_1']" placeholder="Kelebihan 1" class="w-full px-3.5 py-2 rounded-lg border border-[#E4D2F5] text-sm"></textarea>
                             <template x-if="errors['kelebihan_1']"><p class="text-xs text-rose-600 font-medium" x-text="errors['kelebihan_1']"></p></template>
                         </div>
                         <div id="card_kelebihan_2">
                             <label class="block text-xs font-bold text-slate-700 mb-1">Kelebihan Diri 2 <span class="text-rose-500">*</span></label>
-                            <input type="text" name="kelebihan_2" x-model="kelebihan_2" @input="delete errors['kelebihan_2']" placeholder="Kelebihan 2" class="w-full px-3.5 py-2 rounded-lg border border-[#E4D2F5] text-sm">
+                            <textarea rows="2" name="kelebihan_2" x-model="kelebihan_2" @input="delete errors['kelebihan_2']" placeholder="Kelebihan 2" class="w-full px-3.5 py-2 rounded-lg border border-[#E4D2F5] text-sm"></textarea>
                             <template x-if="errors['kelebihan_2']"><p class="text-xs text-rose-600 font-medium" x-text="errors['kelebihan_2']"></p></template>
                         </div>
                         <div id="card_kelebihan_3">
                             <label class="block text-xs font-bold text-slate-700 mb-1">Kelebihan Diri 3 <span class="text-rose-500">*</span></label>
-                            <input type="text" name="kelebihan_3" x-model="kelebihan_3" @input="delete errors['kelebihan_3']" placeholder="Kelebihan 3" class="w-full px-3.5 py-2 rounded-lg border border-[#E4D2F5] text-sm">
+                            <textarea rows="2" name="kelebihan_3" x-model="kelebihan_3" @input="delete errors['kelebihan_3']" placeholder="Kelebihan 3" class="w-full px-3.5 py-2 rounded-lg border border-[#E4D2F5] text-sm"></textarea>
                             <template x-if="errors['kelebihan_3']"><p class="text-xs text-rose-600 font-medium" x-text="errors['kelebihan_3']"></p></template>
                         </div>
                     </div>
@@ -1090,17 +1283,17 @@
                         <h3 class="font-bold text-slate-900 text-sm">Kelemahan Diri <span class="text-rose-500">*</span></h3>
                         <div id="card_kelemahan_1">
                             <label class="block text-xs font-bold text-slate-700 mb-1">Kelemahan Diri 1 <span class="text-rose-500">*</span></label>
-                            <input type="text" name="kelemahan_1" x-model="kelemahan_1" @input="delete errors['kelemahan_1']" placeholder="Kelemahan 1" class="w-full px-3.5 py-2 rounded-lg border border-[#E4D2F5] text-sm">
+                            <textarea rows="2" name="kelemahan_1" x-model="kelemahan_1" @input="delete errors['kelemahan_1']" placeholder="Kelemahan 1" class="w-full px-3.5 py-2 rounded-lg border border-[#E4D2F5] text-sm"></textarea>
                             <template x-if="errors['kelemahan_1']"><p class="text-xs text-rose-600 font-medium" x-text="errors['kelemahan_1']"></p></template>
                         </div>
                         <div id="card_kelemahan_2">
                             <label class="block text-xs font-bold text-slate-700 mb-1">Kelemahan Diri 2 <span class="text-rose-500">*</span></label>
-                            <input type="text" name="kelemahan_2" x-model="kelemahan_2" @input="delete errors['kelemahan_2']" placeholder="Kelemahan 2" class="w-full px-3.5 py-2 rounded-lg border border-[#E4D2F5] text-sm">
+                            <textarea rows="2" name="kelemahan_2" x-model="kelemahan_2" @input="delete errors['kelemahan_2']" placeholder="Kelemahan 2" class="w-full px-3.5 py-2 rounded-lg border border-[#E4D2F5] text-sm"></textarea>
                             <template x-if="errors['kelemahan_2']"><p class="text-xs text-rose-600 font-medium" x-text="errors['kelemahan_2']"></p></template>
                         </div>
                         <div id="card_kelemahan_3">
                             <label class="block text-xs font-bold text-slate-700 mb-1">Kelemahan Diri 3 <span class="text-rose-500">*</span></label>
-                            <input type="text" name="kelemahan_3" x-model="kelemahan_3" @input="delete errors['kelemahan_3']" placeholder="Kelemahan 3" class="w-full px-3.5 py-2 rounded-lg border border-[#E4D2F5] text-sm">
+                            <textarea rows="2" name="kelemahan_3" x-model="kelemahan_3" @input="delete errors['kelemahan_3']" placeholder="Kelemahan 3" class="w-full px-3.5 py-2 rounded-lg border border-[#E4D2F5] text-sm"></textarea>
                             <template x-if="errors['kelemahan_3']"><p class="text-xs text-rose-600 font-medium" x-text="errors['kelemahan_3']"></p></template>
                         </div>
                     </div>
@@ -1108,7 +1301,7 @@
                     {{-- 6. Hobi --}}
                     <div id="card_hobi" class="bg-white rounded-xl border shadow-xs p-5 space-y-2 transition" :class="errors['hobi'] ? 'border-rose-400 bg-rose-50/20' : 'border-[#EDE1FA]'">
                         <label class="block text-sm font-bold text-slate-900">Hobi <span class="text-rose-500">*</span></label>
-                        <input type="text" name="hobi" x-model="hobi" @input="delete errors['hobi']" placeholder="Contoh: Membaca, Bulu Tangkis, Menulis" class="w-full px-4 py-2.5 rounded-lg border border-[#E4D2F5] text-sm">
+                        <textarea rows="2" name="hobi" x-model="hobi" @input="delete errors['hobi']" placeholder="Contoh: Membaca, Bulu Tangkis, Menulis" class="w-full px-4 py-2.5 rounded-lg border border-[#E4D2F5] text-sm"></textarea>
                         <template x-if="errors['hobi']"><p class="text-xs text-rose-600 font-medium" x-text="errors['hobi']"></p></template>
                     </div>
 
@@ -1121,7 +1314,7 @@
 
                     {{-- Navigasi Terakhir / Submit --}}
                     <div class="flex items-center justify-between pt-3">
-                        <button type="button" @click="prevPage()" class="px-5 py-3 rounded-lg border border-[#EDE1FA] bg-white hover:bg-slate-50 text-slate-700 font-semibold text-sm transition">Kembali</button>
+                        <button type="button" @click="prevPage()" class="px-5 py-3 rounded-lg border border-[#D9C2F0] bg-white hover:bg-purple-50 text-purple-deep font-semibold text-sm transition cursor-pointer">Kembali</button>
                         <button type="submit" class="px-6 py-3 rounded-lg bg-purple-deep hover:bg-[#3D1D66] text-white font-bold text-sm shadow-md transition flex items-center gap-2 cursor-pointer">
                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
                             <span>Kirim Formulir Pendaftaran</span>

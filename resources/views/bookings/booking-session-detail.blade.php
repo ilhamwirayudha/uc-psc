@@ -103,6 +103,7 @@
             const form = document.getElementById('form-booking-detail');
             return JSON.stringify({
                 paymentStatusVal: this.paymentStatusVal,
+                billingSchemeVal: form?.querySelector('[name=billing_scheme]')?.value ?? '',
                 vaNumberVal: this.vaNumberVal,
                 final_price: form?.querySelector('[name=final_price]')?.value ?? '',
                 finance_invoice_number: form?.querySelector('[name=finance_invoice_number]')?.value ?? '',
@@ -161,6 +162,8 @@
                 } else if (card === 'editPembayaran') {
                     this.paymentStatusVal = snap.paymentStatusVal;
                     this.vaNumberVal = snap.vaNumberVal;
+                    const bsEl = form?.querySelector('[name=billing_scheme]');
+                    if (bsEl && snap.billingSchemeVal !== undefined) bsEl.value = snap.billingSchemeVal;
                     ['final_price', 'finance_invoice_number', 'payment_proof_notes', 'overtime_payment_status', 'overtime_final_price', 'overtime_va_number'].forEach(k => {
                         const el = form?.querySelector(`[name=${k}]`);
                         if (el) el.value = snap[k] ?? '';
@@ -505,7 +508,7 @@
                                     </template>
                                 </div>
                                 <span class="text-xs font-semibold mt-1.5 transition whitespace-nowrap"
-                                      :class="activeStep === 4 ? 'text-white font-bold' : 'text-purple-200 group-hover:text-white'">
+                                      :class="activeStep === 4 ? 'text-white font-bold' : (highestCompletedStep >= 4 ? 'text-emerald-300 font-medium' : 'text-purple-200 group-hover:text-white')">
                                     Status & Catatan
                                 </span>
                             </div>
@@ -565,7 +568,7 @@
                         <div x-show="activeStep === 1" x-cloak class="space-y-4">
                             @if($booking->kategori === 'pending' && auth()->user()->isAdmin())
                                 <div class="bg-white rounded-xl border border-[#EDE1FA] shadow-xs overflow-hidden">
-                                    <div class="px-5 py-4 bg-purple-deep border-b border-[#EDE1FA] flex items-center justify-between">
+                                    <div class="px-5 py-4 bg-purple-deep/95 border-b border-[#EDE1FA] flex items-center justify-between">
                                         <h4 class="font-bold text-white text-xs sm:text-sm uppercase tracking-wider">
                                             Klasifikasi Layanan (Biography Form EN)
                                         </h4>
@@ -707,7 +710,7 @@
                                                 <div>
                                                     <span class="text-xs font-medium text-slate-500 block mb-1">Agama / Kepercayaan</span>
                                                     <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center">
-                                                        <span class="text-sm font-medium text-black">{{ $client->religion ?? '-' }}</span>
+                                                        <span class="text-sm font-medium text-black">{{ $client->religion_label ?: '-' }}</span>
                                                     </div>
                                                 </div>
 
@@ -826,7 +829,7 @@
                                                             <option value="Umum">Umum</option>
                                                             <option value="Kerja Sama">Kerja Sama (Civitas UC Aktif: Mahasiswa / Karyawan)</option>
                                                         </select>
-                                                        <p class="text-[11px] font-medium text-slate-500 pt-1">Tarif Kerja Sama konseling berlaku untuk civitas UC aktif dengan pembayaran personal H-1.</p>
+                                                        <p class="text-[11px] font-medium text-slate-500 pt-1">Tarif Kerja Sama konseling berlaku untuk civitas UC aktif (mahasiswa/karyawan); pembayaran personal ditagih H-1, sedangkan yang ditanggung unit/HCM masuk Rekap Bulanan (I).</p>
                                                     </div>
                                                 </div>
 
@@ -1079,7 +1082,7 @@
                                                 <div class="bg-slate-50 border border-slate-100 rounded-lg p-3 space-y-1">
                                                     <label class="block text-xs font-medium text-slate-500">Ruangan / Link Meet</label>
                                                     <input type="text" name="location" :disabled="!editJadwal" value="{{ old('location', $location) }}"
-                                                        :placeholder="sessionType === 'online' ? 'https://meet.google.com/...' : 'Ruang Konseling A'"
+                                                        :placeholder="sessionType === 'online' ? 'https://meet.google.com/...' : 'Ruang 2133 (atau ruang tentatif Lt. 21)'"
                                                         class="w-full px-3 py-1.5 border border-[#D9C2F0] rounded-lg text-xs bg-white font-medium text-black">
                                                 </div>
                                                 @if($booking->kategori === 'konseling')
@@ -1188,6 +1191,13 @@
                                                 @endif
 
                                                 <div class="bg-slate-50 border border-slate-100 rounded-lg p-3.5 space-y-1">
+                                                    <span class="text-xs font-medium text-slate-500 block">Sumber Pembayaran / Skema Penagihan:</span>
+                                                    <span class="text-sm font-medium text-black block mt-0.5">
+                                                        {{ $booking->billing_scheme === 'I' ? 'Internal UC / HCM (Rekap Bulanan — I)' : 'Pribadi (Tagihan H-1)' }}
+                                                    </span>
+                                                </div>
+
+                                                <div class="bg-slate-50 border border-slate-100 rounded-lg p-3.5 space-y-1">
                                                     <span class="text-xs font-medium text-slate-500 block">Status Pembayaran Saat Ini:</span>
                                                     <span class="text-sm font-medium text-black block mt-0.5">
                                                         {{ match($booking->payment_workflow_status) {
@@ -1240,6 +1250,15 @@
 
                                             {{-- Edit Mode Pembayaran --}}
                                             <div x-show="editPembayaran" x-cloak class="space-y-3">
+                                                <div class="bg-slate-50 border border-slate-100 rounded-lg p-3 space-y-1.5">
+                                                    <label class="block text-xs font-medium text-slate-500">Sumber Pembayaran / Skema Penagihan</label>
+                                                    <select name="billing_scheme" :disabled="!editPembayaran"
+                                                        class="w-full px-3 py-2 border border-[#D9C2F0] rounded-lg text-xs bg-white font-medium text-black">
+                                                        <option value="v" {{ $booking->billing_scheme !== 'I' ? 'selected' : '' }}>Pribadi (Tagihan H-1)</option>
+                                                        <option value="I" {{ $booking->billing_scheme === 'I' ? 'selected' : '' }}>Internal UC / HCM (Rekap Bulanan — I)</option>
+                                                    </select>
+                                                </div>
+
                                                 <div class="bg-slate-50 border border-slate-100 rounded-lg p-3 space-y-1.5">
                                                     <label class="block text-xs font-medium text-slate-500">Pilih Status Pembayaran</label>
                                                     <select name="payment_workflow_status" :disabled="!editPembayaran" x-model="paymentStatusVal" @change="onPaymentStatusChange()"
@@ -1375,7 +1394,7 @@
 
                     {{-- Card Sesi Lanjutan (Follow-Up) di Step 4 --}}
                     <div x-show="activeStep === 4" x-cloak class="mt-4 bg-white rounded-xl border border-[#EDE1FA] shadow-xs overflow-hidden">
-                        <div class="px-5 py-4 bg-purple-deep border-b border-[#EDE1FA] flex items-center justify-between">
+                        <div class="px-5 py-4 bg-purple-deep/95 border-b border-[#EDE1FA] flex items-center justify-between">
                             <h4 class="font-bold text-white text-xs sm:text-sm uppercase tracking-wider">
                                 Rantai Sesi Lanjutan (Follow-Up)
                             </h4>

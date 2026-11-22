@@ -78,6 +78,7 @@ class DashboardController extends Controller
                       ->orWhere(function ($sub) {
                           $sub->whereNotNull('tanggal_dijadwalkan')
                               ->whereDate('tanggal_dijadwalkan', '<=', now()->addDays(2)->toDateString())
+                              ->where(fn ($bs) => $bs->whereNull('billing_scheme')->orWhere('billing_scheme', '!=', 'I'))
                               ->whereNotIn('payment_workflow_status', ['lunas', 'lunas_overtime']);
                       });
                 })

@@ -54,10 +54,10 @@ class="relative z-50"
 aria-labelledby="client-modal-title" role="dialog" aria-modal="true" x-cloak>
 
     {{-- Background backdrop --}}
-    <div x-show="clientModalOpen" x-transition.opacity class="fixed inset-0 bg-[#1F0E38]/55 backdrop-blur-md transition-opacity"></div>
+    <div x-show="clientModalOpen" x-transition:enter="ease-out duration-150" x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100" x-transition:leave="ease-in duration-100" x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0" class="fixed inset-0 bg-[#1F0E38]/55 transition-opacity"></div>
     
     {{-- Modal panel --}}
-    <div x-show="clientModalOpen" x-transition class="fixed inset-0 z-10 overflow-y-auto">
+    <div x-show="clientModalOpen" x-transition:enter="ease-out duration-150" x-transition:enter-start="opacity-0 scale-95" x-transition:enter-end="opacity-100 scale-100" x-transition:leave="ease-in duration-100" x-transition:leave-start="opacity-100 scale-100" x-transition:leave-end="opacity-0 scale-95" class="fixed inset-0 z-10 overflow-y-auto">
         <div class="flex min-h-full items-end justify-center p-3 text-center sm:items-center sm:p-4">
             <div class="relative transform overflow-hidden rounded-2xl glass-modal text-left transition-all sm:my-6 w-full max-w-5xl">
                 
@@ -167,12 +167,12 @@ aria-labelledby="client-modal-title" role="dialog" aria-modal="true" x-cloak>
                                     {{-- 2. Anak --}}
                                     <button type="button"
                                         @click="setFormType('anak')"
-                                        :class="form_type === 'anak' ? 'border-2 border-amber-500 bg-amber-50/70 shadow-xs' : 'border border-[#EDE1FA] bg-[#FAF9FD] hover:bg-white hover:border-amber-300'"
+                                        :class="form_type === 'anak' ? 'border-2 border-purple-deep bg-[#F3EAFB] shadow-xs' : 'border border-[#EDE1FA] bg-[#FAF9FD] hover:bg-white hover:border-purple-300'"
                                         class="p-4 rounded-xl text-left cursor-pointer transition flex flex-col justify-between space-y-2">
                                         <div class="flex items-start justify-between gap-2">
                                             <span class="text-2xl">🧒</span>
                                             <span class="text-[10px] font-bold px-2 py-0.5 rounded-full"
-                                                :class="form_type === 'anak' ? 'bg-amber-600 text-white' : 'bg-amber-100 text-amber-800'">
+                                                :class="form_type === 'anak' ? 'bg-purple-deep text-white' : 'bg-purple-100 text-purple-deep'">
                                                 Aktif
                                             </span>
                                         </div>
@@ -185,12 +185,12 @@ aria-labelledby="client-modal-title" role="dialog" aria-modal="true" x-cloak>
                                     {{-- 3. Pra Nikah --}}
                                     <button type="button"
                                         @click="setFormType('pra_nikah')"
-                                        :class="form_type === 'pra_nikah' ? 'border-2 border-rose-500 bg-rose-50/70 shadow-xs' : 'border border-[#EDE1FA] bg-[#FAF9FD] hover:bg-white hover:border-rose-300'"
+                                        :class="form_type === 'pra_nikah' ? 'border-2 border-purple-deep bg-[#F3EAFB] shadow-xs' : 'border border-[#EDE1FA] bg-[#FAF9FD] hover:bg-white hover:border-purple-300'"
                                         class="p-4 rounded-xl text-left cursor-pointer transition flex flex-col justify-between space-y-2">
                                         <div class="flex items-start justify-between gap-2">
                                             <span class="text-2xl">💍</span>
                                             <span class="text-[10px] font-bold px-2 py-0.5 rounded-full"
-                                                :class="form_type === 'pra_nikah' ? 'bg-rose-600 text-white' : 'bg-rose-100 text-rose-800'">
+                                                :class="form_type === 'pra_nikah' ? 'bg-purple-deep text-white' : 'bg-purple-100 text-purple-deep'">
                                                 Aktif
                                             </span>
                                         </div>
@@ -203,12 +203,12 @@ aria-labelledby="client-modal-title" role="dialog" aria-modal="true" x-cloak>
                                     {{-- 4. Pernikahan --}}
                                     <button type="button"
                                         @click="setFormType('pernikahan')"
-                                        :class="form_type === 'pernikahan' ? 'border-2 border-red-500 bg-red-50/70 shadow-xs' : 'border border-[#EDE1FA] bg-[#FAF9FD] hover:bg-white hover:border-red-300'"
+                                        :class="form_type === 'pernikahan' ? 'border-2 border-purple-deep bg-[#F3EAFB] shadow-xs' : 'border border-[#EDE1FA] bg-[#FAF9FD] hover:bg-white hover:border-purple-300'"
                                         class="p-4 rounded-xl text-left cursor-pointer transition flex flex-col justify-between space-y-2">
                                         <div class="flex items-start justify-between gap-2">
                                             <span class="text-2xl">❤️</span>
                                             <span class="text-[10px] font-bold px-2 py-0.5 rounded-full"
-                                                :class="form_type === 'pernikahan' ? 'bg-red-600 text-white' : 'bg-red-100 text-red-800'">
+                                                :class="form_type === 'pernikahan' ? 'bg-purple-deep text-white' : 'bg-purple-100 text-purple-deep'">
                                                 Aktif
                                             </span>
                                         </div>
@@ -221,12 +221,12 @@ aria-labelledby="client-modal-title" role="dialog" aria-modal="true" x-cloak>
                                     {{-- 5. Non-Industri --}}
                                     <button type="button"
                                         @click="setFormType('non_industri')"
-                                        :class="form_type === 'non_industri' ? 'border-2 border-teal-600 bg-teal-50/70 shadow-xs' : 'border border-[#EDE1FA] bg-[#FAF9FD] hover:bg-white hover:border-teal-300'"
+                                        :class="form_type === 'non_industri' ? 'border-2 border-purple-deep bg-[#F3EAFB] shadow-xs' : 'border border-[#EDE1FA] bg-[#FAF9FD] hover:bg-white hover:border-purple-300'"
                                         class="p-4 rounded-xl text-left cursor-pointer transition flex flex-col justify-between space-y-2">
                                         <div class="flex items-start justify-between gap-2">
                                             <span class="text-2xl">🎓</span>
                                             <span class="text-[10px] font-bold px-2 py-0.5 rounded-full"
-                                                :class="form_type === 'non_industri' ? 'bg-teal-700 text-white' : 'bg-teal-100 text-teal-800'">
+                                                :class="form_type === 'non_industri' ? 'bg-purple-deep text-white' : 'bg-purple-100 text-purple-deep'">
                                                 Aktif
                                             </span>
                                         </div>
@@ -239,12 +239,12 @@ aria-labelledby="client-modal-title" role="dialog" aria-modal="true" x-cloak>
                                     {{-- 6. Biography Form (English) --}}
                                     <button type="button"
                                         @click="setFormType('biography_en')"
-                                        :class="form_type === 'biography_en' ? 'border-2 border-indigo-600 bg-indigo-50/70 shadow-xs' : 'border border-[#EDE1FA] bg-[#FAF9FD] hover:bg-white hover:border-indigo-300'"
+                                        :class="form_type === 'biography_en' ? 'border-2 border-purple-deep bg-[#F3EAFB] shadow-xs' : 'border border-[#EDE1FA] bg-[#FAF9FD] hover:bg-white hover:border-purple-300'"
                                         class="p-4 rounded-xl text-left cursor-pointer transition flex flex-col justify-between space-y-2">
                                         <div class="flex items-start justify-between gap-2">
                                             <span class="text-2xl">🌐</span>
                                             <span class="text-[10px] font-bold px-2 py-0.5 rounded-full"
-                                                :class="form_type === 'biography_en' ? 'bg-indigo-700 text-white' : 'bg-indigo-100 text-indigo-800'">
+                                                :class="form_type === 'biography_en' ? 'bg-purple-deep text-white' : 'bg-purple-100 text-purple-deep'">
                                                 Aktif
                                             </span>
                                         </div>

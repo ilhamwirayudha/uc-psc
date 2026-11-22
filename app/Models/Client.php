@@ -66,52 +66,46 @@ class Client extends Model
 
     public function getCompanyNameAttribute(): ?string
     {
-        if (!$this->isIndustri()) {
-            return null;
-        }
-
-        // 1. Cek company_name
+        // 1. Cek kolom resmi clients.company_name (diisi saat penjadwalan Psikotes / edit biodata staf)
         if (!empty($this->attributes['company_name'])) {
             return trim($this->attributes['company_name']);
         }
 
-        // 2. Jika occupation berformat "Jabatan - Nama Perusahaan", ambil bagian perusahaan setelah " - "
-        if (!empty($this->occupation) && str_contains($this->occupation, ' - ')) {
-            $parts = explode(' - ', $this->occupation);
-            $candidate = trim(end($parts));
-            if (!empty($candidate)) {
-                return $candidate;
+        // 2. Cek perusahaan pemesan dari riwayat booking psikotes klien (jika ada)
+        if ($this->exists) {
+            if ($this->relationLoaded('bookings')) {
+                $booking = $this->bookings->first(fn ($b) => $b->kategori === 'psikotes' && !empty($b->company_id));
+                if ($booking && $booking->relationLoaded('company') && $booking->company) {
+                    return trim($booking->company->name);
+                }
+            } else {
+                $companyName = Booking::query()
+                    ->where('kategori', 'psikotes')
+                    ->whereNotNull('company_id')
+                    ->where(function ($q) {
+                        $q->where('client_id', $this->id)
+                            ->orWhereHas('candidates', fn ($cq) => $cq->where('client_id', $this->id));
+                    })
+                    ->with('company:id,name')
+                    ->latest('id')
+                    ->first()
+                    ?->company?->name;
+
+                if (!empty($companyName)) {
+                    return trim($companyName);
+                }
             }
         }
 
-        // 3. Jika occupation sendiri mengandung entitas nama perusahaan (PT, CV, dll.)
-        if (!empty($this->occupation) && preg_match('/(?:PT|CV|UD|Firma|Yayasan|Corp|Ltd|Inc)\b/i', $this->occupation)) {
-            return trim($this->occupation);
-        }
-
-        // 4. Cari dari data formulir industri (clientForms) jika tersedia
+        // 3. Cek kolom resmi client_forms.company_name (hanya bila secara eksplisit diisi pemesan)
         if ($this->relationLoaded('clientForms') || $this->exists) {
             $industriForm = $this->relationLoaded('clientForms')
-                ? $this->clientForms->firstWhere('form_type', 'industri')
-                : $this->clientForms()->where('form_type', 'industri')->latest()->first();
+                ? $this->clientForms->first(fn ($f) => $f->form_type === 'industri' && !empty($f->company_name))
+                : $this->clientForms()->where('form_type', 'industri')->whereNotNull('company_name')->latest()->first();
 
-            if ($industriForm && !empty($industriForm->answers)) {
-                $answers = $industriForm->answers;
-                if (!empty($answers['nama_perusahaan'])) {
-                    return trim($answers['nama_perusahaan']);
-                }
-                if (!empty($answers['perusahaan'])) {
-                    return trim($answers['perusahaan']);
-                }
-                if (!empty($answers['instansi_1_nama'])) {
-                    return trim($answers['instansi_1_nama']);
-                }
+            if ($industriForm && !empty($industriForm->company_name)) {
+                return trim($industriForm->company_name);
             }
-        }
-
-        // 5. Cek notes jika mencantumkan info perusahaan
-        if (!empty($this->notes) && preg_match('/(?:Nama Perusahaan|Perusahaan|Instansi)\s*:\s*([^\n\r]+)/i', $this->notes, $matches)) {
-            return trim($matches[1]);
         }
 
         return null;
@@ -281,8 +275,116 @@ class Client extends Model
         return $this->hasMany(Pairing::class);
     }
 
+    /**
+     * Menentukan apakah profil klien ini berasal dari Biography Form (English / internasional).
+     */
+    public function isBiographyClient(): bool
+    {
+        if ($this->relationLoaded('clientForms')) {
+            $latest = $this->clientForms->sortByDesc('id')->first();
+            if ($latest) {
+                return $latest->form_type === 'biography_en';
+            }
+        } elseif ($this->exists) {
+            $latestType = $this->clientForms()->latest('id')->value('form_type');
+            if ($latestType !== null) {
+                return $latestType === 'biography_en';
+            }
+        }
+
+        return strtolower(trim((string) ($this->service_type ?? ''))) === 'biography form (english)';
+    }
+
+    public function getIsBiographyClientAttribute(): bool
+    {
+        return $this->isBiographyClient();
+    }
+
+    public static function normalizeEducationForLocale(?string $raw, bool $isEnglish): string
+    {
+        $clean = trim((string) ($raw ?? ''));
+        if ($clean === '') {
+            return '';
+        }
+
+        $lower = strtolower($clean);
+
+        if ($isEnglish) {
+            return match ($lower) {
+                'sd', 'sd / sederajat', 'elementary school', 'elementary school (sd)' => 'Elementary School',
+                'smp', 'smp / sederajat', 'junior high school', 'junior high school (smp)' => 'Junior High School',
+                'sma', 'smk', 'sma_smk', 'sma / smk', 'high school / vocational', 'senior high school / vocational (sma/smk)' => 'High School / Vocational',
+                'd3', 'd4', 'diploma', 'diploma / d3', 'diploma (d3/d4)', 'associate degree / diploma' => 'Associate Degree / Diploma',
+                's1', 'sarjana', 'sarjana / s1', 'sarjana (s1)', 'bachelor', 'bachelor (s1)', "bachelor's degree", "bachelor's degree (s1)" => "Bachelor's Degree",
+                's2', 'magister', 'magister / s2', 'magister (s2)', 'master', "master's degree", "master's degree (s2)" => "Master's Degree",
+                's3', 'doktor', 'doktor / s3', 'doktor (s3)', 'doctorate', 'doctorate (s3)', 'doctorate / phd', 'phd' => 'Doctorate / PhD',
+                'lainnya', 'other' => 'Other',
+                default => $clean,
+            };
+        }
+
+        return match ($lower) {
+            'tk', 'paud', 'paud_tk', 'paud / tk', 'tk / paud', 'kindergarten (tk)' => 'TK / PAUD',
+            'sd', 'sd / sederajat', 'elementary school', 'elementary school (sd)' => 'SD',
+            'smp', 'smp / sederajat', 'junior high school', 'junior high school (smp)' => 'SMP',
+            'sma_smk', 'sma / smk', 'sma', 'smk', 'high school / vocational', 'senior high school / vocational (sma/smk)' => 'SMA / SMK',
+            'd3', 'd4', 'diploma / d3', 'diploma (d3/d4)', 'diploma', 'associate degree / diploma' => 'Diploma (D3/D4)',
+            's1', 'sarjana / s1', 'sarjana (s1)', 'sarjana', 'bachelor', 'bachelor (s1)', "bachelor's degree", "bachelor's degree (s1)" => 'Sarjana (S1)',
+            's2', 'magister / s2', 'magister (s2)', 'magister', 'master', "master's degree", "master's degree (s2)" => 'Magister (S2)',
+            's3', 'doktor / s3', 'doktor (s3)', 'doktor', 'doctorate', 'doctorate (s3)', 'doctorate / phd', 'phd' => 'Doktor (S3)',
+            'lainnya', 'other' => 'Lainnya',
+            default => $clean,
+        };
+    }
+
+    public static function normalizeReligionForLocale(?string $raw, bool $isEnglish): string
+    {
+        $clean = trim((string) ($raw ?? ''));
+        if ($clean === '') {
+            return '';
+        }
+
+        $lower = strtolower($clean);
+
+        if ($isEnglish) {
+            return match ($lower) {
+                'islam' => 'Islam',
+                'kristen', 'kristen protestan', 'christian', 'protestant', 'protestant christian' => 'Protestant Christian',
+                'katolik', 'catholic' => 'Catholic',
+                'hindu', 'hinduism' => 'Hindu',
+                'buddha', 'buddhism', 'buddhist' => 'Buddhist',
+                'konghucu', 'khonghucu', 'confucian', 'confucianism' => 'Confucian',
+                'lainnya', 'other' => 'Other',
+                default => $clean,
+            };
+        }
+
+        return match ($lower) {
+            'islam' => 'Islam',
+            'kristen', 'kristen protestan', 'christian', 'protestant', 'protestant christian' => 'Kristen Protestan',
+            'katolik', 'catholic' => 'Katolik',
+            'hindu', 'hinduism' => 'Hindu',
+            'buddha', 'buddhism', 'buddhist' => 'Buddha',
+            'konghucu', 'khonghucu', 'confucian', 'confucianism' => 'Konghucu',
+            'lainnya', 'other' => 'Lainnya',
+            default => $clean,
+        };
+    }
+
     public function getGenderLabelAttribute(): string
     {
+        if ($this->isBiographyClient()) {
+            return match($this->gender) {
+                'l' => 'Male',
+                'p' => 'Female',
+                'non_binary' => 'Non-binary',
+                'transgender' => 'Transgender',
+                'prefer_not_to_say' => 'Prefer not to say',
+                'other' => 'Other',
+                default => '-',
+            };
+        }
+
         return match($this->gender) {
             'l' => 'Laki-laki',
             'p' => 'Perempuan',
@@ -296,18 +398,14 @@ class Client extends Model
 
     public function getEducationLabelAttribute(): string
     {
-        return match(strtolower((string)$this->education)) {
-            'tk', 'paud', 'paud_tk', 'paud / tk' => 'TK',
-            'sd', 'sd / sederajat' => 'SD',
-            'smp', 'smp / sederajat' => 'SMP',
-            'sma_smk', 'sma / smk', 'sma', 'smk' => 'SMA / SMK',
-            'd3', 'd4', 'diploma / d3', 'diploma (d3/d4)', 'diploma' => 'Diploma (D3/D4)',
-            's1', 'sarjana / s1', 'sarjana (s1)', 'sarjana' => 'Sarjana (S1)',
-            's2', 'magister / s2', 'magister (s2)', 'magister' => 'Magister (S2)',
-            's3', 'doktor / s3', 'doktor (s3)', 'doktor' => 'Doktor (S3)',
-            'lainnya', 'other' => 'Lainnya',
-            default => $this->education ?: '-',
-        };
+        $normalized = self::normalizeEducationForLocale($this->education, $this->isBiographyClient());
+        return $normalized !== '' ? $normalized : '-';
+    }
+
+    public function getReligionLabelAttribute(): string
+    {
+        $normalized = self::normalizeReligionForLocale($this->religion, $this->isBiographyClient());
+        return $normalized !== '' ? $normalized : '-';
     }
 
     public function getMaritalStatusLabelAttribute(): string
@@ -626,9 +724,11 @@ class Client extends Model
         };
 
         $dobFormatted = $this->dob ? $this->dob->format('Y-m-d') : null;
-        $dobLocale = $this->dob ? $this->dob->locale('id')->isoFormat('D MMMM Y') : null;
+        $dobLocaleId = $this->dob ? $this->dob->locale('id')->isoFormat('D MMMM Y') : null;
+        $dobLocaleEn = $this->dob ? $this->dob->locale('en')->isoFormat('D MMMM Y') : null;
 
         foreach ($this->clientForms as $form) {
+            $isBioForm = ($form->form_type === 'biography_en');
             $answers = $form->answers ?? [];
             if (!is_array($answers)) {
                 $answers = [];
@@ -680,13 +780,14 @@ class Client extends Model
             }
 
             // Kombinasi tempat_tanggal_lahir / birth_place_date
-            if (!empty($this->birth_place) && $dobLocale !== null) {
-                $combined = "{$this->birth_place}, {$dobLocale}";
+            if (!empty($this->birth_place) && $dobLocaleId !== null) {
+                $combinedId = "{$this->birth_place}, {$dobLocaleId}";
+                $combinedEn = "{$this->birth_place}, {$dobLocaleEn}";
                 if (array_key_exists('tempat_tanggal_lahir', $answers)) {
-                    $answers['tempat_tanggal_lahir'] = $combined;
+                    $answers['tempat_tanggal_lahir'] = $combinedId;
                 }
                 if (array_key_exists('birth_place_date', $answers)) {
-                    $answers['birth_place_date'] = $combined;
+                    $answers['birth_place_date'] = $isBioForm ? $combinedEn : $combinedId;
                 }
             }
 
@@ -733,33 +834,35 @@ class Client extends Model
 
             // 7. Agama
             if (!empty($this->religion)) {
-                if (array_key_exists('agama', $answers) || !isset($answers['religion'])) {
-                    $answers['agama'] = $this->religion;
+                $relForForm = self::normalizeReligionForLocale($this->religion, $isBioForm);
+                if (array_key_exists('agama', $answers) || (!$isBioForm && !isset($answers['religion']))) {
+                    $answers['agama'] = self::normalizeReligionForLocale($this->religion, false);
                 }
-                if (array_key_exists('religion', $answers)) {
-                    $answers['religion'] = $this->religion;
+                if (array_key_exists('religion', $answers) || $isBioForm) {
+                    $answers['religion'] = $relForForm;
                 }
             }
 
             // 8. Pendidikan Terakhir
             if (!empty($this->education)) {
-                if (array_key_exists('pendidikan_terakhir', $answers) || (!isset($answers['education']) && $form->form_type !== 'biography_en')) {
-                    $answers['pendidikan_terakhir'] = $this->education;
+                $eduForForm = self::normalizeEducationForLocale($this->education, $isBioForm);
+                if (array_key_exists('pendidikan_terakhir', $answers) || (!isset($answers['education']) && !$isBioForm)) {
+                    $answers['pendidikan_terakhir'] = self::normalizeEducationForLocale($this->education, false);
                 }
                 if (array_key_exists('education', $answers)) {
-                    $answers['education'] = $this->education;
+                    $answers['education'] = $eduForForm;
                 }
                 if (array_key_exists('pendidikan', $answers)) {
-                    $answers['pendidikan'] = $this->education;
+                    $answers['pendidikan'] = self::normalizeEducationForLocale($this->education, false);
                 }
-                if (array_key_exists('last_education', $answers) || $form->form_type === 'biography_en') {
-                    $answers['last_education'] = $this->education;
+                if (array_key_exists('last_education', $answers) || $isBioForm) {
+                    $answers['last_education'] = self::normalizeEducationForLocale($this->education, true);
                 }
             }
 
             // 9. Pekerjaan
             if ($this->occupation !== null) {
-                if (array_key_exists('pekerjaan', $answers) || !isset($answers['occupation'])) {
+                if (array_key_exists('pekerjaan', $answers) || (!$isBioForm && !isset($answers['occupation']))) {
                     $answers['pekerjaan'] = $this->occupation;
                 }
                 if (array_key_exists('occupation', $answers)) {

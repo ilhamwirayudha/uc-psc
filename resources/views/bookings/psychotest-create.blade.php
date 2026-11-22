@@ -47,8 +47,8 @@
 
 <div x-data="{
     mode: '{{ old('mode', 'industri') }}',
-    companyId: '{{ old('company_id', '') }}',
-    picName: '{{ old('pic_name', '') }}',
+    companyId: '{{ old('company_id', isset($preselectedCompany) && $preselectedCompany ? $preselectedCompany->id : '') }}',
+    picName: '{{ old('pic_name', isset($preselectedCompany) && $preselectedCompany ? ($preselectedCompany->pic_name ?? '') : '') }}',
     tanggalDijadwalkan: '{{ old('tanggal_dijadwalkan', now()->toDateString()) }}',
     sessionStart: '{{ old('session_start', '09:00') }}',
     sessionEnd: '{{ old('session_end', '12:00') }}',
@@ -75,9 +75,114 @@
     skorerManualIds: @js(array_map('strval', (array) old('skorer_manual_ids', []))),
     skorerSoftwareIds: @js(array_map('strval', (array) old('skorer_software_ids', []))),
 
-    // State modal unsaved
+    // State modal unsaved & Quick-Add Perusahaan Baru
     unsavedModalOpen: false,
     pendingCancelUrl: '{{ route('bookings.psychotest') }}',
+    showQuickCompanyModal: false,
+    showQuickCompanyUnsaved: false,
+    isSavingQuickCompany: false,
+    quickCompanyErrors: [],
+    quickCompanyForm: {
+        name: '',
+        category: 'umum',
+        email: '',
+        phone: '',
+        address: '',
+        nib: '',
+        npwp: '',
+        notes: '',
+        pic_name: '',
+        pic_phone: '',
+        pic_email: '',
+        pic_notes: '',
+    },
+    initialQuickCompanyForm: null,
+
+    emptyQuickCompany() {
+        return {
+            name: '', category: 'umum', email: '', phone: '', address: '',
+            nib: '', npwp: '', notes: '', pic_name: '', pic_phone: '', pic_email: '', pic_notes: '',
+        };
+    },
+
+    init() {
+        if (this.companyId) {
+            this.onCompanyChange();
+        }
+    },
+
+    openQuickCompanyModal() {
+        this.quickCompanyForm = this.emptyQuickCompany();
+        this.initialQuickCompanyForm = JSON.parse(JSON.stringify(this.quickCompanyForm));
+        this.quickCompanyErrors = [];
+        this.showQuickCompanyModal = true;
+    },
+
+    isQuickCompanyDirty() {
+        if (!this.showQuickCompanyModal || !this.initialQuickCompanyForm) return false;
+        return JSON.stringify(this.quickCompanyForm) !== JSON.stringify(this.initialQuickCompanyForm);
+    },
+
+    requestCloseQuickCompany() {
+        if (this.isQuickCompanyDirty()) {
+            this.showQuickCompanyUnsaved = true;
+            return;
+        }
+        this.showQuickCompanyModal = false;
+    },
+
+    confirmDiscardQuickCompany() {
+        this.showQuickCompanyUnsaved = false;
+        this.showQuickCompanyModal = false;
+        this.quickCompanyForm = this.emptyQuickCompany();
+    },
+
+    async submitQuickCompany() {
+        if (this.isSavingQuickCompany) return;
+        this.isSavingQuickCompany = true;
+        this.quickCompanyErrors = [];
+        try {
+            const resp = await fetch('{{ route('companies.store') }}', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': '{{ csrf_token() }}',
+                },
+                body: JSON.stringify(this.quickCompanyForm),
+            });
+            const data = await resp.json();
+            if (!resp.ok) {
+                if (data && data.errors) {
+                    this.quickCompanyErrors = Object.values(data.errors).flat();
+                } else {
+                    this.quickCompanyErrors = [data?.message || 'Gagal menyimpan perusahaan baru.'];
+                }
+                return;
+            }
+            if (data.company) {
+                this.companies.push({
+                    id: data.company.id,
+                    name: data.company.name,
+                    category: data.company.category,
+                    pic_name: data.company.pic_name,
+                });
+                this.companies.sort((a, b) => a.name.localeCompare(b.name));
+                this.companyId = String(data.company.id);
+                this.picName = data.company.pic_name || '';
+                this.onCompanyChange();
+            }
+            this.showQuickCompanyModal = false;
+            this.quickCompanyForm = this.emptyQuickCompany();
+            if (window.showToast) {
+                window.showToast('Perusahaan baru berhasil ditambahkan dan dipilih.', 'success');
+            }
+        } catch (err) {
+            this.quickCompanyErrors = ['Terjadi kesalahan jaringan saat menyimpan perusahaan.'];
+        } finally {
+            this.isSavingQuickCompany = false;
+        }
+    },
 
     get selectedCompany() {
         return this.companies.find(c => String(c.id) === String(this.companyId)) || null;
@@ -139,7 +244,9 @@
             if (!q) return true;
             return (f.client_name || '').toLowerCase().includes(q)
                 || (f.company_name || '').toLowerCase().includes(q)
-                || (f.target_position || '').toLowerCase().includes(q);
+                || (f.target_position || '').toLowerCase().includes(q)
+                || (f.client_phone || '').toLowerCase().includes(q)
+                || (f.created_at || '').toLowerCase().includes(q);
         });
     },
 
@@ -287,16 +394,20 @@
         return parts.join(', ') || '-';
     },
 
-    get kilatConflictWarning() {
+    get kilatPriorityInfo() {
         const kilatCounts = {};
         for (const c of this.candidateRows) {
             if (c.is_kilat && c.assigned_psikolog_id) {
                 kilatCounts[c.assigned_psikolog_id] = (kilatCounts[c.assigned_psikolog_id] || 0) + 1;
-                if (kilatCounts[c.assigned_psikolog_id] > 1) {
-                    const p = this.counselors.find(x => String(x.id) === String(c.assigned_psikolog_id));
-                    return `${p ? p.name : 'Psikolog'} tidak boleh memegang lebih dari 1 kandidat KILAT pada hari yang sama.`;
-                }
             }
+        }
+        const multi = Object.entries(kilatCounts).filter(([, cnt]) => cnt > 1);
+        if (multi.length > 0) {
+            const parts = multi.map(([id, cnt]) => {
+                const p = this.counselors.find(x => String(x.id) === String(id));
+                return `${p ? p.name : 'Psikolog'} (${cnt} KILAT)`;
+            });
+            return `Catatan Prioritas: ${parts.join(', ')} — seluruh kandidat KILAT akan didahulukan di urutan SLA terdepan.`;
         }
         return '';
     },
@@ -357,7 +468,13 @@
                     </div>
 
                     <div x-show="mode === 'industri'">
-                        <label class="text-xs font-medium text-slate-500 mb-1 block">Perusahaan *</label>
+                        <div class="flex items-center justify-between mb-1">
+                            <label class="text-xs font-medium text-slate-500 block">Perusahaan *</label>
+                            <button type="button" @click="openQuickCompanyModal()"
+                                class="text-xs font-semibold text-purple-deep hover:text-orange transition cursor-pointer">
+                                + Perusahaan Baru
+                            </button>
+                        </div>
                         <select name="company_id" x-model="companyId" @change="onCompanyChange()" :required="mode === 'industri'"
                             class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] bg-white text-sm font-medium text-black min-h-[42px]">
                             <option value="">-- Pilih Perusahaan --</option>
@@ -382,7 +499,7 @@
                             <p class="text-xs font-medium text-slate-500">Menampilkan formulir berstatus Belum Dibooking</p>
                         </div>
                         <div class="flex items-center gap-2">
-                            <input type="text" x-model="formSearch" placeholder="Filter nama kandidat / perusahaan..."
+                            <input type="text" x-model="formSearch" placeholder="Filter nama kandidat, posisi, atau tanggal..."
                                 class="px-3.5 py-2 rounded-lg border border-[#D9C2F0] bg-white text-xs font-medium text-black">
                             <button type="button" @click="addManualCandidate()" class="px-3.5 py-2 rounded-lg bg-white border border-[#D9C2F0] text-black hover:text-purple-deep text-xs font-semibold shadow-xs cursor-pointer whitespace-nowrap">
                                 + Tambah Manual
@@ -490,7 +607,7 @@
                     </div>
                     <div>
                         <label class="text-xs font-medium text-slate-500 mb-1 block">Lokasi / Tautan</label>
-                        <input type="text" name="location" x-model="location" placeholder="Ruang UC PSC / Link Zoom"
+                        <input type="text" name="location" x-model="location" placeholder="Ruang 2133 (Lt. 21) / Link Zoom"
                             class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] bg-white text-sm font-medium text-black min-h-[42px]">
                     </div>
                 </div>
@@ -580,13 +697,13 @@
                     Paket Non-Industri Khusus tidak memerlukan penugasan Psikolog dan Tester (tahap Psikotes &amp; Draft HPP dikelola oleh Admin/Staff bertugas).
                 </div>
 
-                <div x-show="kilatConflictWarning" x-cloak class="p-3.5 rounded-lg bg-red-50 border border-red-200 text-xs font-medium text-red-700" x-text="kilatConflictWarning"></div>
+                <div x-show="kilatPriorityInfo" x-cloak class="p-3.5 rounded-lg bg-slate-50 border border-slate-100 text-xs font-medium text-black" x-text="kilatPriorityInfo"></div>
 
                 {{-- Tabel Kandidat: Pembagian Psikolog, Editor, Paket, & Flag KILAT --}}
                 <div class="overflow-x-auto custom-scrollbar border border-slate-200 rounded-xl">
                     <table class="w-full text-sm font-medium">
                         <thead>
-                            <tr class="bg-slate-50 text-black font-semibold border-b border-slate-200">
+                            <tr class="bg-purple-deep/95 text-white font-semibold select-none border-b border-purple-900/30">
                                 <th class="px-4 py-3 text-left font-semibold">Nama Kandidat *</th>
                                 <th class="px-4 py-3 text-left font-semibold">Jabatan</th>
                                 <th class="px-4 py-3 text-left font-semibold">Paket Item</th>
@@ -605,8 +722,8 @@
                                             class="w-full min-w-[160px] px-3 py-2 rounded-lg border border-[#D9C2F0] bg-white text-xs font-medium text-black">
                                     </td>
                                     <td class="px-4 py-3">
-                                        <input type="text" :name="`candidates[${cIdx}][target_position]`" x-model="cand.target_position" placeholder="Staf / SPV / ..."
-                                            class="w-full min-w-[130px] px-3 py-2 rounded-lg border border-[#D9C2F0] bg-white text-xs font-medium text-black">
+                                        <input type="text" :name="`candidates[${cIdx}][target_position]`" x-model="cand.target_position" placeholder="Contoh: QC Staff / Production Staff (bisa >1 jabatan)"
+                                            class="w-full min-w-[160px] px-3 py-2 rounded-lg border border-[#D9C2F0] bg-white text-xs font-medium text-black">
                                     </td>
                                     <td class="px-4 py-3">
                                         <select :name="`candidates[${cIdx}][service_item_index]`" x-model="cand.service_item_index" @change="syncItemQuantities()"
@@ -658,7 +775,7 @@
                     <button type="button" @click="attemptCancel()" class="px-5 py-2.5 rounded-lg bg-white hover:bg-purple-50 text-purple-deep font-semibold border border-[#D9C2F0] text-sm shadow-xs cursor-pointer">
                         Batal
                     </button>
-                    <button type="submit" :disabled="candidateRows.length === 0 || Boolean(kilatConflictWarning)"
+                    <button type="submit" :disabled="candidateRows.length === 0"
                         class="px-5 py-2.5 rounded-lg bg-purple-deep hover:bg-purple-deep/90 disabled:opacity-50 text-white font-semibold text-sm shadow-xs cursor-pointer inline-flex items-center gap-2">
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
                         <span>Simpan Booking Psikotes</span>
@@ -673,7 +790,7 @@
         <div class="fixed inset-0 bg-[#1F0E38]/50 backdrop-blur-md"></div>
         <div class="flex min-h-full items-center justify-center p-4">
             <div class="relative w-full max-w-md rounded-2xl bg-white shadow-[0_30px_70px_rgba(74,35,128,0.2)] overflow-hidden">
-                <div class="px-6 py-4 bg-purple-deep flex items-center justify-between text-white">
+                <div class="px-6 py-4 bg-purple-deep/95 flex items-center justify-between text-white">
                     <h3 class="text-base font-semibold">Perubahan Belum Disimpan</h3>
                     <button type="button" @click="unsavedModalOpen = false" class="p-1 rounded-lg text-white/80 hover:text-white hover:bg-white/15 cursor-pointer">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
@@ -691,5 +808,161 @@
             </div>
         </div>
     </div>
+
+    {{-- Modal Quick-Add Perusahaan Baru --}}
+    <template x-teleport="body">
+        <div x-show="showQuickCompanyModal" x-cloak class="fixed inset-0 z-[100] overflow-y-auto" role="dialog" aria-modal="true">
+            <div class="fixed inset-0 bg-[#1F0E38]/50 backdrop-blur-md"></div>
+            <div class="flex min-h-full items-center justify-center p-4">
+                <div class="relative w-full max-w-2xl rounded-2xl bg-white shadow-[0_30px_70px_rgba(74,35,128,0.2)] overflow-hidden flex flex-col max-h-[90vh]">
+                    <div class="px-6 py-4 bg-purple-deep/95 flex items-center justify-between text-white shrink-0">
+                        <div>
+                            <h3 class="text-base font-semibold text-white">Tambah Perusahaan Baru</h3>
+                            <p class="text-xs text-purple-100 mt-0.5">Perusahaan otomatis tersimpan ke Daftar Perusahaan dan langsung terpilih pada booking ini.</p>
+                        </div>
+                        <button type="button" @click="requestCloseQuickCompany()" class="p-1 rounded-lg text-white/80 hover:text-white hover:bg-white/15 cursor-pointer">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                        </button>
+                    </div>
+
+                    <form @submit.prevent="submitQuickCompany()" class="flex flex-col flex-1 min-h-0">
+                        <div class="p-6 space-y-5 overflow-y-auto custom-scrollbar flex-1">
+                            <div x-show="quickCompanyErrors.length > 0" x-cloak class="p-3.5 rounded-lg bg-red-50 border border-red-200 space-y-1">
+                                <p class="text-xs font-medium text-red-700">Mohon periksa kembali isian berikut:</p>
+                                <ul class="list-disc list-inside text-xs font-medium text-red-700 space-y-0.5">
+                                    <template x-for="(err, idx) in quickCompanyErrors" :key="idx">
+                                        <li x-text="err"></li>
+                                    </template>
+                                </ul>
+                            </div>
+
+                            {{-- Section: Data Perusahaan --}}
+                            <div class="space-y-4">
+                                <div class="pb-2 border-b border-slate-100">
+                                    <h4 class="text-sm font-semibold text-purple-deep">Data Perusahaan</h4>
+                                </div>
+
+                                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                    <div>
+                                        <label class="text-xs font-medium text-slate-500 mb-1 block">Nama Perusahaan <span class="text-red-500">*</span></label>
+                                        <input type="text" x-model="quickCompanyForm.name" required placeholder="Contoh: PT Maju Bersama"
+                                            class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] bg-white focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs">
+                                    </div>
+                                    <div>
+                                        <label class="text-xs font-medium text-slate-500 mb-1 block">Kategori Perusahaan <span class="text-red-500">*</span></label>
+                                        <select x-model="quickCompanyForm.category" required
+                                            class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] bg-white focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs">
+                                            <option value="umum">Umum (Non-Kerja Sama)</option>
+                                            <option value="kerja_sama">Kerja Sama</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label class="text-xs font-medium text-slate-500 mb-1 block">Email Perusahaan <span class="text-red-500">*</span></label>
+                                        <input type="email" x-model="quickCompanyForm.email" required placeholder="hrd@perusahaan.co.id"
+                                            class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] bg-white focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs">
+                                    </div>
+                                    <div>
+                                        <label class="text-xs font-medium text-slate-500 mb-1 block">No. Telepon Perusahaan <span class="text-red-500">*</span></label>
+                                        <input type="text" x-model="quickCompanyForm.phone" required placeholder="031-7451234"
+                                            class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] bg-white focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs">
+                                    </div>
+                                    <div>
+                                        <label class="text-xs font-medium text-slate-500 mb-1 block">NIB <span class="text-slate-400">(Opsional)</span></label>
+                                        <input type="text" x-model="quickCompanyForm.nib" placeholder="Nomor Induk Berusaha"
+                                            class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] bg-white focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs">
+                                    </div>
+                                    <div>
+                                        <label class="text-xs font-medium text-slate-500 mb-1 block">NPWP <span class="text-slate-400">(Opsional)</span></label>
+                                        <input type="text" x-model="quickCompanyForm.npwp" placeholder="XX.XXX.XXX.X-XXX.XXX"
+                                            class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] bg-white focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs">
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <label class="text-xs font-medium text-slate-500 mb-1 block">Alamat Perusahaan <span class="text-red-500">*</span></label>
+                                    <textarea x-model="quickCompanyForm.address" required rows="2" placeholder="Alamat lengkap kantor perusahaan..."
+                                        class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] bg-white focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black shadow-xs"></textarea>
+                                </div>
+
+                                <div>
+                                    <label class="text-xs font-medium text-slate-500 mb-1 block">Catatan Perusahaan <span class="text-slate-400">(Opsional)</span></label>
+                                    <textarea x-model="quickCompanyForm.notes" rows="2" placeholder="Catatan administrasi / ketentuan invoice perusahaan..."
+                                        class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] bg-white focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black shadow-xs"></textarea>
+                                </div>
+                            </div>
+
+                            {{-- Section: Data PIC Perusahaan --}}
+                            <div class="space-y-4">
+                                <div class="pb-2 border-b border-slate-100">
+                                    <h4 class="text-sm font-semibold text-purple-deep">Data PIC Perusahaan</h4>
+                                </div>
+
+                                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                    <div>
+                                        <label class="text-xs font-medium text-slate-500 mb-1 block">Nama PIC <span class="text-red-500">*</span></label>
+                                        <input type="text" x-model="quickCompanyForm.pic_name" required placeholder="Nama lengkap PIC HRD / Rekrutmen"
+                                            class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] bg-white focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs">
+                                    </div>
+                                    <div>
+                                        <label class="text-xs font-medium text-slate-500 mb-1 block">No. Telepon PIC <span class="text-red-500">*</span></label>
+                                        <input type="text" x-model="quickCompanyForm.pic_phone" required placeholder="0812xxxxxxxx"
+                                            class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] bg-white focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs">
+                                    </div>
+                                    <div class="md:col-span-2">
+                                        <label class="text-xs font-medium text-slate-500 mb-1 block">Email PIC <span class="text-red-500">*</span></label>
+                                        <input type="email" x-model="quickCompanyForm.pic_email" required placeholder="pic@perusahaan.co.id"
+                                            class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] bg-white focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs">
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <label class="text-xs font-medium text-slate-500 mb-1 block">Catatan PIC <span class="text-slate-400">(Opsional)</span></label>
+                                    <textarea x-model="quickCompanyForm.pic_notes" rows="2" placeholder="Preferensi komunikasi / catatan khusus PIC..."
+                                        class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] bg-white focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black shadow-xs"></textarea>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="px-6 py-4 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-3 shrink-0">
+                            <button type="button" @click="requestCloseQuickCompany()" class="px-5 py-2.5 rounded-lg bg-white hover:bg-purple-50 text-purple-deep font-semibold border border-[#D9C2F0] text-sm shadow-xs cursor-pointer">
+                                Batal
+                            </button>
+                            <button type="submit" :disabled="isSavingQuickCompany"
+                                class="px-5 py-2.5 rounded-lg bg-purple-deep hover:bg-purple-deep/90 disabled:opacity-60 text-white font-semibold text-sm shadow-xs cursor-pointer inline-flex items-center gap-2">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+                                <span x-text="isSavingQuickCompany ? 'Menyimpan...' : 'Simpan Perusahaan'"></span>
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </template>
+
+    {{-- Modal Unsaved Changes untuk Quick-Add Perusahaan --}}
+    <template x-teleport="body">
+        <div x-show="showQuickCompanyUnsaved" x-cloak class="fixed inset-0 z-[120] overflow-y-auto" role="dialog" aria-modal="true">
+            <div class="fixed inset-0 bg-[#1F0E38]/50 backdrop-blur-md"></div>
+            <div class="flex min-h-full items-center justify-center p-4">
+                <div class="relative w-full max-w-md rounded-2xl bg-white shadow-[0_30px_70px_rgba(74,35,128,0.2)] overflow-hidden">
+                    <div class="px-6 py-4 bg-purple-deep/95 flex items-center justify-between text-white">
+                        <h3 class="text-base font-semibold text-white">Perubahan Belum Disimpan</h3>
+                        <button type="button" @click="showQuickCompanyUnsaved = false" class="p-1 rounded-lg text-white/80 hover:text-white hover:bg-white/15 cursor-pointer">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                        </button>
+                    </div>
+                    <div class="p-6">
+                        <div class="p-4 rounded-lg bg-slate-50 border border-slate-100">
+                            <p class="text-sm font-medium text-black">Anda memiliki isian data perusahaan baru yang belum disimpan. Yakin ingin menutup formulir ini?</p>
+                        </div>
+                    </div>
+                    <div class="px-6 py-4 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-3">
+                        <button type="button" @click="showQuickCompanyUnsaved = false" class="px-5 py-2.5 rounded-lg bg-white hover:bg-purple-50 text-purple-deep font-semibold border border-[#D9C2F0] text-sm shadow-xs cursor-pointer">Batal</button>
+                        <button type="button" @click="confirmDiscardQuickCompany()" class="px-5 py-2.5 rounded-lg bg-red-500 hover:bg-red-600 text-white font-semibold text-sm shadow-xs cursor-pointer">Ya, Tinggalkan</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </template>
 </div>
 @endsection

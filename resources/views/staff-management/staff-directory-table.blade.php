@@ -27,15 +27,15 @@
 </div>
 
 <div class="glass-card rounded-2xl overflow-hidden">
-    <div class="px-6 py-4 bg-purple-deep/95 text-white flex items-center justify-between border-b border-purple-900/30">
-        <h3 class="text-base font-bold text-white">Daftar Akun Staff &amp; Psikolog</h3>
-        <span class="text-xs text-purple-100 font-medium">{{ $staffs->total() }} Akun</span>
+    <div class="px-6 py-4 bg-white border-b border-[#EDE1FA] flex items-center justify-between">
+        <h3 class="text-base font-bold text-purple-deep">Daftar Akun Staff &amp; Psikolog</h3>
+        <span class="text-xs text-slate-500 font-medium">{{ $staffs->count() }} Akun</span>
     </div>
 
     <div class="overflow-x-auto custom-scrollbar">
         <table class="w-full text-sm font-medium">
             <thead>
-                <tr class="bg-slate-50 text-black font-semibold select-none border-b border-[#EDE1FA]">
+                <tr class="bg-purple-deep/95 text-white font-semibold select-none border-b border-purple-900/30">
                     <th class="text-center px-4 py-3.5 font-semibold w-14">No.</th>
                     <th class="text-left px-6 py-3.5 font-semibold">Nama</th>
                     <th class="text-left px-6 py-3.5 font-semibold">Email</th>
@@ -49,7 +49,7 @@
             <tbody class="divide-y divide-[#F3EAFB]">
                 @forelse($staffs as $staff)
                     <tr class="table-row-clickable hover:bg-slate-100 active:bg-slate-200 transition-colors duration-150 cursor-pointer" onclick="window.location='{{ route('staff-management.show', $staff) }}'">
-                        <td class="text-center px-4 py-3.5 text-black text-xs font-medium">{{ $loop->iteration + ($staffs->currentPage() - 1) * $staffs->perPage() }}</td>
+                        <td class="text-center px-4 py-3.5 text-black text-xs font-medium">{{ $loop->iteration }}</td>
                         <td class="px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $staff->name }}</td>
                         <td class="px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $staff->email }}</td>
                         <td class="px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $staff->isPsikolog() ? 'Psikolog' : 'Staff' }}</td>
@@ -79,8 +79,5 @@
             </tbody>
         </table>
     </div>
-    @if($staffs->hasPages())
-        <div class="px-6 py-4 border-t border-[#EDE1FA]">{{ $staffs->links() }}</div>
-    @endif
 </div>
 @endsection

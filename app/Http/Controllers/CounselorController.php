@@ -44,7 +44,7 @@ class CounselorController extends Controller
             $query->orderBy('counselors.created_at', $direction);
         }
 
-        $counselors = $query->paginate(15)->withQueryString();
+        $counselors = $query->get();
 
         return view('counselors.counselor-directory-table', compact('counselors', 'sort', 'direction'));
     }

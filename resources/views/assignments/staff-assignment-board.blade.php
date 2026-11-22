@@ -44,15 +44,15 @@
 
     {{-- TAB 1: PSIKOLOG --}}
     <div x-show="activeTab === 'psikolog'" class="glass-card rounded-2xl overflow-hidden">
-        <div class="px-6 py-4 bg-purple-deep/95 text-white flex items-center justify-between">
-            <h3 class="text-base font-bold text-white">Daftar Beban Tugas Psikolog (Konseling &amp; Psikotes)</h3>
-            <span class="text-xs text-purple-100 font-medium">Klik baris untuk melihat rincian tugas dan mengalihkan petugas</span>
+        <div class="px-6 py-4 bg-white border-b border-[#EDE1FA] flex items-center justify-between">
+            <h3 class="text-base font-bold text-purple-deep">Daftar Beban Tugas Psikolog (Konseling &amp; Psikotes)</h3>
+            <span class="text-xs text-slate-500 font-medium">Klik baris untuk melihat rincian tugas dan mengalihkan petugas</span>
         </div>
 
         <div class="overflow-x-auto custom-scrollbar">
             <table class="w-full text-sm font-medium">
                 <thead>
-                    <tr class="bg-slate-50 text-black font-semibold border-b border-[#EDE1FA]">
+                    <tr class="bg-purple-deep/95 text-white font-semibold select-none border-b border-purple-900/30">
                         <th class="px-6 py-3.5 text-left font-semibold">Nama Psikolog</th>
                         <th class="px-6 py-3.5 text-left font-semibold">Konseling Aktif</th>
                         <th class="px-6 py-3.5 text-left font-semibold">Kandidat Psikotes Aktif</th>
@@ -143,15 +143,15 @@
 
     {{-- TAB 2: STAFF --}}
     <div x-show="activeTab === 'staff'" x-cloak class="glass-card rounded-2xl overflow-hidden">
-        <div class="px-6 py-4 bg-purple-deep/95 text-white flex items-center justify-between">
-            <h3 class="text-base font-bold text-white">Daftar Beban Tugas Staff (Tester, Skorer, Editor)</h3>
-            <span class="text-xs text-purple-100 font-medium">Klik baris untuk melihat rincian tugas dan mengalihkan staff</span>
+        <div class="px-6 py-4 bg-white border-b border-[#EDE1FA] flex items-center justify-between">
+            <h3 class="text-base font-bold text-purple-deep">Daftar Beban Tugas Staff (Tester, Skorer, Editor)</h3>
+            <span class="text-xs text-slate-500 font-medium">Klik baris untuk melihat rincian tugas dan mengalihkan staff</span>
         </div>
 
         <div class="overflow-x-auto custom-scrollbar">
             <table class="w-full text-sm font-medium">
                 <thead>
-                    <tr class="bg-slate-50 text-black font-semibold border-b border-[#EDE1FA]">
+                    <tr class="bg-purple-deep/95 text-white font-semibold select-none border-b border-purple-900/30">
                         <th class="px-6 py-3.5 text-left font-semibold">Nama Staff</th>
                         <th class="px-6 py-3.5 text-left font-semibold">Tugas Batch (Tester / Skorer)</th>
                         <th class="px-6 py-3.5 text-left font-semibold">Tugas Editor (Kandidat)</th>
@@ -241,7 +241,7 @@
         <div class="fixed inset-0 bg-[#1F0E38]/50 backdrop-blur-md"></div>
         <div class="flex min-h-full items-center justify-center p-4">
             <div class="relative w-full max-w-md rounded-2xl bg-white shadow-[0_30px_70px_rgba(74,35,128,0.2)] overflow-hidden">
-                <div class="px-6 py-4 bg-purple-deep flex items-center justify-between text-white">
+                <div class="px-6 py-4 bg-purple-deep/95 flex items-center justify-between text-white">
                     <h3 class="text-base font-semibold">Alihkan Penugasan</h3>
                     <button type="button" @click="reassignModalOpen = false" class="p-1 rounded-lg text-white/80 hover:text-white hover:bg-white/15 cursor-pointer">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>

@@ -25,6 +25,15 @@
                 ['label' => 'Daftar Klien', 'url' => route('clients.index')],
                 ['label' => 'Edit Klien'],
             ],
+            'companies.index' => [
+                ['label' => 'Klien & Psikolog'],
+                ['label' => 'Daftar Perusahaan'],
+            ],
+            'companies.show' => [
+                ['label' => 'Klien & Psikolog'],
+                ['label' => 'Daftar Perusahaan', 'url' => route('companies.index')],
+                ['label' => 'Detail Perusahaan'],
+            ],
             'client-forms.index' => [
                 ['label' => 'Klien & Psikolog'],
                 ['label' => 'Formulir Klien'],

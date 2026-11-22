@@ -56,6 +56,20 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Domain Separation (Operational App vs Public Client Forms)
+    |--------------------------------------------------------------------------
+    |
+    | Set APP_DOMAIN and FORM_DOMAIN to isolate the internal operational portal
+    | from public client registration forms (/daftar/*) on separate subdomains
+    | or hosts. Leave empty for unified single-host local development.
+    |
+    */
+
+    'domain' => env('APP_DOMAIN'),
+    'form_domain' => env('FORM_DOMAIN'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Application Timezone
     |--------------------------------------------------------------------------
     |

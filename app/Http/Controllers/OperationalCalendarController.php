@@ -25,7 +25,7 @@ class OperationalCalendarController extends Controller
             ->get(['id', 'name', 'role', 'email']);
 
         // 3. Sesi Konseling (Praktik Konselor)
-        $counselingQuery = Booking::with(['client', 'counselor'])
+        $counselingQuery = Booking::with(['client', 'counselor', 'clientForm'])
             ->where('kategori', 'konseling')
             ->whereNotNull('tanggal_dijadwalkan')
             ->where('status', '!=', 'batal');
@@ -58,7 +58,7 @@ class OperationalCalendarController extends Controller
         foreach ($counselingBookings as $booking) {
             $dateStr = $booking->tanggal_dijadwalkan->format('Y-m-d');
             $counselorName = $booking->counselor->name ?? 'Belum Ditentukan';
-            $clientName = $booking->client->name ?? 'Klien';
+            $clientName = $booking->display_client_name !== '-' ? $booking->display_client_name : 'Klien';
 
             $calendarEvents[] = [
                 'id' => 'counseling-' . $booking->id,

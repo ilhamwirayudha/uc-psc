@@ -153,9 +153,9 @@
                                          x-transition:leave="transition ease-in duration-150"
                                          x-transition:leave-start="opacity-100 translate-y-0 scale-100"
                                          x-transition:leave-end="opacity-0 -translate-y-1 scale-95"
-                                         class="absolute bottom-full mb-2 left-1/2 -translate-x-1/2 z-50 pointer-events-none whitespace-nowrap bg-purple-deep text-white text-[11px] font-bold px-3 py-1.5 rounded-lg shadow-xl">
+                                         class="absolute bottom-full mb-2 left-1/2 -translate-x-1/2 z-50 pointer-events-none whitespace-nowrap bg-emerald-600 text-white text-[11px] font-bold px-3 py-1.5 rounded-lg shadow-xl">
                                         <span>Link Tersalin!</span>
-                                        <div class="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-purple-deep"></div>
+                                        <div class="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-emerald-600"></div>
                                     </div>
                                 </div>
                                 {{-- 3. View Form --}}

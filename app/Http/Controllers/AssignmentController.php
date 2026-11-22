@@ -143,23 +143,6 @@ class AssignmentController extends Controller
                 $extraPsychologistIds[] = (int) $candidate->assigned_psikolog_id;
             }
 
-            if ($candidate->is_kilat && $booking?->tanggal_dijadwalkan) {
-                $existingKilat = $this->slaService->countKilatForPsychologistOnDate(
-                    $newCounselor->id,
-                    $booking->tanggal_dijadwalkan->toDateString(),
-                    $booking->id
-                );
-                $sameBookingKilat = $booking->candidates()
-                    ->where('id', '!=', $candidate->id)
-                    ->where('assigned_psikolog_id', $newCounselor->id)
-                    ->where('is_kilat', true)
-                    ->where('attendance_status', '!=', 'absen')
-                    ->count();
-                if ($existingKilat + $sameBookingKilat >= 1) {
-                    return back()->with('error', "{$newCounselor->name} sudah memegang peserta KILAT pada tanggal tes tersebut.");
-                }
-            }
-
             DB::transaction(function () use ($candidate, $booking, $newCounselor) {
                 $oldPsychId = $candidate->assigned_psikolog_id;
                 $candidate->update(['assigned_psikolog_id' => $newCounselor->id]);

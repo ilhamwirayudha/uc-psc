@@ -756,7 +756,7 @@
                             }">
                             {{-- No. --}}
                             <td class="text-center align-middle px-3 py-3.5 text-black font-medium">
-                                {{ $loop->iteration + ($counselors->currentPage() - 1) * $counselors->perPage() }}
+                                {{ $loop->iteration }}
                             </td>
 
                             {{-- Nama Konselor Profile (Lingkaran Sempurna dengan Foto / Inisial) --}}
@@ -879,11 +879,6 @@
                     </tbody>
                 </table>
             </div>
-            @if($counselors->hasPages())
-            <div class="px-6 py-4 border-t border-[#EDE1FA]">
-                {{ $counselors->links() }}
-            </div>
-            @endif
         </div>
     </div>
 

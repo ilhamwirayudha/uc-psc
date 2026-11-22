@@ -12,13 +12,20 @@
 @endsection
 
 @section('content')
+@php
+    $isBiographyClient = $client->isBiographyClient();
+    $initialRel = \App\Models\Client::normalizeReligionForLocale(old('religion', $client->religion ?? ''), $isBiographyClient);
+    $initialEdu = \App\Models\Client::normalizeEducationForLocale(old('education', $client->education ?? ''), $isBiographyClient);
+    $editRelOptions = $isBiographyClient ? config('form_options.en.religion') : config('form_options.id.religion');
+    $editEduOptions = $isBiographyClient ? config('form_options.en.education') : config('form_options.id.education_child');
+@endphp
 <form action="{{ route('clients.update', $client) }}" method="POST" x-data="{
     name: @js(old('name', $client->name ?? '')),
     dob: @js(old('dob', $client->dob ? $client->dob->format('Y-m-d') : '')),
     gender: @js(old('gender', $client->gender ?? '')),
-    religion: @js(old('religion', $client->religion ?? '')),
+    religion: @js($initialRel),
     marital_status: @js(old('marital_status', $client->marital_status ?? '')),
-    education: @js(old('education', $client->education ?? '')),
+    education: @js($initialEdu),
     occupation: @js(old('occupation', $client->occupation ?? '')),
     phone: @js(old('phone', $client->phone ?? '')),
     email: @js(old('email', $client->email ?? '')),
@@ -135,13 +142,13 @@
                                 :disabled="!isGenderEnabled"
                                 :class="isGenderEnabled ? 'bg-white border-[#D9C2F0]' : 'bg-[#F7F4FB] border-[#E8DEF2] text-[#A093B3] cursor-not-allowed opacity-75'"
                                 class="w-full px-4 py-2.5 rounded-lg border focus:outline-none focus:ring-2 focus:ring-purple-deep focus:border-transparent transition text-sm font-medium text-black">
-                                <option value="" x-text="isGenderEnabled ? 'Pilih Jenis Kelamin' : ''"></option>
-                                <option value="l" {{ old('gender', $client->gender) === 'l' ? 'selected' : '' }}>Laki-laki</option>
-                                <option value="p" {{ old('gender', $client->gender) === 'p' ? 'selected' : '' }}>Perempuan</option>
-                                <option value="non_binary" {{ old('gender', $client->gender) === 'non_binary' ? 'selected' : '' }}>Non-biner (Non-binary)</option>
+                                <option value="" x-text="isGenderEnabled ? '{{ $isBiographyClient ? '-- Select Gender --' : 'Pilih Jenis Kelamin' }}' : ''"></option>
+                                <option value="l" {{ old('gender', $client->gender) === 'l' ? 'selected' : '' }}>{{ $isBiographyClient ? 'Male' : 'Laki-laki' }}</option>
+                                <option value="p" {{ old('gender', $client->gender) === 'p' ? 'selected' : '' }}>{{ $isBiographyClient ? 'Female' : 'Perempuan' }}</option>
+                                <option value="non_binary" {{ old('gender', $client->gender) === 'non_binary' ? 'selected' : '' }}>{{ $isBiographyClient ? 'Non-binary' : 'Non-biner (Non-binary)' }}</option>
                                 <option value="transgender" {{ old('gender', $client->gender) === 'transgender' ? 'selected' : '' }}>Transgender</option>
-                                <option value="prefer_not_to_say" {{ old('gender', $client->gender) === 'prefer_not_to_say' ? 'selected' : '' }}>Memilih Tidak Menyebutkan</option>
-                                <option value="other" {{ old('gender', $client->gender) === 'other' ? 'selected' : '' }}>Lainnya</option>
+                                <option value="prefer_not_to_say" {{ old('gender', $client->gender) === 'prefer_not_to_say' ? 'selected' : '' }}>{{ $isBiographyClient ? 'Prefer not to say' : 'Memilih Tidak Menyebutkan' }}</option>
+                                <option value="other" {{ old('gender', $client->gender) === 'other' ? 'selected' : '' }}>{{ $isBiographyClient ? 'Other' : 'Lainnya' }}</option>
                             </select>
                         </div>
 
@@ -152,15 +159,13 @@
                                 :disabled="!isReligionEnabled"
                                 :class="isReligionEnabled ? 'bg-white border-[#D9C2F0]' : 'bg-[#F7F4FB] border-[#E8DEF2] text-[#A093B3] cursor-not-allowed opacity-75'"
                                 class="w-full px-4 py-2.5 rounded-lg border focus:outline-none focus:ring-2 focus:ring-purple-deep focus:border-transparent transition text-sm font-medium text-black @error('religion') border-red-300 @enderror">
-                                <option value="" x-text="isReligionEnabled ? '-- Pilih Agama --' : ''"></option>
-                                <option value="Islam" {{ old('religion', $client->religion) === 'Islam' ? 'selected' : '' }}>Islam</option>
-                                <option value="Kristen" {{ old('religion', $client->religion) === 'Kristen' ? 'selected' : '' }}>Kristen Protestan</option>
-                                <option value="Katolik" {{ old('religion', $client->religion) === 'Katolik' ? 'selected' : '' }}>Katolik</option>
-                                <option value="Hindu" {{ old('religion', $client->religion) === 'Hindu' ? 'selected' : '' }}>Hindu</option>
-                                <option value="Buddha" {{ old('religion', $client->religion) === 'Buddha' ? 'selected' : '' }}>Buddha</option>
-                                <option value="Khonghucu" {{ old('religion', $client->religion) === 'Khonghucu' ? 'selected' : '' }}>Khonghucu</option>
-                                <option value="Penghayat Kepercayaan" {{ old('religion', $client->religion) === 'Penghayat Kepercayaan' ? 'selected' : '' }}>Penghayat Kepercayaan</option>
-                                <option value="Lainnya" {{ old('religion', $client->religion) === 'Lainnya' ? 'selected' : '' }}>Lainnya</option>
+                                <option value="" x-text="isReligionEnabled ? '{{ $isBiographyClient ? '-- Select Religion --' : '-- Pilih Agama --' }}' : ''"></option>
+                                @foreach($editRelOptions as $relOpt)
+                                    <option value="{{ $relOpt }}" {{ $initialRel === $relOpt ? 'selected' : '' }}>{{ $relOpt }}</option>
+                                @endforeach
+                                @if($initialRel !== '' && !in_array($initialRel, $editRelOptions, true))
+                                    <option value="{{ $initialRel }}" selected>{{ $initialRel }}</option>
+                                @endif
                             </select>
                             @error('religion') <p class="text-red-500 text-xs mt-1">{{ $message }}</p> @enderror
                         </div>
@@ -191,16 +196,13 @@
                                 :disabled="!isEducationEnabled"
                                 :class="isEducationEnabled ? 'bg-white border-[#D9C2F0]' : 'bg-[#F7F4FB] border-[#E8DEF2] text-[#A093B3] cursor-not-allowed opacity-75'"
                                 class="w-full px-4 py-2.5 rounded-lg border focus:outline-none focus:ring-2 focus:ring-purple-deep focus:border-transparent transition text-sm font-medium text-black @error('education') border-red-300 @enderror">
-                                <option value="" x-text="isEducationEnabled ? '-- Pilih Pendidikan Terakhir --' : ''"></option>
-                                <option value="tk" {{ in_array(strtolower((string)old('education', $client->education)), ['tk', 'paud', 'paud_tk', 'paud / tk']) ? 'selected' : '' }}>TK</option>
-                                <option value="sd" {{ in_array(strtolower((string)old('education', $client->education)), ['sd', 'sd / sederajat']) ? 'selected' : '' }}>SD / Sederajat</option>
-                                <option value="smp" {{ old('education', $client->education) === 'smp' ? 'selected' : '' }}>SMP / Sederajat</option>
-                                <option value="sma_smk" {{ old('education', $client->education) === 'sma_smk' ? 'selected' : '' }}>SMA / SMK</option>
-                                <option value="d3" {{ old('education', $client->education) === 'd3' ? 'selected' : '' }}>Diploma / D3</option>
-                                <option value="s1" {{ old('education', $client->education) === 's1' ? 'selected' : '' }}>Sarjana / S1</option>
-                                <option value="s2" {{ old('education', $client->education) === 's2' ? 'selected' : '' }}>Magister / S2</option>
-                                <option value="s3" {{ old('education', $client->education) === 's3' ? 'selected' : '' }}>Doktor / S3</option>
-                                <option value="lainnya" {{ old('education', $client->education) === 'lainnya' ? 'selected' : '' }}>Lainnya</option>
+                                <option value="" x-text="isEducationEnabled ? '{{ $isBiographyClient ? '-- Select Education --' : '-- Pilih Pendidikan Terakhir --' }}' : ''"></option>
+                                @foreach($editEduOptions as $eduOpt)
+                                    <option value="{{ $eduOpt }}" {{ $initialEdu === $eduOpt ? 'selected' : '' }}>{{ $eduOpt }}</option>
+                                @endforeach
+                                @if($initialEdu !== '' && !in_array($initialEdu, $editEduOptions, true))
+                                    <option value="{{ $initialEdu }}" selected>{{ $initialEdu }}</option>
+                                @endif
                             </select>
                             @error('education') <p class="text-red-500 text-xs mt-1">{{ $message }}</p> @enderror
                         </div>
@@ -349,7 +351,7 @@
 
                     <div>
                         <label for="location" class="block text-xs font-medium text-gray-500 mb-1.5">Lokasi / Ruangan / Link Meeting</label>
-                        <input type="text" id="location" name="location" value="{{ $currentLocation }}" placeholder="Contoh: Ruang Konseling 2 atau link GMeet..."
+                        <input type="text" id="location" name="location" value="{{ $currentLocation }}" placeholder="Contoh: Ruang 2133 (Lt. 21) atau link GMeet..."
                             class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] bg-white focus:outline-none focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black">
                     </div>
                 </div>

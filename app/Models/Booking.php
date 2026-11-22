@@ -152,6 +152,21 @@ class Booking extends Model
     // --- Computed Attributes untuk Realisasi Sesi ---
 
     /**
+     * Nama tampilan klien pada daftar sesi & kalender.
+     * Untuk sesi Konseling Pra-Nikah / Pernikahan, tampilkan nama pasangan ("Pengisi & Pasangan")
+     * dari formulir terkait agar langsung terlihat sebagai 1 pasang klien.
+     */
+    public function getDisplayClientNameAttribute(): string
+    {
+        $form = $this->relationLoaded('clientForm') ? $this->clientForm : $this->clientForm()->first();
+        if ($form && in_array($form->form_type, ['pra_nikah', 'pernikahan'], true) && !empty(trim((string) $form->client_name))) {
+            return trim((string) $form->client_name);
+        }
+
+        return $this->client?->name ?? '-';
+    }
+
+    /**
      * Apakah sesi sudah direalisasikan (jam masuk & keluar sudah diinput).
      */
     public function getIsRealizedAttribute(): bool

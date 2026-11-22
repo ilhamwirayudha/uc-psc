@@ -71,7 +71,7 @@
                     <label class="block text-[13px] font-medium text-slate-500 mb-1.5">Religion / Faith <span class="text-red-500">*</span></label>
                     <select name="religion" required class="w-full px-4 py-2.5 bg-white border border-[#D9C2F0] rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-purple-deep">
                         <option value="">-- Select Religion / Faith --</option>
-                        @foreach(['Islam', 'Protestant Christian', 'Catholic', 'Hinduism', 'Buddhism', 'Confucianism', 'Other'] as $rel)
+                        @foreach(config('form_options.en.religion') as $rel)
                             <option value="{{ $rel }}" {{ old('religion') === $rel ? 'selected' : '' }}>{{ $rel }}</option>
                         @endforeach
                     </select>
@@ -88,7 +88,7 @@
                     <label class="block text-[13px] font-medium text-slate-500 mb-1.5">Highest Level of Education <span class="text-red-500">*</span></label>
                     <select name="last_education" required class="w-full px-4 py-2.5 bg-white border border-[#D9C2F0] rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-purple-deep">
                         <option value="">-- Select Education --</option>
-                        @foreach(['Kindergarten (TK)', 'Elementary School (SD)', 'Junior High School (SMP)', 'Senior High School / Vocational (SMA/SMK)', 'Diploma (D3/D4)', "Bachelor's Degree (S1)", "Master's Degree (S2)", 'Doctorate (S3)', 'Other'] as $edu)
+                        @foreach(config('form_options.en.education') as $edu)
                             <option value="{{ $edu }}" {{ old('last_education') === $edu ? 'selected' : '' }}>{{ $edu }}</option>
                         @endforeach
                     </select>

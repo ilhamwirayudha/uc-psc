@@ -10,8 +10,19 @@
     today: '',
     sessionType: '{{ old('session_type', '') }}',
     participants: {{ json_encode(old('participants', [''])) }},
-    clientsList: {{ json_encode($clients->values()) }},
-    clientsData: {{ json_encode($clients->keyBy('id')) }},
+    clientsList: [],
+    clientsData: {},
+    counselorsList: [],
+    staffsList: [],
+    companiesList: [],
+    modalDataLoaded: false,
+    modalDataLoading: false,
+    modalDataPromise: null,
+    oldCounselorId: '{{ old('counselor_id', '') }}',
+    oldStaffPengujiId: '{{ old('staff_penguji_id', '') }}',
+    oldStaffKoreksiId: '{{ old('staff_koreksi_id', '') }}',
+    oldStaffKoreksiSoftwareId: '{{ old('staff_koreksi_software_id', '') }}',
+    oldStaffPelaporId: '{{ old('staff_pelapor_id', '') }}',
 
     // Dropdown bertingkat Konseling (Default kosong sesuai permintaan user)
     counselingJenis: '{{ old('counseling_jenis', '') }}',
@@ -21,7 +32,6 @@
 
     // Katalog Psikotes Resmi & Master Perusahaan
     psikotesCatalog: @js(config('service_catalog.psikotes')),
-    companiesList: @js(($companies ?? collect())->map(fn($c) => ['id' => $c->id, 'name' => $c->name, 'pic_name' => $c->pic_name, 'category' => $c->category])->values()),
     companyId: '{{ old('company_id', '') }}',
     picName: '{{ old('pic_name', '') }}',
     requiresOutgoingLetter: {{ old('requires_outgoing_letter') ? 'true' : 'false' }},
@@ -85,6 +95,35 @@
         return 'Rp ' + Number(val).toLocaleString('id-ID');
     },
 
+    async ensureModalData() {
+        if (this.modalDataLoaded) return;
+        if (this.modalDataPromise) return this.modalDataPromise;
+
+        this.modalDataLoading = true;
+        this.modalDataPromise = fetch('{{ route('bookings.modal-data') }}', {
+            headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+        })
+        .then(res => res.json())
+        .then(data => {
+            const list = Array.isArray(data.clients) ? data.clients : [];
+            this.clientsList = list;
+            const byId = {};
+            for (const c of list) { byId[c.id] = c; }
+            this.clientsData = byId;
+            this.counselorsList = Array.isArray(data.counselors) ? data.counselors : [];
+            this.staffsList = Array.isArray(data.staffs) ? data.staffs : [];
+            this.companiesList = Array.isArray(data.companies) ? data.companies : [];
+            this.modalDataLoaded = true;
+        })
+        .catch(() => {})
+        .finally(() => {
+            this.modalDataLoading = false;
+            this.modalDataPromise = null;
+        });
+
+        return this.modalDataPromise;
+    },
+
     init() {
         const now = new Date();
         const year = now.getFullYear();
@@ -102,13 +141,15 @@
 
         @if(isset($errors) && $errors->any() && old('from_modal'))
             this.bookingModalOpen = true;
-            if (this.clientId && this.clientsData[this.clientId]) {
-                this.selectClient(this.clientsData[this.clientId], false);
-            }
+            this.ensureModalData().then(() => {
+                if (this.clientId && this.clientsData[this.clientId]) {
+                    this.selectClient(this.clientsData[this.clientId], false);
+                }
+            });
         @endif
     },
 
-    openModal(detail = null) {
+    async openModal(detail = null) {
         this.bookingModalOpen = true;
         this.counselingJenis = '';
         this.counselingMetode = '';
@@ -128,6 +169,8 @@
         } else if (this.lockCategory) {
             this.serviceType = this.lockCategory;
         }
+
+        await this.ensureModalData();
 
         if (initialClientId && this.clientsData[initialClientId]) {
             this.showClientSelector = false;
@@ -249,24 +292,24 @@
 class="relative z-[100]"
 aria-labelledby="modal-booking-title" role="dialog" aria-modal="true" x-cloak>
 
-    {{-- Backdrop Overlay (Full Viewport, Dark & Blur Persis Seperti Modal Detail Formulir) --}}
+    {{-- Backdrop Overlay (Full Viewport) --}}
     <div x-show="bookingModalOpen"
-         x-transition:enter="ease-out duration-300"
+         x-transition:enter="ease-out duration-150"
          x-transition:enter-start="opacity-0"
          x-transition:enter-end="opacity-100"
-         x-transition:leave="ease-in duration-200"
+         x-transition:leave="ease-in duration-100"
          x-transition:leave-start="opacity-100"
          x-transition:leave-end="opacity-0"
-         class="fixed inset-0 bg-[#160B29]/70 backdrop-blur-md transition-opacity"></div>
+         class="fixed inset-0 bg-[#160B29]/65 transition-opacity"></div>
 
     {{-- Dialog Wrapper --}}
     <div x-show="bookingModalOpen" class="fixed inset-0 z-10 overflow-y-auto">
         <div class="min-h-full flex items-center justify-center p-3 sm:p-6 lg:p-8 text-left">
             <div x-show="bookingModalOpen"
-                 x-transition:enter="ease-out duration-300"
+                 x-transition:enter="ease-out duration-150"
                  x-transition:enter-start="opacity-0 scale-95"
                  x-transition:enter-end="opacity-100 scale-100"
-                 x-transition:leave="ease-in duration-200"
+                 x-transition:leave="ease-in duration-100"
                  x-transition:leave-start="opacity-100 scale-100"
                  x-transition:leave-end="opacity-0 scale-95"
                  class="relative glass-modal rounded-2xl w-full max-w-5xl max-h-[92vh] flex flex-col overflow-hidden">
@@ -324,7 +367,7 @@ aria-labelledby="modal-booking-title" role="dialog" aria-modal="true" x-cloak>
                         {{-- ========================================================= --}}
                         <template x-if="selectedClient">
                             <div class="bg-white rounded-2xl border border-[#EDE1FA] shadow-xs overflow-hidden">
-                                <div class="px-5 sm:px-6 py-4 bg-purple-deep border-b border-[#EDE1FA] flex items-center justify-between">
+                                <div class="px-5 sm:px-6 py-4 bg-purple-deep/95 border-b border-[#EDE1FA] flex items-center justify-between">
                                     <h4 class="font-bold text-white text-sm sm:text-base uppercase tracking-wider">
                                         <span>Formulir Terakhir yang Diisi</span>
                                     </h4>
@@ -349,7 +392,7 @@ aria-labelledby="modal-booking-title" role="dialog" aria-modal="true" x-cloak>
                         {{-- CARD 1: INFORMASI KLIEN TERDAFTAR (PENATAAN VERTIKAL)      --}}
                         {{-- ========================================================= --}}
                         <div class="bg-white rounded-2xl border border-[#EDE1FA] shadow-xs overflow-hidden">
-                            <div class="px-5 sm:px-6 py-4 bg-purple-deep border-b border-[#EDE1FA] flex items-center justify-between">
+                            <div class="px-5 sm:px-6 py-4 bg-purple-deep/95 border-b border-[#EDE1FA] flex items-center justify-between">
                                 <h4 class="font-bold text-white text-sm sm:text-base uppercase tracking-wider">
                                     <span>Pilih Klien Terdaftar</span>
                                 </h4>
@@ -469,8 +512,8 @@ aria-labelledby="modal-booking-title" role="dialog" aria-modal="true" x-cloak>
                                     <div class="bg-white border border-[#EDE1FA] rounded-lg shadow-xs overflow-hidden">
                                         <div class="max-h-[220px] overflow-y-auto custom-scrollbar overflow-x-auto">
                                             <table class="w-full text-left border-collapse text-xs">
-                                                <thead class="sticky top-0 z-10 bg-slate-50 border-b border-[#EDE1FA] text-black select-none font-semibold">
-                                                    <tr>
+                                                <thead class="sticky top-0 z-10 bg-white select-none font-semibold">
+                                                    <tr class="bg-purple-deep/95 text-white border-b border-purple-900/30">
                                                         <th class="py-2.5 px-4">Nama Klien</th>
                                                         <th class="py-2.5 px-3">Kategori</th>
                                                         <th class="py-2.5 px-3">No. Telepon</th>
@@ -507,7 +550,12 @@ aria-labelledby="modal-booking-title" role="dialog" aria-modal="true" x-cloak>
                                                             </td>
                                                         </tr>
                                                     </template>
-                                                    <tr x-show="filteredClients.length === 0">
+                                                    <tr x-show="modalDataLoading">
+                                                        <td colspan="5" class="py-6 text-center text-xs text-slate-500 font-medium">
+                                                            Memuat daftar klien...
+                                                        </td>
+                                                    </tr>
+                                                    <tr x-show="!modalDataLoading && filteredClients.length === 0">
                                                         <td colspan="5" class="py-6 text-center text-xs text-gray-400 font-medium">
                                                             Tidak ada data klien yang cocok dengan kata kunci pencarian.
                                                         </td>
@@ -527,7 +575,7 @@ aria-labelledby="modal-booking-title" role="dialog" aria-modal="true" x-cloak>
                             {{-- CARD 2: PAKET LAYANAN (PENATAAN VERTIKAL)                 --}}
                             {{-- ========================================================= --}}
                             <div class="bg-white rounded-2xl border border-[#EDE1FA] shadow-xs overflow-hidden">
-                                <div class="px-5 sm:px-6 py-4 bg-purple-deep border-b border-[#EDE1FA]">
+                                <div class="px-5 sm:px-6 py-4 bg-purple-deep/95 border-b border-[#EDE1FA]">
                                     <h4 class="font-bold text-white text-sm sm:text-base uppercase tracking-wider">
                                         PAKET LAYANAN
                                     </h4>
@@ -585,7 +633,7 @@ aria-labelledby="modal-booking-title" role="dialog" aria-modal="true" x-cloak>
                                                     <option value="Umum">Umum</option>
                                                     <option value="Kerja Sama">Kerja Sama (Civitas UC Aktif: Mahasiswa / Karyawan)</option>
                                                 </select>
-                                                <p class="text-[11px] font-medium text-slate-500 mt-1">Tarif Kerja Sama konseling berlaku untuk civitas UC aktif dengan pembayaran personal H-1.</p>
+                                                <p class="text-[11px] font-medium text-slate-500 mt-1">Tarif Kerja Sama konseling berlaku untuk civitas UC aktif (mahasiswa/karyawan); pembayaran personal ditagih H-1, sedangkan yang ditanggung unit/HCM masuk Rekap Bulanan (I).</p>
                                             </div>
 
                                             {{-- Field Akhir: Layanan Lengkap yang Dipilih --}}
@@ -649,9 +697,9 @@ aria-labelledby="modal-booking-title" role="dialog" aria-modal="true" x-cloak>
                                                     <label class="block text-xs font-medium text-slate-500 mb-1">Perusahaan</label>
                                                     <select name="company_id" x-model="companyId" @change="onCompanyModalChange()" class="w-full px-3.5 py-2.5 border border-[#D9C2F0] rounded-lg text-sm font-medium text-black min-h-[42px] bg-white">
                                                         <option value="">-- Pilih Perusahaan --</option>
-                                                        @foreach(($companies ?? collect()) as $company)
-                                                            <option value="{{ $company->id }}">{{ $company->name }} ({{ $company->category === 'kerja_sama' ? 'Kerja Sama' : 'Umum' }})</option>
-                                                        @endforeach
+                                                        <template x-for="co in companiesList" :key="co.id">
+                                                            <option :value="String(co.id)" x-text="co.name + ' (' + (co.category === 'kerja_sama' ? 'Kerja Sama' : 'Umum') + ')'"></option>
+                                                        </template>
                                                     </select>
                                                 </div>
                                                 <div>
@@ -706,7 +754,7 @@ aria-labelledby="modal-booking-title" role="dialog" aria-modal="true" x-cloak>
                             {{-- CARD 3: PENUGASAN PELAKSANA (PENATAAN VERTIKAL)           --}}
                             {{-- ========================================================= --}}
                             <div class="bg-white rounded-2xl border border-[#EDE1FA] shadow-xs overflow-hidden">
-                                <div class="px-5 sm:px-6 py-4 bg-purple-deep border-b border-[#EDE1FA]">
+                                <div class="px-5 sm:px-6 py-4 bg-purple-deep/95 border-b border-[#EDE1FA]">
                                     <h4 class="font-bold text-white text-sm sm:text-base uppercase tracking-wider">
                                         <span x-text="serviceType === 'konseling' ? 'Penugasan Psikolog Bertugas' : 'Penugasan Tim Penguji & Skoring'"></span>
                                     </h4>
@@ -722,11 +770,9 @@ aria-labelledby="modal-booking-title" role="dialog" aria-modal="true" x-cloak>
                                             <select name="counselor_id" :disabled="serviceType === 'psikotes' && psikotesTier === 'non_industri_khusus'"
                                                 class="w-full px-3.5 py-2.5 border border-[#D9C2F0] rounded-lg text-sm font-medium text-black min-h-[42px] focus:outline-none focus:ring-2 focus:ring-purple-deep bg-white">
                                                 <option value="">-- Pilih Psikolog --</option>
-                                                @foreach($counselors as $counselor)
-                                                <option value="{{ $counselor->id }}" {{ old('counselor_id') == $counselor->id ? 'selected' : '' }}>
-                                                    {{ $counselor->name }}
-                                                </option>
-                                                @endforeach
+                                                <template x-for="c in counselorsList" :key="c.id">
+                                                    <option :value="String(c.id)" :selected="oldCounselorId == String(c.id)" x-text="c.name"></option>
+                                                </template>
                                             </select>
                                         </div>
                                     </div>
@@ -738,9 +784,9 @@ aria-labelledby="modal-booking-title" role="dialog" aria-modal="true" x-cloak>
                                             <select name="staff_penguji_id" :disabled="psikotesTier === 'non_industri_khusus'"
                                                 class="w-full px-3.5 py-2.5 border border-[#D9C2F0] rounded-lg text-sm font-medium text-black min-h-[42px] focus:outline-none focus:ring-2 focus:ring-purple-deep bg-white">
                                                 <option value="">-- Pilih Tester --</option>
-                                                @foreach($staffs as $staff)
-                                                <option value="{{ $staff->id }}" {{ old('staff_penguji_id') == $staff->id ? 'selected' : '' }}>{{ $staff->name }}</option>
-                                                @endforeach
+                                                <template x-for="s in staffsList" :key="'t-' + s.id">
+                                                    <option :value="String(s.id)" :selected="oldStaffPengujiId == String(s.id)" x-text="s.name"></option>
+                                                </template>
                                             </select>
                                         </div>
 
@@ -749,9 +795,9 @@ aria-labelledby="modal-booking-title" role="dialog" aria-modal="true" x-cloak>
                                             <select name="staff_koreksi_id"
                                                 class="w-full px-3.5 py-2.5 border border-[#D9C2F0] rounded-lg text-sm font-medium text-black min-h-[42px] focus:outline-none focus:ring-2 focus:ring-purple-deep bg-white">
                                                 <option value="">-- Pilih Skorer Manual --</option>
-                                                @foreach($staffs as $staff)
-                                                <option value="{{ $staff->id }}" {{ old('staff_koreksi_id') == $staff->id ? 'selected' : '' }}>{{ $staff->name }}</option>
-                                                @endforeach
+                                                <template x-for="s in staffsList" :key="'km-' + s.id">
+                                                    <option :value="String(s.id)" :selected="oldStaffKoreksiId == String(s.id)" x-text="s.name"></option>
+                                                </template>
                                             </select>
                                         </div>
 
@@ -760,9 +806,9 @@ aria-labelledby="modal-booking-title" role="dialog" aria-modal="true" x-cloak>
                                             <select name="staff_koreksi_software_id"
                                                 class="w-full px-3.5 py-2.5 border border-[#D9C2F0] rounded-lg text-sm font-medium text-black min-h-[42px] focus:outline-none focus:ring-2 focus:ring-purple-deep bg-white">
                                                 <option value="">-- Pilih Skorer Software --</option>
-                                                @foreach($staffs as $staff)
-                                                <option value="{{ $staff->id }}" {{ old('staff_koreksi_software_id') == $staff->id ? 'selected' : '' }}>{{ $staff->name }}</option>
-                                                @endforeach
+                                                <template x-for="s in staffsList" :key="'ks-' + s.id">
+                                                    <option :value="String(s.id)" :selected="oldStaffKoreksiSoftwareId == String(s.id)" x-text="s.name"></option>
+                                                </template>
                                             </select>
                                         </div>
 
@@ -771,9 +817,9 @@ aria-labelledby="modal-booking-title" role="dialog" aria-modal="true" x-cloak>
                                             <select name="staff_pelapor_id"
                                                 class="w-full px-3.5 py-2.5 border border-[#D9C2F0] rounded-lg text-sm font-medium text-black min-h-[42px] focus:outline-none focus:ring-2 focus:ring-purple-deep bg-white">
                                                 <option value="">-- Pilih Editor --</option>
-                                                @foreach($staffs as $staff)
-                                                <option value="{{ $staff->id }}" {{ old('staff_pelapor_id') == $staff->id ? 'selected' : '' }}>{{ $staff->name }}</option>
-                                                @endforeach
+                                                <template x-for="s in staffsList" :key="'ed-' + s.id">
+                                                    <option :value="String(s.id)" :selected="oldStaffPelaporId == String(s.id)" x-text="s.name"></option>
+                                                </template>
                                             </select>
                                         </div>
                                     </div>
@@ -784,7 +830,7 @@ aria-labelledby="modal-booking-title" role="dialog" aria-modal="true" x-cloak>
                             {{-- CARD 4: JADWAL, WAKTU & LOKASI SESI (PENATAAN VERTIKAL)   --}}
                             {{-- ========================================================= --}}
                             <div class="bg-white rounded-2xl border border-[#EDE1FA] shadow-xs overflow-hidden">
-                                <div class="px-5 sm:px-6 py-4 bg-purple-deep border-b border-[#EDE1FA]">
+                                <div class="px-5 sm:px-6 py-4 bg-purple-deep/95 border-b border-[#EDE1FA]">
                                     <h4 class="font-bold text-white text-sm sm:text-base uppercase tracking-wider">
                                         <span>Jadwal, Waktu &amp; Lokasi Sesi</span>
                                     </h4>
@@ -847,7 +893,7 @@ aria-labelledby="modal-booking-title" role="dialog" aria-modal="true" x-cloak>
                                             Ruangan / Lokasi / Link Meeting
                                         </label>
                                         <input type="text" name="location" value="{{ old('location') }}" 
-                                            :placeholder="sessionType === 'online' ? 'https://meet.google.com/xxx-xxxx-xxx' : 'Contoh: Ruang Konseling A / Lab Psikodiagnostik'"
+                                            :placeholder="sessionType === 'online' ? 'https://meet.google.com/xxx-xxxx-xxx' : 'Contoh: Ruang 2133 (atau ruang tentatif Lt. 21)'"
                                             class="w-full px-3.5 py-2.5 border border-[#D9C2F0] rounded-lg text-sm font-medium text-black min-h-[42px] focus:outline-none focus:ring-2 focus:ring-purple-deep bg-white">
                                     </div>
                                 </div>
@@ -857,7 +903,7 @@ aria-labelledby="modal-booking-title" role="dialog" aria-modal="true" x-cloak>
                             {{-- CARD 5: STATUS & CATATAN KHUSUS (PENATAAN VERTIKAL)       --}}
                             {{-- ========================================================= --}}
                             <div class="bg-white rounded-2xl border border-[#EDE1FA] shadow-xs overflow-hidden">
-                                <div class="px-5 sm:px-6 py-4 bg-purple-deep border-b border-[#EDE1FA]">
+                                <div class="px-5 sm:px-6 py-4 bg-purple-deep/95 border-b border-[#EDE1FA]">
                                     <h4 class="font-bold text-white text-sm sm:text-base uppercase tracking-wider">
                                         <span>Status Layanan &amp; Catatan Sesi</span>
                                     </h4>
@@ -905,7 +951,7 @@ aria-labelledby="modal-booking-title" role="dialog" aria-modal="true" x-cloak>
                             {{-- CARD 6: DAFTAR PESERTA ASESMEN (KHUSUS INDUSTRI)          --}}
                             {{-- ========================================================= --}}
                             <div x-show="jenis === 'industri' || jenis === 'company'" class="bg-white rounded-2xl border border-[#EDE1FA] shadow-xs overflow-hidden">
-                                <div class="px-5 sm:px-6 py-4 bg-purple-deep border-b border-[#EDE1FA] flex items-center justify-between">
+                                <div class="px-5 sm:px-6 py-4 bg-purple-deep/95 border-b border-[#EDE1FA] flex items-center justify-between">
                                     <h4 class="font-bold text-white text-sm sm:text-base uppercase tracking-wider">
                                         <span>Daftar Karyawan / Peserta Asesmen</span>
                                     </h4>

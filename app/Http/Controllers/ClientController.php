@@ -33,7 +33,8 @@ class ClientController extends Controller
                   ->orWhere('email', 'like', '%' . $request->search . '%')
                   ->orWhere('phone', 'like', '%' . $request->search . '%')
                   ->orWhere('address', 'like', '%' . $request->search . '%')
-                  ->orWhere('occupation', 'like', '%' . $request->search . '%');
+                  ->orWhere('occupation', 'like', '%' . $request->search . '%')
+                  ->orWhereHas('clientForms', fn ($fq) => $fq->where('client_name', 'like', '%' . $request->search . '%'));
             });
         }
 
@@ -85,13 +86,9 @@ class ClientController extends Controller
             $query->orderBy('clients.created_at', $direction);
         }
 
-        $perPage = in_array((int) $request->get('per_page', 25), [10, 25, 50, 100])
-            ? (int) $request->get('per_page', 25)
-            : 25;
+        $clients = $query->get();
 
-        $clients = $query->paginate($perPage)->withQueryString();
-
-        return view('clients.client-list-table', compact('clients', 'sort', 'direction', 'perPage'));
+        return view('clients.client-list-table', compact('clients', 'sort', 'direction'));
     }
 
     public function create(Request $request)
@@ -811,7 +808,7 @@ class ClientController extends Controller
             $client->address = $request->current_address;
             $client->religion = $request->religion;
             $client->education = $request->last_education;
-            $client->occupation = $request->filled('occupation') ? trim($request->occupation) : 'General Client';
+            $client->occupation = $request->filled('occupation') ? trim($request->occupation) : null;
             $client->applyOptionalEmail($request->email);
             $client->service_type = 'Biography Form (English)';
             $client->counseling_type = $counselingType;
@@ -1198,12 +1195,27 @@ class ClientController extends Controller
             'location' => 'nullable|string|max:255',
             'participants' => 'nullable|array|min:2',
             'participants.*' => 'required|string|max:255',
+            // Biodata Pasangan (khusus klien dengan formulir pra_nikah / pernikahan)
+            'partner_form_id' => 'nullable|integer|exists:client_forms,id',
+            'partner_name' => 'nullable|string|max:255',
+            'partner_gender' => 'nullable|string|max:50',
+            'partner_birth_place' => 'nullable|string|max:150',
+            'partner_dob' => 'nullable|date',
+            'partner_religion' => 'nullable|string|max:100',
+            'partner_ethnicity' => 'nullable|string|max:100',
+            'partner_phone' => 'nullable|string|max:30|regex:/^[0-9]+$/',
+            'partner_email' => 'nullable|email|max:255',
+            'partner_education' => 'nullable|string|max:100',
+            'partner_occupation' => 'nullable|string|max:255',
+            'partner_address' => 'nullable|string|max:1000',
         ], [
             'name.regex' => 'Nama tidak boleh mengandung angka. Hanya teks dan simbol yang diperbolehkan.',
             'phone.regex' => 'Nomor telepon hanya boleh berisi angka.',
             'phone.required' => 'Nomor telepon wajib diisi.',
             'email.required' => 'Alamat email wajib diisi.',
             'email.email' => 'Format alamat email tidak valid.',
+            'partner_phone.regex' => 'Nomor telepon pasangan hanya boleh berisi angka.',
+            'partner_email.email' => 'Format alamat email pasangan tidak valid.',
             'address.required' => 'Alamat lengkap wajib diisi.',
             'participants.min' => 'Daftar peserta harus memiliki minimal 2 orang.',
             'participants.*.required' => 'Nama peserta tidak boleh kosong.',
@@ -1216,6 +1228,18 @@ class ClientController extends Controller
         }
 
         $participants = $validated['participants'] ?? null;
+        $partnerFields = [
+            'partner_form_id', 'partner_name', 'partner_gender', 'partner_birth_place',
+            'partner_dob', 'partner_religion', 'partner_ethnicity', 'partner_phone',
+            'partner_email', 'partner_education', 'partner_occupation', 'partner_address',
+        ];
+        $partnerData = [];
+        foreach ($partnerFields as $pf) {
+            if (array_key_exists($pf, $validated)) {
+                $partnerData[$pf] = $validated[$pf];
+                unset($validated[$pf]);
+            }
+        }
         unset($validated['participants']);
 
         if (isset($validated['gender'])) {
@@ -1228,6 +1252,41 @@ class ClientController extends Controller
         }
 
         $client->update($validated);
+
+        // Sinkronkan perubahan Biodata Pasangan HANYA ke 1 berkas formulir pasangan spesifik (partner_form_id)
+        // agar arsip formulir pasangan sebelumnya tidak pernah tertimpa.
+        if ($request->filled('partner_form_id')) {
+            $targetCoupleForm = $client->clientForms()
+                ->where('id', (int) $request->input('partner_form_id'))
+                ->whereIn('form_type', ['pra_nikah', 'pernikahan'])
+                ->first();
+
+            if ($targetCoupleForm) {
+                $ans = is_array($targetCoupleForm->answers) ? $targetCoupleForm->answers : [];
+                $map = [
+                    'partner_name' => 'nama_pasangan',
+                    'partner_gender' => 'jenis_kelamin_pasangan',
+                    'partner_birth_place' => 'tempat_lahir_pasangan',
+                    'partner_dob' => 'tanggal_lahir_pasangan',
+                    'partner_religion' => 'agama_pasangan',
+                    'partner_ethnicity' => 'suku_bangsa_pasangan',
+                    'partner_phone' => 'phone_pasangan',
+                    'partner_email' => 'email_pasangan',
+                    'partner_education' => 'pendidikan_terakhir_pasangan',
+                    'partner_occupation' => 'pekerjaan_pasangan',
+                    'partner_address' => 'alamat_pasangan',
+                ];
+                foreach ($map as $reqKey => $ansKey) {
+                    if (array_key_exists($reqKey, $partnerData)) {
+                        $ans[$ansKey] = $partnerData[$reqKey];
+                    }
+                }
+                $targetCoupleForm->answers = $ans;
+                $targetCoupleForm->save();
+                $client->unsetRelation('clientForms');
+            }
+        }
+
         $client->syncToClientForms();
 
         if ($request->has('participants') && is_array($participants)) {

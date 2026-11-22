@@ -6,17 +6,218 @@ use App\Models\Booking;
 use App\Models\Client;
 use App\Models\ClientForm;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 class PublicClientFormController extends Controller
 {
+    private const COMPLETED_COOKIE_NAME = 'ucpsc_completed_forms';
+    private const COMPLETED_COOKIE_MINUTES = 1440;
+
+    /**
+     * Ambil daftar tiket selesai milik browser pengunjung dari sesi & cookie HttpOnly terenkripsi.
+     * Cookie terenkripsi menjaga nota sukses tetap tampil saat refresh meskipun file session
+     * tertimpa request paralel (misal polling dashboard :8000 pada host yang sama dengan form :8001).
+     *
+     * @return array<string, string>
+     */
+    private function getCompletedTickets(Request $request): array
+    {
+        $fromSession = $request->session()->get('public_form_completed', []);
+        $tickets = is_array($fromSession) ? $fromSession : [];
+
+        $rawCookie = $request->cookie(self::COMPLETED_COOKIE_NAME);
+        if (is_string($rawCookie) && $rawCookie !== '') {
+            $decoded = json_decode($rawCookie, true);
+            if (is_array($decoded)) {
+                foreach ($decoded as $k => $v) {
+                    if (is_string($k) && is_string($v) && $v !== '' && !isset($tickets[$k])) {
+                        $tickets[$k] = $v;
+                    }
+                }
+            }
+        }
+
+        return array_filter(
+            $tickets,
+            fn ($v, $k) => is_string($k) && is_string($v) && $v !== '',
+            ARRAY_FILTER_USE_BOTH
+        );
+    }
+
+    /**
+     * Simpan atau hapus daftar tiket selesai di sesi & cookie HttpOnly terenkripsi.
+     *
+     * @param array<string, string> $tickets
+     */
+    private function persistCompletedTickets(Request $request, array $tickets): void
+    {
+        if (empty($tickets)) {
+            $request->session()->forget('public_form_completed');
+            Cookie::queue(Cookie::forget(self::COMPLETED_COOKIE_NAME, '/'));
+            return;
+        }
+
+        $request->session()->put('public_form_completed', $tickets);
+        Cookie::queue(
+            cookie(
+                self::COMPLETED_COOKIE_NAME,
+                json_encode($tickets, JSON_UNESCAPED_UNICODE),
+                self::COMPLETED_COOKIE_MINUTES,
+                '/',
+                null,
+                $request->isSecure(),
+                true,
+                false,
+                'lax'
+            )
+        );
+    }
+
+    /**
+     * Tampilkan formulir pendaftaran atau pertahankan halaman terima kasih
+     * selama klien belum memilih "Isi Baru" (?baru=1) atau menekan tombol "Tutup".
+     */
+    private function showFormOrCompleted(Request $request, string $formType, string $viewName)
+    {
+        $tickets = $this->getCompletedTickets($request);
+
+        if ($request->boolean('baru')) {
+            unset($tickets[$formType]);
+            $this->persistCompletedTickets($request, $tickets);
+            return view($viewName);
+        }
+
+        $completedTicket = $tickets[$formType] ?? null;
+        if (is_string($completedTicket) && $completedTicket !== '') {
+            if (ClientForm::where('ticket_number', $completedTicket)->exists()) {
+                return redirect()->route('public.client-form.success', ['ticket' => $completedTicket]);
+            }
+            unset($tickets[$formType]);
+            $this->persistCompletedTickets($request, $tickets);
+        }
+
+        return view($viewName);
+    }
+
+    /**
+     * Simpan status selesai di sesi & cookie terenkripsi, lalu arahkan ke halaman Terima Kasih.
+     */
+    private function markFormCompleted(Request $request, string $formType, string $ticketNumber)
+    {
+        $tickets = $this->getCompletedTickets($request);
+        $tickets[$formType] = $ticketNumber;
+        $this->persistCompletedTickets($request, $tickets);
+
+        return redirect()->route('public.client-form.success', ['ticket' => $ticketNumber]);
+    }
+
+    /**
+     * Lepas status selesai saat klien secara eksplisit mengklik tombol "Tutup".
+     */
+    public function clearCompleted(Request $request)
+    {
+        $formType = $request->input('form_type');
+        if (is_string($formType) && $formType !== '') {
+            $tickets = $this->getCompletedTickets($request);
+            unset($tickets[$formType]);
+            $this->persistCompletedTickets($request, $tickets);
+        } else {
+            $this->persistCompletedTickets($request, []);
+        }
+
+        return response()->json(['success' => true]);
+    }
+
+    /**
+     * Validasi field checkbox "Bagaimana Anda Mengetahui Tentang UCPSC?" (mendukung array checkbox + "Yang lain" maupun string legacy).
+     */
+    private function sumberInfoValidationRules(): array
+    {
+        return [
+            'sumber_info' => [
+                'required',
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    if (is_array($value)) {
+                        $clean = array_values(array_filter(array_map(fn ($v) => trim((string) $v), $value), fn ($v) => $v !== ''));
+                        if (count($clean) === 0) {
+                            $fail('Silakan pilih minimal satu opsi dari mana Anda mengetahui tentang UCPSC.');
+                        }
+                    } elseif (!is_string($value) || trim($value) === '') {
+                        $fail('Silakan pilih dari mana Anda mengetahui tentang UCPSC.');
+                    }
+                },
+            ],
+            'sumber_info_lainnya' => [
+                'nullable',
+                'string',
+                'max:255',
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    $raw = request()->input('sumber_info');
+                    $hasOther = false;
+                    if (is_array($raw)) {
+                        $hasOther = in_array('Yang lain', $raw, true) || in_array('Lainnya', $raw, true);
+                    } elseif (is_string($raw)) {
+                        $hasOther = in_array(trim($raw), ['Yang lain', 'Lainnya'], true);
+                    }
+                    if ($hasOther && trim((string) $value) === '') {
+                        $fail('Mohon tuliskan keterangan pada kolom "Yang lain".');
+                    }
+                },
+            ],
+        ];
+    }
+
+    /**
+     * Normalisasi jawaban checkbox sumber_info + sumber_info_lainnya menjadi string rapi untuk disimpan di answers & client source.
+     */
+    private function formatSumberInfo(Request $request): string
+    {
+        $raw = $request->input('sumber_info');
+        $otherText = trim((string) $request->input('sumber_info_lainnya', ''));
+
+        if (is_array($raw)) {
+            $items = [];
+            foreach ($raw as $item) {
+                $v = trim((string) $item);
+                if ($v === '') {
+                    continue;
+                }
+                if ($v === 'Yang lain' || $v === 'Lainnya') {
+                    $items[] = $otherText !== '' ? ('Yang lain: ' . $otherText) : 'Yang lain';
+                } else {
+                    $items[] = $v;
+                }
+            }
+            return implode(', ', array_unique($items));
+        }
+
+        $str = trim((string) $raw);
+        if (($str === 'Yang lain' || $str === 'Lainnya') && $otherText !== '') {
+            return 'Yang lain: ' . $otherText;
+        }
+        return $str;
+    }
+
+    private function resolveSourceEnum(string $sumberInfo): string
+    {
+        $lower = strtolower($sumberInfo);
+        if (str_contains($lower, 'referensi') || str_contains($lower, 'rujukan') || str_contains($lower, 'teman') || str_contains($lower, 'kerabat')) {
+            return 'referral';
+        }
+        if (str_contains($lower, 'walk_in') || str_contains($lower, 'langsung')) {
+            return 'walk_in';
+        }
+        return 'other';
+    }
+
     /**
      * Display the Child Counseling registration form.
      */
-    public function showAnak()
+    public function showAnak(Request $request)
     {
-        return view('public.client-forms.anak');
+        return $this->showFormOrCompleted($request, 'anak', 'public.client-forms.anak');
     }
 
     /**
@@ -24,7 +225,7 @@ class PublicClientFormController extends Controller
      */
     public function storeAnak(Request $request)
     {
-        $validated = $request->validate([
+        $validated = $request->validate(array_merge([
             // 1. Informed Consent
             'consent_agree' => 'required|in:Setuju,setuju,1',
             
@@ -36,6 +237,7 @@ class PublicClientFormController extends Controller
             'urutan_kelahiran' => 'required|string|max:100',
             'alamat' => 'required|string',
             'phone' => 'required|string|max:50|regex:/^[0-9]+$/',
+            'email' => 'required|email|max:150',
             'agama' => 'required|string|max:50',
             'suku_bangsa' => 'required|string|max:50',
             'pendidikan_terakhir' => 'required|string|max:100',
@@ -51,13 +253,13 @@ class PublicClientFormController extends Controller
             'riwayat_trauma' => 'nullable|string',
             'riwayat_kesehatan' => 'nullable|string',
 
-            // 4. Gambaran Relasi Anak
+            // 4. Gambaran Relasi Anak (1-to-1 GForm: Ayah & Ibu wajib)
             'relasi_ayah' => 'required|string',
             'relasi_ibu' => 'required|string',
             'relasi_saudara' => 'nullable|string',
             'relasi_teman' => 'nullable|string',
 
-            // 5. Data Orang Tua (Ayah)
+            // 5. Data Orang Tua (Ayah — 1-to-1 GForm: seluruh 12 field wajib)
             'nama_ayah' => 'required|string|max:255',
             'jenis_kelamin_ayah' => 'required|string|in:Laki-Laki,Perempuan',
             'usia_ayah' => 'required|string|max:50',
@@ -71,7 +273,7 @@ class PublicClientFormController extends Controller
             'jumlah_anak_ayah' => 'required|string|max:50',
             'status_nikah_ayah' => 'required|string|in:Menikah,Bercerai',
 
-            // 5. Data Orang Tua (Ibu)
+            // 5. Data Orang Tua (Ibu — 1-to-1 GForm: seluruh 12 field wajib)
             'nama_ibu' => 'required|string|max:255',
             'jenis_kelamin_ibu' => 'required|string|in:Laki-Laki,Perempuan',
             'usia_ibu' => 'required|string|max:50',
@@ -89,9 +291,8 @@ class PublicClientFormController extends Controller
             'pernah_konseling' => 'required|string|in:Ya,Tidak',
             'nama_konselor_lama' => 'nullable|string|max:255',
             'kontak_darurat' => 'required|string|max:255',
-            'sumber_info' => 'required|string|max:100',
             'preferensi_konseling' => 'required|string|in:Online melalui Zoom,Offline di UCPSC',
-        ], [
+        ], $this->sumberInfoValidationRules()), [
             'consent_agree.required' => 'Anda wajib menyetujui Lembar Persetujuan (Informed Consent) untuk melanjutkan.',
             'consent_agree.in' => 'Anda wajib memilih opsi Setuju pada Lembar Persetujuan.',
             'nama_lengkap.required' => 'Nama lengkap anak wajib diisi.',
@@ -102,6 +303,8 @@ class PublicClientFormController extends Controller
             'alamat.required' => 'Alamat tinggal anak wajib diisi.',
             'phone.required' => 'Nomor Telp/HP anak atau kontak utama wajib diisi.',
             'phone.regex' => 'Nomor Telp/HP hanya boleh berisi angka.',
+            'email.required' => 'Alamat email aktif wajib diisi.',
+            'email.email' => 'Format alamat email tidak valid.',
             'agama.required' => 'Agama/kepercayaan anak wajib diisi.',
             'suku_bangsa.required' => 'Suku bangsa anak wajib diisi.',
             'pendidikan_terakhir.required' => 'Pendidikan terakhir anak wajib diisi.',
@@ -113,31 +316,33 @@ class PublicClientFormController extends Controller
             'relasi_ayah.required' => 'Gambaran relasi anak dengan ayah wajib diisi.',
             'relasi_ibu.required' => 'Gambaran relasi anak dengan ibu wajib diisi.',
             'nama_ayah.required' => 'Nama ayah wajib diisi.',
+            'jenis_kelamin_ayah.required' => 'Jenis kelamin ayah wajib dipilih.',
             'usia_ayah.required' => 'Usia ayah wajib diisi.',
-            'pendidikan_ayah.required' => 'Pendidikan ayah wajib diisi.',
+            'pendidikan_ayah.required' => 'Pendidikan terakhir ayah wajib diisi.',
             'pekerjaan_ayah.required' => 'Pekerjaan ayah wajib diisi.',
-            'agama_ayah.required' => 'Agama ayah wajib diisi.',
+            'agama_ayah.required' => 'Agama/kepercayaan ayah wajib diisi.',
             'urutan_kelahiran_ayah.required' => 'Urutan kelahiran ayah wajib diisi.',
             'alamat_ayah.required' => 'Alamat ayah wajib diisi.',
-            'phone_ayah.required' => 'Nomor HP ayah wajib diisi.',
+            'phone_ayah.required' => 'No. Telp/HP ayah wajib diisi.',
             'phone_ayah.regex' => 'Nomor HP ayah hanya boleh berisi angka.',
             'pernikahan_ayah_ke.required' => 'Pernikahan ayah ke- wajib diisi.',
             'jumlah_anak_ayah.required' => 'Jumlah anak ayah wajib diisi.',
-            'status_nikah_ayah.required' => 'Status pernikahan ayah dengan ibu wajib diisi.',
+            'status_nikah_ayah.required' => 'Status pernikahan ayah dengan ibu wajib dipilih.',
             'nama_ibu.required' => 'Nama ibu wajib diisi.',
+            'jenis_kelamin_ibu.required' => 'Jenis kelamin ibu wajib dipilih.',
             'usia_ibu.required' => 'Usia ibu wajib diisi.',
-            'pendidikan_ibu.required' => 'Pendidikan ibu wajib diisi.',
+            'pendidikan_ibu.required' => 'Pendidikan terakhir ibu wajib diisi.',
             'pekerjaan_ibu.required' => 'Pekerjaan ibu wajib diisi.',
-            'agama_ibu.required' => 'Agama ibu wajib diisi.',
+            'agama_ibu.required' => 'Agama/kepercayaan ibu wajib diisi.',
             'urutan_kelahiran_ibu.required' => 'Urutan kelahiran ibu wajib diisi.',
             'alamat_ibu.required' => 'Alamat ibu wajib diisi.',
-            'phone_ibu.required' => 'Nomor HP ibu wajib diisi.',
+            'phone_ibu.required' => 'No. Telp/HP ibu wajib diisi.',
             'phone_ibu.regex' => 'Nomor HP ibu hanya boleh berisi angka.',
             'pernikahan_ibu_ke.required' => 'Pernikahan ibu ke- wajib diisi.',
             'jumlah_anak_ibu.required' => 'Jumlah anak ibu wajib diisi.',
-            'status_nikah_ibu.required' => 'Status pernikahan ibu dengan ayah wajib diisi.',
+            'status_nikah_ibu.required' => 'Status pernikahan ibu dengan ayah wajib dipilih.',
             'kontak_darurat.required' => 'Kontak darurat beserta relasinya wajib diisi.',
-            'sumber_info.required' => 'Silakan pilih dari mana Anda mengetahui tentang UC PSC.',
+            'sumber_info.required' => 'Silakan pilih dari mana Anda mengetahui tentang UCPSC.',
             'preferensi_konseling.required' => 'Silakan pilih preferensi proses konseling (Online / Offline).',
         ]);
 
@@ -153,13 +358,8 @@ class PublicClientFormController extends Controller
                 $isOnline = str_contains(strtolower($request->preferensi_konseling), 'online');
                 $counselingType = $isOnline ? 'online' : 'offline';
 
-                // Map source to valid enum ['whatsapp', 'walk_in', 'referral', 'other']
-                $sourceEnum = match(strtolower($request->sumber_info)) {
-                    'referensi dari kerabat', 'rujukan' => 'referral',
-                    'walk_in', 'langsung' => 'walk_in',
-                    'media sosial', 'website', 'instagram' => 'other',
-                    default => 'other',
-                };
+                $sumberInfoNormalized = $this->formatSumberInfo($request);
+                $sourceEnum = $this->resolveSourceEnum($sumberInfoNormalized);
 
                 // 1. Create or Find Client without overwriting a different person sharing the same phone
                 $client = Client::resolveForFormSubmission(
@@ -178,6 +378,7 @@ class PublicClientFormController extends Controller
                 $client->address = $request->alamat;
                 $client->religion = $request->agama;
                 $client->education = $request->pendidikan_terakhir;
+                $client->applyOptionalEmail(strtolower(trim((string) $request->email)));
                 $client->service_type = 'Konseling Anak';
                 $client->counseling_type = $counselingType;
                 $client->source = $sourceEnum;
@@ -187,6 +388,9 @@ class PublicClientFormController extends Controller
                 // 2. Create ClientForm Record with JSON answers
                 $ticketNumber = ClientForm::generateTicketNumber('anak');
                 $booking = Booking::createInitialForForm($client, 'anak', $counselingType);
+
+                $answers = $request->except(['_token', 'consent_agree', 'website_url', 'sumber_info_lainnya']);
+                $answers['sumber_info'] = $sumberInfoNormalized;
 
                 $clientForm = ClientForm::create([
                     'ticket_number' => $ticketNumber,
@@ -199,13 +403,13 @@ class PublicClientFormController extends Controller
                     'consent_agreed_at' => now(),
                     'service_preference' => $counselingType,
                     'booking_status' => 'sudah_dibooking',
-                    'answers' => $request->except(['_token', 'consent_agree']),
+                    'answers' => $answers,
                     'ip_address' => $request->ip(),
                 ]);
                 $booking->client_form_id = $clientForm->id;
                 $booking->save();
 
-                return redirect()->route('public.client-form.success', ['ticket' => $ticketNumber]);
+                return $this->markFormCompleted($request, 'anak', $ticketNumber);
             });
         } catch (\Throwable $e) {
             Log::error('Client Form Anak submission error: ' . $e->getMessage(), [
@@ -219,9 +423,9 @@ class PublicClientFormController extends Controller
     /**
      * Display the Adult Counseling registration form.
      */
-    public function showDewasa()
+    public function showDewasa(Request $request)
     {
-        return view('public.client-forms.dewasa');
+        return $this->showFormOrCompleted($request, 'dewasa', 'public.client-forms.dewasa');
     }
 
     /**
@@ -229,7 +433,7 @@ class PublicClientFormController extends Controller
      */
     public function storeDewasa(Request $request)
     {
-        $validated = $request->validate([
+        $validated = $request->validate(array_merge([
             // 1. Informed Consent
             'consent_agree' => 'required|in:Setuju,setuju,1',
 
@@ -241,11 +445,12 @@ class PublicClientFormController extends Controller
             'urutan_kelahiran' => 'required|string|max:100',
             'alamat' => 'required|string',
             'phone' => 'required|string|max:50|regex:/^[0-9]+$/',
+            'email' => 'required|email|max:150',
             'agama' => 'required|string|max:50',
             'suku_bangsa' => 'required|string|max:50',
             'pendidikan_terakhir' => 'required|string|max:100',
             'pekerjaan' => 'nullable|string|max:150',
-            'hobi' => 'required|string|max:150',
+            'hobi' => 'required|string',
             'alasan_konseling' => 'required|string',
 
             // 3. Data Kondisi Psikologis
@@ -254,7 +459,7 @@ class PublicClientFormController extends Controller
             'hal_ingin_ditingkatkan' => 'required|string',
             'karakter_kepribadian' => 'required|string',
             'ketakutan_phobia' => 'nullable|string',
-            'jam_tidur' => 'required|string|max:50',
+            'jam_tidur' => 'required|string|max:255',
             'riwayat_trauma' => 'nullable|string',
             'riwayat_kesehatan' => 'nullable|string',
 
@@ -269,9 +474,8 @@ class PublicClientFormController extends Controller
             'pernah_konseling' => 'required|string|in:Ya,Tidak',
             'nama_konselor' => 'nullable|string|max:150',
             'kontak_darurat' => 'required|string|max:255',
-            'sumber_info' => 'required|string|max:150',
             'preferensi_konseling' => 'required|string',
-        ], [
+        ], $this->sumberInfoValidationRules()), [
             'consent_agree.required' => 'Anda wajib menyetujui lembar Informed Consent untuk melanjutkan.',
             'nama_lengkap.required' => 'Nama lengkap wajib diisi.',
             'jenis_kelamin.required' => 'Jenis kelamin wajib dipilih.',
@@ -281,6 +485,8 @@ class PublicClientFormController extends Controller
             'alamat.required' => 'Alamat tempat tinggal saat ini wajib diisi.',
             'phone.required' => 'Nomor WhatsApp / HP aktif wajib diisi.',
             'phone.regex' => 'Nomor WhatsApp / HP hanya boleh berisi angka.',
+            'email.required' => 'Alamat email aktif wajib diisi.',
+            'email.email' => 'Format alamat email tidak valid.',
             'agama.required' => 'Agama / kepercayaan wajib dipilih atau diisi.',
             'suku_bangsa.required' => 'Suku bangsa wajib diisi.',
             'pendidikan_terakhir.required' => 'Pendidikan terakhir wajib dipilih atau diisi.',
@@ -291,11 +497,12 @@ class PublicClientFormController extends Controller
             'hal_ingin_ditingkatkan.required' => 'Hal-hal yang ingin ditingkatkan dalam hidup wajib diisi.',
             'karakter_kepribadian.required' => 'Karakter kepribadian Anda wajib diisi.',
             'jam_tidur.required' => 'Rata-rata jam tidur per malam wajib diisi.',
+            'jam_tidur.max' => 'Rata-rata jam tidur per malam maksimal 255 karakter.',
             'relasi_ayah.required' => 'Gambaran relasi dengan Ayah wajib diisi.',
             'relasi_ibu.required' => 'Gambaran relasi dengan Ibu wajib diisi.',
             'pernah_konseling.required' => 'Pilihan riwayat konseling sebelumnya wajib diisi.',
             'kontak_darurat.required' => 'Kontak darurat wajib diisi untuk keselamatan & protokol darurat.',
-            'sumber_info.required' => 'Silakan pilih dari mana Anda mengetahui tentang UC PSC.',
+            'sumber_info.required' => 'Silakan pilih dari mana Anda mengetahui tentang UCPSC.',
             'preferensi_konseling.required' => 'Preferensi proses konseling wajib dipilih.',
         ]);
 
@@ -305,13 +512,8 @@ class PublicClientFormController extends Controller
                 $isOnline = str_contains(strtolower($request->preferensi_konseling), 'online');
                 $counselingType = $isOnline ? 'online' : 'offline';
 
-                // Map source to valid enum ['whatsapp', 'walk_in', 'referral', 'other']
-                $sourceEnum = match(strtolower($request->sumber_info ?? '')) {
-                    'referensi dari kerabat', 'rujukan', 'teman' => 'referral',
-                    'walk_in', 'langsung' => 'walk_in',
-                    'media sosial', 'website', 'instagram' => 'other',
-                    default => 'other',
-                };
+                $sumberInfoNormalized = $this->formatSumberInfo($request);
+                $sourceEnum = $this->resolveSourceEnum($sumberInfoNormalized);
 
                 // 1. Create or Find Client
                 $client = Client::resolveForFormSubmission(
@@ -329,7 +531,7 @@ class PublicClientFormController extends Controller
                 $client->religion = $request->agama;
                 $client->education = $request->pendidikan_terakhir;
                 $client->occupation = $request->pekerjaan;
-                $client->applyOptionalEmail($request->email);
+                $client->applyOptionalEmail(strtolower(trim((string) $request->email)));
                 $client->service_type = 'Konseling Dewasa';
                 $client->counseling_type = $counselingType;
                 $client->source = $sourceEnum;
@@ -339,6 +541,9 @@ class PublicClientFormController extends Controller
                 // 2. Create ClientForm Record
                 $ticketNumber = ClientForm::generateTicketNumber('dewasa');
                 $booking = Booking::createInitialForForm($client, 'dewasa', $counselingType);
+
+                $answers = $request->except(['_token', 'consent_agree', 'website_url', 'sumber_info_lainnya']);
+                $answers['sumber_info'] = $sumberInfoNormalized;
 
                 $clientForm = ClientForm::create([
                     'ticket_number' => $ticketNumber,
@@ -351,13 +556,13 @@ class PublicClientFormController extends Controller
                     'consent_agreed_at' => now(),
                     'service_preference' => $counselingType,
                     'booking_status' => 'sudah_dibooking',
-                    'answers' => $request->except(['_token', 'consent_agree']),
+                    'answers' => $answers,
                     'ip_address' => $request->ip(),
                 ]);
                 $booking->client_form_id = $clientForm->id;
                 $booking->save();
 
-                return redirect()->route('public.client-form.success', ['ticket' => $ticketNumber]);
+                return $this->markFormCompleted($request, 'dewasa', $ticketNumber);
             });
         } catch (\Throwable $e) {
             Log::error('Client Form Dewasa submission error: ' . $e->getMessage(), [
@@ -371,9 +576,9 @@ class PublicClientFormController extends Controller
     /**
      * Display the Pre-Marital Counseling registration form.
      */
-    public function showPraNikah()
+    public function showPraNikah(Request $request)
     {
-        return view('public.client-forms.pra-nikah');
+        return $this->showFormOrCompleted($request, 'pra_nikah', 'public.client-forms.pra-nikah');
     }
 
     /**
@@ -381,7 +586,7 @@ class PublicClientFormController extends Controller
      */
     public function storePraNikah(Request $request)
     {
-        $validated = $request->validate([
+        $validated = $request->validate(array_merge([
             // 1. Informed Consent
             'consent_agree' => 'required|in:Setuju,setuju,1',
 
@@ -436,9 +641,8 @@ class PublicClientFormController extends Controller
             'pernah_konseling' => 'required|string|in:Ya,Tidak',
             'nama_konselor' => 'nullable|string|max:150',
             'kontak_darurat' => 'required|string|max:255',
-            'sumber_info' => 'required|string|max:150',
             'preferensi_konseling' => 'required|string',
-        ], [
+        ], $this->sumberInfoValidationRules()), [
             'consent_agree.required' => 'Anda wajib menyetujui Lembar Persetujuan (Informed Consent).',
             'nama_lengkap.required' => 'Nama lengkap Anda wajib diisi.',
             'jenis_kelamin.required' => 'Pilih jenis kelamin Anda.',
@@ -454,7 +658,7 @@ class PublicClientFormController extends Controller
             'kelebihan_peran.required' => 'Kelebihan peran Anda wajib diisi.',
             'kekurangan_peran.required' => 'Kekurangan peran Anda wajib diisi.',
             'kontak_darurat.required' => 'Kontak darurat wajib diisi.',
-            'sumber_info.required' => 'Silakan pilih dari mana Anda mengetahui tentang UC PSC.',
+            'sumber_info.required' => 'Silakan pilih dari mana Anda mengetahui tentang UCPSC.',
             'preferensi_konseling.required' => 'Preferensi proses konseling wajib dipilih.',
         ]);
 
@@ -463,6 +667,14 @@ class PublicClientFormController extends Controller
                 $gender = ($request->jenis_kelamin === 'Laki-Laki') ? 'l' : 'p';
                 $isOnline = str_contains(strtolower($request->preferensi_konseling), 'online');
                 $counselingType = $isOnline ? 'online' : 'offline';
+
+                $sumberInfoNormalized = $this->formatSumberInfo($request);
+                $sourceEnum = $this->resolveSourceEnum($sumberInfoNormalized);
+
+                $partnerName = trim((string) $request->nama_pasangan);
+                $coupleClientName = $partnerName !== ''
+                    ? trim($request->nama_lengkap) . ' & ' . $partnerName
+                    : trim($request->nama_lengkap);
 
                 $client = Client::resolveForFormSubmission(
                     (string) $request->phone,
@@ -481,39 +693,37 @@ class PublicClientFormController extends Controller
                 $client->religion = $request->agama;
                 $client->education = $request->pendidikan_terakhir;
                 $client->occupation = $request->pekerjaan;
-                $client->applyOptionalEmail($request->email);
+                $client->applyOptionalEmail(strtolower(trim((string) $request->email)));
                 $client->service_type = 'Konseling Pra-Nikah';
                 $client->counseling_type = $counselingType;
-                $client->source = 'other';
+                $client->source = $sourceEnum;
                 $client->ensureInitialStatus();
                 $client->save();
 
                 $ticketNumber = ClientForm::generateTicketNumber('pra_nikah');
                 $booking = Booking::createInitialForForm($client, 'pra_nikah', $counselingType);
 
-                $partnerName = trim((string) $request->nama_pasangan);
-                $formClientName = $partnerName !== ''
-                    ? trim($request->nama_lengkap) . ' & ' . $partnerName
-                    : trim($request->nama_lengkap);
+                $answers = $request->except(['_token', 'consent_agree', 'website_url', 'sumber_info_lainnya']);
+                $answers['sumber_info'] = $sumberInfoNormalized;
 
                 $clientForm = ClientForm::create([
                     'ticket_number' => $ticketNumber,
                     'form_type' => 'pra_nikah',
                     'client_id' => $client->id,
                     'booking_id' => $booking->id,
-                    'client_name' => $formClientName,
+                    'client_name' => $coupleClientName,
                     'client_phone' => trim($request->phone),
                     'consent_agreed' => true,
                     'consent_agreed_at' => now(),
                     'service_preference' => $counselingType,
                     'booking_status' => 'sudah_dibooking',
-                    'answers' => $request->except(['_token', 'consent_agree']),
+                    'answers' => $answers,
                     'ip_address' => $request->ip(),
                 ]);
                 $booking->client_form_id = $clientForm->id;
                 $booking->save();
 
-                return redirect()->route('public.client-form.success', ['ticket' => $ticketNumber]);
+                return $this->markFormCompleted($request, 'pra_nikah', $ticketNumber);
             });
         } catch (\Throwable $e) {
             Log::error('Client Form Pra-Nikah submission error: ' . $e->getMessage());
@@ -524,9 +734,9 @@ class PublicClientFormController extends Controller
     /**
      * Display the Marriage Counseling registration form.
      */
-    public function showPernikahan()
+    public function showPernikahan(Request $request)
     {
-        return view('public.client-forms.pernikahan');
+        return $this->showFormOrCompleted($request, 'pernikahan', 'public.client-forms.pernikahan');
     }
 
     /**
@@ -534,7 +744,7 @@ class PublicClientFormController extends Controller
      */
     public function storePernikahan(Request $request)
     {
-        $validated = $request->validate([
+        $validated = $request->validate(array_merge([
             // 1. Informed Consent
             'consent_agree' => 'required|in:Setuju,setuju,1',
 
@@ -590,9 +800,8 @@ class PublicClientFormController extends Controller
             'pernah_konseling' => 'required|string|in:Ya,Tidak',
             'nama_konselor' => 'nullable|string|max:150',
             'kontak_darurat' => 'required|string|max:255',
-            'sumber_info' => 'required|string|max:150',
             'preferensi_konseling' => 'required|string',
-        ], [
+        ], $this->sumberInfoValidationRules()), [
             'consent_agree.required' => 'Anda wajib menyetujui Lembar Persetujuan (Informed Consent).',
             'nama_lengkap.required' => 'Nama lengkap Anda wajib diisi.',
             'phone.required' => 'Nomor WhatsApp / HP Anda wajib diisi.',
@@ -607,7 +816,7 @@ class PublicClientFormController extends Controller
             'keluhan_utama.required' => 'Keluhan utama dalam pernikahan wajib diisi.',
             'kemungkinan_perbaikan.required' => 'Kemungkinan perbaikan pernikahan wajib diisi.',
             'kontak_darurat.required' => 'Kontak darurat wajib diisi.',
-            'sumber_info.required' => 'Silakan pilih dari mana Anda mengetahui tentang UC PSC.',
+            'sumber_info.required' => 'Silakan pilih dari mana Anda mengetahui tentang UCPSC.',
             'preferensi_konseling.required' => 'Preferensi proses konseling wajib dipilih.',
         ]);
 
@@ -616,6 +825,14 @@ class PublicClientFormController extends Controller
                 $gender = ($request->jenis_kelamin === 'Laki-Laki') ? 'l' : 'p';
                 $isOnline = str_contains(strtolower($request->preferensi_konseling), 'online');
                 $counselingType = $isOnline ? 'online' : 'offline';
+
+                $sumberInfoNormalized = $this->formatSumberInfo($request);
+                $sourceEnum = $this->resolveSourceEnum($sumberInfoNormalized);
+
+                $partnerName = trim((string) $request->nama_pasangan);
+                $coupleClientName = $partnerName !== ''
+                    ? trim($request->nama_lengkap) . ' & ' . $partnerName
+                    : trim($request->nama_lengkap);
 
                 $client = Client::resolveForFormSubmission(
                     (string) $request->phone,
@@ -634,39 +851,37 @@ class PublicClientFormController extends Controller
                 $client->religion = $request->agama;
                 $client->education = $request->pendidikan_terakhir;
                 $client->occupation = $request->pekerjaan;
-                $client->applyOptionalEmail($request->email);
+                $client->applyOptionalEmail(strtolower(trim((string) $request->email)));
                 $client->service_type = 'Konseling Pernikahan';
                 $client->counseling_type = $counselingType;
-                $client->source = 'other';
+                $client->source = $sourceEnum;
                 $client->ensureInitialStatus();
                 $client->save();
 
                 $ticketNumber = ClientForm::generateTicketNumber('pernikahan');
                 $booking = Booking::createInitialForForm($client, 'pernikahan', $counselingType);
 
-                $partnerName = trim((string) $request->nama_pasangan);
-                $formClientName = $partnerName !== ''
-                    ? trim($request->nama_lengkap) . ' & ' . $partnerName
-                    : trim($request->nama_lengkap);
+                $answers = $request->except(['_token', 'consent_agree', 'website_url', 'sumber_info_lainnya']);
+                $answers['sumber_info'] = $sumberInfoNormalized;
 
                 $clientForm = ClientForm::create([
                     'ticket_number' => $ticketNumber,
                     'form_type' => 'pernikahan',
                     'client_id' => $client->id,
                     'booking_id' => $booking->id,
-                    'client_name' => $formClientName,
+                    'client_name' => $coupleClientName,
                     'client_phone' => trim($request->phone),
                     'consent_agreed' => true,
                     'consent_agreed_at' => now(),
                     'service_preference' => $counselingType,
                     'booking_status' => 'sudah_dibooking',
-                    'answers' => $request->except(['_token', 'consent_agree']),
+                    'answers' => $answers,
                     'ip_address' => $request->ip(),
                 ]);
                 $booking->client_form_id = $clientForm->id;
                 $booking->save();
 
-                return redirect()->route('public.client-form.success', ['ticket' => $ticketNumber]);
+                return $this->markFormCompleted($request, 'pernikahan', $ticketNumber);
             });
         } catch (\Throwable $e) {
             Log::error('Client Form Pernikahan submission error: ' . $e->getMessage());
@@ -677,9 +892,9 @@ class PublicClientFormController extends Controller
     /**
      * Display the English Biography registration form.
      */
-    public function showBiographyEn()
+    public function showBiographyEn(Request $request)
     {
-        return view('public.client-forms.biography-en');
+        return $this->showFormOrCompleted($request, 'biography_en', 'public.client-forms.biography-en');
     }
 
     /**
@@ -691,31 +906,70 @@ class PublicClientFormController extends Controller
             'consent_agree' => 'required',
             'full_name' => 'required|string|max:255',
             'gender' => 'required|string|in:Male,Female',
-            'birth_place_date' => 'required|string|max:150',
+            'birth_place' => 'required_without:birth_place_date|nullable|string|max:150',
+            'birth_date' => 'required_without:birth_place_date|nullable|date',
+            'birth_place_date' => 'nullable|string|max:150',
             'birth_order' => 'required|string|max:100',
             'current_address' => 'required|string',
+            'city_of_origin' => 'required_without:school_history|nullable|string|max:100',
             'phone' => 'required|string|max:50|regex:/^[0-9]+$/',
-            'email' => 'nullable|email|max:150',
+            'email' => 'required|email|max:150',
             'religion' => 'required|string|max:50',
             'ethnicity' => 'required|string|max:50',
             'last_education' => 'required|string|max:100',
-            'school_history' => 'required|string',
-            'strengths_weaknesses' => 'required|string',
+            // Formal education (1-to-1 GForm or legacy summary)
+            'school_1_name' => 'required_without:school_history|nullable|string|max:255',
+            'school_1_city' => 'required_without:school_history|nullable|string|max:100',
+            'school_1_year_entry' => 'required_without:school_history|nullable|string|max:50',
+            'school_1_year_graduation' => 'required_without:school_history|nullable|string|max:50',
+            'failed_grade_reason' => 'required_without:school_history|nullable|string',
+            'school_history' => 'nullable|string',
+            // Personal description (1-to-1 GForm or legacy summary)
+            'strength_1' => 'required_without:strengths_weaknesses|nullable|string|max:255',
+            'strength_2' => 'required_without:strengths_weaknesses|nullable|string|max:255',
+            'strength_3' => 'required_without:strengths_weaknesses|nullable|string|max:255',
+            'weakness_1' => 'required_without:strengths_weaknesses|nullable|string|max:255',
+            'weakness_2' => 'required_without:strengths_weaknesses|nullable|string|max:255',
+            'weakness_3' => 'required_without:strengths_weaknesses|nullable|string|max:255',
+            'strengths_weaknesses' => 'nullable|string',
+            // Other Information (1-to-1 GForm 15 Qs)
+            'highest_score_subject' => 'required_without:school_history|nullable|string|max:255',
+            'lowest_score_subject' => 'required_without:school_history|nullable|string|max:255',
+            'favorite_subject' => 'required_without:school_history|nullable|string|max:255',
+            'disliked_subject' => 'required_without:school_history|nullable|string|max:255',
+            'learning_style' => 'required_without:school_history|nullable|string|max:255',
+            'liked_activities' => 'required_without:school_history|nullable|string|max:255',
+            'disliked_activities' => 'required_without:school_history|nullable|string|max:255',
             'dream_job' => 'required|string',
-            'emergency_contact' => 'required|string',
-            'preferred_counseling' => 'required|string',
+            'dream_job_done' => 'required_without:school_history|nullable|string',
+            'dream_job_future' => 'required_without:school_history|nullable|string',
+            'liked_field' => 'required_without:school_history|nullable|string|max:255',
+            'disliked_field' => 'required_without:school_history|nullable|string|max:255',
+            'liked_unskilled_activity' => 'required_without:school_history|nullable|string|max:255',
+            'disliked_skilled_activity' => 'required_without:school_history|nullable|string|max:255',
+            'self_description_essay' => 'required_without:school_history|nullable|string',
+            'emergency_contact' => 'nullable|string',
+            'info_source' => 'nullable|string|max:150',
+            'preferred_counseling' => 'nullable|string',
         ], [
-            'consent_agree.required' => 'You must agree to the Informed Consent to continue.',
+            'consent_agree.required' => 'You must agree to the honesty statement to continue.',
             'full_name.required' => 'Full name is required.',
             'gender.required' => 'Please select your gender.',
-            'phone.required' => 'Active WhatsApp/Phone number is required.',
-            'phone.regex' => 'WhatsApp/Phone number must contain numbers only.',
+            'birth_place.required_without' => 'Place of birth is required.',
+            'birth_date.required_without' => 'Date of birth is required.',
+            'birth_date.date' => 'Please enter a valid date of birth.',
+            'city_of_origin.required_without' => 'City of origin is required.',
+            'phone.required' => 'Active mobile number is required.',
+            'phone.regex' => 'Mobile number must contain numbers only.',
+            'email.required' => 'Active email address is required.',
+            'email.email' => 'Please enter a valid email address.',
             'current_address.required' => 'Current address is required.',
-            'school_history.required' => 'School history is required.',
-            'strengths_weaknesses.required' => 'Personal strengths and weaknesses are required.',
+            'school_1_name.required_without' => 'Name of School 1 is required.',
+            'failed_grade_reason.required_without' => 'Failed grade history question is required.',
+            'strength_1.required_without' => 'Personal strengths (1-3) are required.',
+            'weakness_1.required_without' => 'Personal weaknesses (1-3) are required.',
             'dream_job.required' => 'Dream job information is required.',
-            'emergency_contact.required' => 'Emergency contact information is required.',
-            'preferred_counseling.required' => 'Please select your preferred counseling method.',
+            'self_description_essay.required_without' => 'Free self-description (1-2 paragraphs) is required.',
         ]);
 
         try {
@@ -733,12 +987,15 @@ class PublicClientFormController extends Controller
 
                 $client->jenis = 'individu';
                 $client->gender = $gender;
-                $client->birth_place = $request->birth_place_date;
+                $client->birth_place = $request->birth_place ?: $request->birth_place_date;
+                if ($request->filled('birth_date')) {
+                    $client->dob = $request->birth_date;
+                }
                 $client->address = $request->current_address;
                 $client->religion = $request->religion;
                 $client->education = $request->last_education;
-                $client->occupation = $request->occupation ?? 'General Client';
-                $client->applyOptionalEmail($request->email);
+                $client->occupation = $request->filled('occupation') ? trim((string) $request->occupation) : null;
+                $client->applyOptionalEmail(strtolower(trim((string) $request->email)));
                 $client->service_type = 'Biography Form (English)';
                 $client->counseling_type = $counselingType;
                 $client->source = 'other';
@@ -747,6 +1004,14 @@ class PublicClientFormController extends Controller
 
                 $ticketNumber = ClientForm::generateTicketNumber('biography_en');
                 $booking = Booking::createInitialForForm($client, 'biography_en', $counselingType);
+
+                $answers = $request->except(['_token', 'consent_agree', 'website_url']);
+                if (empty($answers['birth_place_date']) && ($request->filled('birth_place') || $request->filled('birth_date'))) {
+                    $answers['birth_place_date'] = trim(implode(', ', array_filter([
+                        trim((string) $request->birth_place),
+                        trim((string) $request->birth_date),
+                    ])));
+                }
 
                 $clientForm = ClientForm::create([
                     'ticket_number' => $ticketNumber,
@@ -759,13 +1024,13 @@ class PublicClientFormController extends Controller
                     'consent_agreed_at' => now(),
                     'service_preference' => $counselingType,
                     'booking_status' => 'sudah_dibooking',
-                    'answers' => $request->except(['_token', 'consent_agree']),
+                    'answers' => $answers,
                     'ip_address' => $request->ip(),
                 ]);
                 $booking->client_form_id = $clientForm->id;
                 $booking->save();
 
-                return redirect()->route('public.client-form.success', ['ticket' => $ticketNumber]);
+                return $this->markFormCompleted($request, 'biography_en', $ticketNumber);
             });
         } catch (\Throwable $e) {
             Log::error('Biography EN submission error: ' . $e->getMessage());
@@ -776,9 +1041,9 @@ class PublicClientFormController extends Controller
     /**
      * Display the Non-Industrial Curriculum Vitae registration form.
      */
-    public function showNonIndustri()
+    public function showNonIndustri(Request $request)
     {
-        return view('public.client-forms.non-industri');
+        return $this->showFormOrCompleted($request, 'non_industri', 'public.client-forms.non-industri');
     }
 
     /**
@@ -797,31 +1062,64 @@ class PublicClientFormController extends Controller
             'alamat_sekarang' => 'required|string',
             'asal_kota' => 'required|string|max:100',
             'phone' => 'required|string|max:50|regex:/^[0-9]+$/',
+            'email' => 'required|email|max:150',
             'agama' => 'required|string|max:50',
             'suku_bangsa' => 'required|string|max:50',
             'pendidikan_terakhir' => 'required|string|max:100',
-            'riwayat_pendidikan_formal' => 'required|string',
-            'kelebihan_diri' => 'required|string',
-            'kekurangan_diri' => 'required|string',
+            // Pendidikan Formal (1-to-1 GForm atau legacy summary)
+            'nama_sekolah_1' => 'required_without:riwayat_pendidikan_formal|nullable|string|max:255',
+            'kota_sekolah_1' => 'required_without:riwayat_pendidikan_formal|nullable|string|max:100',
+            'tahun_masuk_sekolah_1' => 'required_without:riwayat_pendidikan_formal|nullable|string|max:50',
+            'tahun_keluar_sekolah_1' => 'required_without:riwayat_pendidikan_formal|nullable|string|max:50',
+            'tidak_naik_kelas_alasan' => 'required_without:riwayat_pendidikan_formal|nullable|string',
+            'riwayat_pendidikan_formal' => 'nullable|string',
+            // Deskripsi Diri (1-to-1 GForm atau legacy summary)
+            'kelebihan_1' => 'required_without:kelebihan_diri|nullable|string|max:255',
+            'kelebihan_2' => 'required_without:kelebihan_diri|nullable|string|max:255',
+            'kelebihan_3' => 'required_without:kelebihan_diri|nullable|string|max:255',
+            'kelemahan_1' => 'required_without:kekurangan_diri|nullable|string|max:255',
+            'kelemahan_2' => 'required_without:kekurangan_diri|nullable|string|max:255',
+            'kelemahan_3' => 'required_without:kekurangan_diri|nullable|string|max:255',
+            'kelebihan_diri' => 'nullable|string',
+            'kekurangan_diri' => 'nullable|string',
+            'mapel_nilai_tertinggi' => 'required_without:riwayat_pendidikan_formal|nullable|string|max:255',
+            'mapel_nilai_terendah' => 'required_without:riwayat_pendidikan_formal|nullable|string|max:255',
+            'mata_pelajaran_disukai' => 'required_without:riwayat_pendidikan_formal|nullable|string|max:255',
+            'mata_pelajaran_tidak_disukai' => 'required_without:riwayat_pendidikan_formal|nullable|string|max:255',
+            'gaya_belajar' => 'required_without:riwayat_pendidikan_formal|nullable|string|max:255',
+            'kegiatan_disenangi' => 'required_without:riwayat_pendidikan_formal|nullable|string|max:255',
+            'kegiatan_tidak_disenangi' => 'required_without:riwayat_pendidikan_formal|nullable|string|max:255',
             'cita_cita' => 'required|string',
-            'tujuan_asesmen' => 'required|string',
-            'kontak_darurat' => 'required|string',
+            'usaha_cita_cita' => 'required_without:riwayat_pendidikan_formal|nullable|string',
+            'rencana_cita_cita' => 'required_without:riwayat_pendidikan_formal|nullable|string',
+            'bidang_pekerjaan_disukai' => 'required_without:riwayat_pendidikan_formal|nullable|string|max:255',
+            'bidang_pekerjaan_tidak_disukai' => 'required_without:riwayat_pendidikan_formal|nullable|string|max:255',
+            'aktivitas_disukai_kurang_mahir' => 'required_without:riwayat_pendidikan_formal|nullable|string|max:255',
+            'aktivitas_tidak_disukai_cukup_mahir' => 'required_without:riwayat_pendidikan_formal|nullable|string|max:255',
+            'deskripsi_diri_bebas' => 'required_without:riwayat_pendidikan_formal|nullable|string',
+            'tujuan_asesmen' => 'nullable|string',
+            'kontak_darurat' => 'nullable|string',
         ], [
             'consent_agree.required' => 'Anda wajib menyetujui pernyataan kejujuran untuk melanjutkan.',
             'nama_lengkap.required' => 'Nama lengkap wajib diisi.',
             'jenis_kelamin.required' => 'Pilih jenis kelamin.',
+            'tempat_lahir.required_without' => 'Tempat lahir wajib diisi.',
+            'tanggal_lahir.required_without' => 'Tanggal lahir wajib diisi.',
+            'tanggal_lahir.date' => 'Format tanggal lahir tidak valid.',
             'tempat_tanggal_lahir.required' => 'Tempat & tanggal lahir wajib diisi.',
             'alamat_sekarang.required' => 'Alamat tempat tinggal sekarang wajib diisi.',
             'asal_kota.required' => 'Asal kota wajib diisi.',
             'phone.required' => 'Nomor Telp/HP/WhatsApp aktif wajib diisi.',
             'phone.regex' => 'Nomor Telp/HP/WhatsApp hanya boleh berisi angka.',
+            'email.required' => 'Alamat email aktif wajib diisi.',
+            'email.email' => 'Format alamat email tidak valid.',
             'pendidikan_terakhir.required' => 'Pendidikan terakhir berijazah wajib diisi.',
-            'riwayat_pendidikan_formal.required' => 'Riwayat pendidikan formal wajib diisi.',
-            'kelebihan_diri.required' => 'Kelebihan diri wajib diisi.',
-            'kekurangan_diri.required' => 'Kelemahan diri wajib diisi.',
+            'nama_sekolah_1.required_without' => 'Nama sekolah terakhir (Sekolah 1) wajib diisi.',
+            'tidak_naik_kelas_alasan.required_without' => 'Pertanyaan riwayat tidak naik kelas wajib diisi.',
+            'kelebihan_1.required_without' => 'Kelebihan diri (1-3) wajib diisi.',
+            'kelemahan_1.required_without' => 'Kelemahan diri (1-3) wajib diisi.',
             'cita_cita.required' => 'Cita-cita wajib diisi.',
-            'tujuan_asesmen.required' => 'Tujuan asesmen wajib diisi.',
-            'kontak_darurat.required' => 'Kontak darurat wajib diisi.',
+            'deskripsi_diri_bebas.required_without' => 'Deskripsi diri bebas (1-2 paragraf) wajib diisi.',
         ]);
 
         try {
@@ -845,7 +1143,7 @@ class PublicClientFormController extends Controller
                 $client->religion = $request->agama;
                 $client->education = $request->pendidikan_terakhir;
                 $client->occupation = 'Peserta Non-Industri';
-                $client->applyOptionalEmail($request->email);
+                $client->applyOptionalEmail(strtolower(trim((string) $request->email)));
                 $client->service_type = 'Layanan Non-Industri';
                 $client->counseling_type = 'offline';
                 $client->source = 'other';
@@ -853,6 +1151,14 @@ class PublicClientFormController extends Controller
                 $client->save();
 
                 $ticketNumber = ClientForm::generateTicketNumber('non_industri');
+
+                $answers = $request->except(['_token', 'consent_agree', 'website_url']);
+                if (empty($answers['tempat_tanggal_lahir']) && ($request->filled('tempat_lahir') || $request->filled('tanggal_lahir'))) {
+                    $answers['tempat_tanggal_lahir'] = trim(implode(', ', array_filter([
+                        trim((string) $request->tempat_lahir),
+                        trim((string) $request->tanggal_lahir),
+                    ])));
+                }
 
                 ClientForm::create([
                     'ticket_number' => $ticketNumber,
@@ -865,11 +1171,11 @@ class PublicClientFormController extends Controller
                     'consent_agreed_at' => now(),
                     'service_preference' => 'offline',
                     'booking_status' => 'belum_dibooking',
-                    'answers' => $request->except(['_token', 'consent_agree']),
+                    'answers' => $answers,
                     'ip_address' => $request->ip(),
                 ]);
 
-                return redirect()->route('public.client-form.success', ['ticket' => $ticketNumber]);
+                return $this->markFormCompleted($request, 'non_industri', $ticketNumber);
             });
         } catch (\Throwable $e) {
             Log::error('Non-Industri submission error: ' . $e->getMessage());
@@ -880,9 +1186,9 @@ class PublicClientFormController extends Controller
     /**
      * Display the Industrial Curriculum Vitae registration form.
      */
-    public function showIndustri()
+    public function showIndustri(Request $request)
     {
-        return view('public.client-forms.industri');
+        return $this->showFormOrCompleted($request, 'industri', 'public.client-forms.industri');
     }
 
     /**
@@ -901,13 +1207,14 @@ class PublicClientFormController extends Controller
             'tanggal_lahir' => 'required_without:tempat_tanggal_lahir|nullable|date',
             'tempat_tanggal_lahir' => 'nullable|string|max:150',
             'urutan_kelahiran' => 'required|string|max:100',
-            'alamat_sekarang' => 'nullable|string',
+            'alamat_sekarang' => 'required|string',
             'asal_kota' => 'required|string|max:100',
             'phone' => 'required|string|max:50|regex:/^[0-9]+$/',
-            'agama' => 'nullable|string|max:50',
+            'email' => 'required|email|max:150',
+            'agama' => 'required|string|max:50',
             'suku_bangsa' => 'required|string|max:50',
-            'status_perkawinan' => 'required|string|max:50',
-            'pendidikan_terakhir' => 'required|string|max:100',
+            'status_perkawinan' => 'required|string|in:Belum Menikah,Menikah,Bercerai,Pasangan Meninggal',
+            'pendidikan_terakhir' => 'required|string|in:SMA,SMK,D3,D4,S1,S2,S3',
             'pekerjaan_saat_ini' => 'nullable|string|max:150',
             'posisi_dituju' => 'required|string|max:150',
 
@@ -940,7 +1247,7 @@ class PublicClientFormController extends Controller
             'kelemahan_1' => 'required|string|max:255',
             'kelemahan_2' => 'required|string|max:255',
             'kelemahan_3' => 'required|string|max:255',
-            'hobi' => 'required|string|max:255',
+            'hobi' => 'required|string',
             'deskripsi_diri_bebas' => 'required|string',
         ], [
             'consent_agree.required' => 'Anda wajib menyetujui pernyataan kejujuran untuk melanjutkan.',
@@ -954,6 +1261,8 @@ class PublicClientFormController extends Controller
             'asal_kota.required' => 'Asal kota wajib diisi.',
             'phone.required' => 'Nomor Telp/HP/WhatsApp aktif wajib diisi.',
             'phone.regex' => 'Nomor Telp/HP/WhatsApp hanya boleh berisi angka.',
+            'email.required' => 'Alamat email aktif wajib diisi.',
+            'email.email' => 'Format alamat email tidak valid.',
             'suku_bangsa.required' => 'Suku bangsa wajib diisi.',
             'status_perkawinan.required' => 'Status perkawinan wajib dipilih.',
             'pendidikan_terakhir.required' => 'Pendidikan terakhir wajib dipilih.',
@@ -1007,7 +1316,7 @@ class PublicClientFormController extends Controller
                 $client->address = $request->alamat_sekarang;
                 $client->religion = $request->agama;
                 $client->education = $request->pendidikan_terakhir;
-                $client->applyOptionalEmail($request->email);
+                $client->applyOptionalEmail(strtolower(trim((string) $request->email)));
                 $client->service_type = 'Layanan Industri';
                 $client->counseling_type = 'offline';
                 $client->source = 'other';
@@ -1028,11 +1337,11 @@ class PublicClientFormController extends Controller
                     'consent_agreed_at' => now(),
                     'service_preference' => 'offline',
                     'booking_status' => 'belum_dibooking',
-                    'answers' => $request->except(['_token', 'consent_agree']),
+                    'answers' => $request->except(['_token', 'consent_agree', 'website_url']),
                     'ip_address' => $request->ip(),
                 ]);
 
-                return redirect()->route('public.client-form.success', ['ticket' => $ticketNumber]);
+                return $this->markFormCompleted($request, 'industri', $ticketNumber);
             });
         } catch (\Throwable $e) {
             Log::error('Industri submission error: ' . $e->getMessage());
@@ -1042,22 +1351,13 @@ class PublicClientFormController extends Controller
 
     /**
      * Display the submission success page with Ticket Number.
-     * Supports direct preview mode without having to fill out forms.
+     * Only displays real client data while the ticket is active in the submitter's session.
+     * Once the visitor clicks "Tutup" or "Isi Baru" (or if another person opens the URL),
+     * redirects immediately to a fresh blank registration form to protect client privacy.
      */
-    public function success(?string $ticket = null)
+    public function success(Request $request, ?string $ticket = null)
     {
-        $clientForm = null;
-
-        if ($ticket && !in_array(strtolower($ticket), ['preview', 'demo', 'test'])) {
-            $clientForm = ClientForm::where('ticket_number', $ticket)->first();
-        }
-
-        // Ambil data submission terbaru atau fallback dummy jika preview
-        if (!$clientForm) {
-            $clientForm = ClientForm::latest()->first();
-        }
-
-        if (!$clientForm) {
+        if (empty($ticket) || in_array(strtolower($ticket), ['preview', 'demo', 'test'], true)) {
             $clientForm = new ClientForm([
                 'ticket_number' => 'PSC-ANK-260926-DEMO',
                 'form_type' => 'anak',
@@ -1065,6 +1365,32 @@ class PublicClientFormController extends Controller
                 'client_phone' => '081234567890',
                 'service_preference' => 'Offline di UCPSC',
             ]);
+
+            return view('public.client-forms.success', compact('clientForm'));
+        }
+
+        $clientForm = ClientForm::where('ticket_number', $ticket)->firstOrFail();
+
+        $activeTickets = $this->getCompletedTickets($request);
+        $isOwnerSession = in_array($clientForm->ticket_number, $activeTickets, true);
+
+        if (!$isOwnerSession) {
+            $formRoute = match ($clientForm->form_type) {
+                'dewasa' => 'public.client-form.dewasa',
+                'pra_nikah' => 'public.client-form.pra-nikah',
+                'pernikahan' => 'public.client-form.pernikahan',
+                'biography_en' => 'public.client-form.biography-en',
+                'non_industri' => 'public.client-form.non-industri',
+                'industri' => 'public.client-form.industri',
+                default => 'public.client-form.anak',
+            };
+
+            return redirect()->route($formRoute);
+        }
+
+        // Pulihkan ke session jika sebelumnya terhapus karena race-condition request paralel
+        if (empty($request->session()->get('public_form_completed.' . $clientForm->form_type))) {
+            $request->session()->put('public_form_completed', $activeTickets);
         }
 
         return view('public.client-forms.success', compact('clientForm'));

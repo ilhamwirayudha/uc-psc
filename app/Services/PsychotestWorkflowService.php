@@ -16,8 +16,8 @@ class PsychotestWorkflowService
         'surat_keluar',
         'draft_hpp',
         'editing',
-        'cetak',
         'approval',
+        'cetak',
         'kirim',
     ];
 
@@ -175,27 +175,27 @@ class PsychotestWorkflowService
                 }
                 return [true, null];
 
-            case 'cetak':
-                if ($booking->delivery_mode === 'softcopy') {
-                    return [false, 'Pengiriman Softcopy tidak membutuhkan tahap Cetak.'];
-                }
-                if (!$candidate->step_editing_at) {
-                    return [false, 'Tahap Editing wajib diselesaikan terlebih dahulu sebelum Cetak.'];
-                }
-                return [true, null];
-
             case 'approval':
                 if (!$candidate->step_editing_at) {
                     return [false, 'Tahap Editing wajib diselesaikan terlebih dahulu sebelum Approval.'];
                 }
-                if (in_array($booking->delivery_mode, ['hardcopy', 'both'], true) && !$candidate->step_cetak_at) {
-                    return [false, 'Tahap Cetak wajib diselesaikan terlebih dahulu sebelum Approval pada pengiriman Hardcopy.'];
+                return [true, null];
+
+            case 'cetak':
+                if ($booking->delivery_mode === 'softcopy') {
+                    return [false, 'Pengiriman Softcopy tidak membutuhkan tahap Cetak.'];
+                }
+                if (!$candidate->step_approval_at) {
+                    return [false, 'Tahap Approval Admin (Kepala Editor) wajib diselesaikan terlebih dahulu sebelum Cetak.'];
                 }
                 return [true, null];
 
             case 'kirim':
                 if (!$candidate->step_approval_at) {
                     return [false, 'Tahap Approval Admin wajib diselesaikan terlebih dahulu sebelum Kirim.'];
+                }
+                if (in_array($booking->delivery_mode, ['hardcopy', 'both'], true) && !$candidate->step_cetak_at) {
+                    return [false, 'Tahap Cetak wajib diselesaikan terlebih dahulu sebelum Kirim pada pengiriman Hardcopy.'];
                 }
                 if (!$booking->allowsDeliveryBeforePayment() && !$booking->isPaid()) {
                     return [false, 'Skema penagihan Reguler (v) mewajibkan pembayaran lunas sebelum laporan dikirim.'];
@@ -370,6 +370,10 @@ class PsychotestWorkflowService
                 }
             }
 
+            if ($step === 'approval' && $booking->delivery_mode === 'both' && !is_null($candidate->softcopy_sent_at)) {
+                return [false, 'Tahap APPROVAL tidak dapat dibatalkan karena Softcopy sudah ditandai terkirim. Batalkan centang Softcopy terlebih dahulu.'];
+            }
+
             $candidate->update([
                 $atField => null,
                 $byField => null,
@@ -469,8 +473,8 @@ class PsychotestWorkflowService
             return [true, "Status pengiriman Softcopy {$candidate->candidate_name} dibatalkan."];
         }
 
-        if (!$candidate->step_editing_at) {
-            return [false, 'Tahap Editing wajib diselesaikan terlebih dahulu sebelum menandai Softcopy terkirim.'];
+        if (!$candidate->step_approval_at) {
+            return [false, 'Tahap Approval Admin (Kepala Editor) wajib diselesaikan terlebih dahulu sebelum mengirim Softcopy ke perusahaan.'];
         }
 
         $candidate->update([
@@ -482,12 +486,114 @@ class PsychotestWorkflowService
     }
 
     /**
-     * Perbarui status kehadiran kandidat (absen menggugurkan kuota deadline psikolog tetapi tetap ditagih penuh).
+     * Kirim laporan Hardcopy (+ Invoice) sekaligus untuk seluruh kandidat siap kirim dalam 1 batch dengan 1 No. Resi.
+     *
+     * @return array{0: bool, 1: string}
+     */
+    public function deliverBatchWithResi(Booking $booking, User $actor, string $resiDate, string $resiNumber): array
+    {
+        if (!$actor->isAdmin()) {
+            return [false, 'Hanya Admin yang dapat menandai pengiriman batch.'];
+        }
+
+        if ($booking->status === 'batal') {
+            return [false, 'Booking berstatus dibatalkan sehingga pengiriman tidak dapat dilakukan.'];
+        }
+
+        if (!in_array($booking->delivery_mode, ['hardcopy', 'both'], true)) {
+            return [false, 'Kirim Batch + Resi hanya berlaku untuk metode pengiriman Hardcopy atau Softcopy & Hardcopy.'];
+        }
+
+        if (!$booking->allowsDeliveryBeforePayment() && !$booking->isPaid()) {
+            return [false, 'Skema penagihan Reguler (v) mewajibkan pembayaran lunas sebelum laporan dikirim.'];
+        }
+
+        $trimmedResi = trim($resiNumber);
+        if ($resiDate === '' || $trimmedResi === '') {
+            return [false, 'Tanggal Resi dan Nomor Resi wajib diisi.'];
+        }
+
+        $readyCandidates = $booking->candidates()
+            ->where('attendance_status', '!=', 'absen')
+            ->whereNull('step_kirim_at')
+            ->whereNotNull('step_approval_at')
+            ->whereNotNull('step_cetak_at')
+            ->get();
+
+        if ($readyCandidates->isEmpty()) {
+            return [false, 'Belum ada kandidat yang siap dikirim dalam batch ini (pastikan tahap Approval dan Cetak telah selesai).'];
+        }
+
+        $now = Carbon::now();
+        foreach ($readyCandidates as $cand) {
+            $cand->update([
+                'step_kirim_at' => $now,
+                'step_kirim_by' => $actor->id,
+                'resi_date' => $resiDate,
+                'resi_number' => $trimmedResi,
+            ]);
+        }
+
+        $booking->syncOverallCompletionStatus();
+
+        $count = $readyCandidates->count();
+        return [true, "Berhasil menandai {$count} kandidat terkirim sekaligus (Resi: {$trimmedResi})."];
+    }
+
+    /**
+     * Perbarui status kehadiran kandidat (peserta absen gugur dari SLA dan tidak dihitung dalam tagihan).
      */
     public function updateAttendance(Booking $booking, BookingCandidate $candidate, string $status): void
     {
+        $oldActiveCount = $booking->candidates()->where('attendance_status', '!=', 'absen')->count();
         $candidate->update(['attendance_status' => $status]);
+        $this->recalculateBillablePrice($booking, $oldActiveCount);
         $this->slaService->recalculateForBooking($booking);
         $booking->syncOverallCompletionStatus();
+    }
+
+    /**
+     * Hitung ulang harga dasar booking psikotes berdasarkan peserta yang tidak absen (hadir/pending).
+     */
+    public function recalculateBillablePrice(Booking $booking, ?int $previousActiveCount = null): void
+    {
+        if ($booking->kategori !== 'psikotes') {
+            return;
+        }
+
+        $candidates = $booking->candidates()->with('serviceItem')->get();
+        if ($candidates->isEmpty()) {
+            return;
+        }
+
+        $activeCandidates = $candidates->filter(fn (BookingCandidate $c) => !$c->isAbsent());
+        $hasMappedItems = $candidates->contains(fn (BookingCandidate $c) => !is_null($c->serviceItem));
+
+        if ($hasMappedItems) {
+            $billablePrice = $activeCandidates->sum(fn (BookingCandidate $c) => (float) ($c->serviceItem?->unit_price ?? 0));
+            $booking->update(['price' => $billablePrice]);
+            return;
+        }
+
+        // Fallback untuk booking lama / tanpa relasi booking_service_item_id per kandidat
+        $serviceItems = $booking->serviceItems()->get();
+        if ($serviceItems->isNotEmpty()) {
+            $avgUnit = (float) $serviceItems->sum('subtotal_price') / max(1, $candidates->count());
+            $booking->update(['price' => round($avgUnit * $activeCandidates->count(), 2)]);
+            return;
+        }
+
+        if ($booking->service_tier && $booking->service_package_key) {
+            $pkgPrice = config("service_catalog.psikotes.{$booking->service_tier}.packages.{$booking->service_package_key}.price");
+            if (is_numeric($pkgPrice)) {
+                $booking->update(['price' => (float) $pkgPrice * $activeCandidates->count()]);
+                return;
+            }
+        }
+
+        if ($previousActiveCount !== null && $previousActiveCount > 0 && (float) ($booking->price ?? 0) > 0) {
+            $unitPrice = (float) $booking->price / $previousActiveCount;
+            $booking->update(['price' => round($unitPrice * $activeCandidates->count(), 2)]);
+        }
     }
 }

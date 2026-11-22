@@ -2,7 +2,7 @@
 
 @section('title', 'Rekap Bulanan Invoice (I / R) — UC PSC')
 @section('page-title', 'Rekap Tagihan Akhir Bulan (I / R)')
-@section('page-subtitle', 'Daftar layanan psikotes skema Rekap Internal UCS (I) dan Rekap Perusahaan Tertentu (R) untuk penagihan akhir bulan')
+@section('page-subtitle', 'Daftar layanan psikotes & konseling skema Rekap Internal UC / HCM (I) dan Rekap Perusahaan Tertentu (R) berdasarkan bulan pelaksanaan layanan')
 
 @section('content')
 @php
@@ -19,7 +19,7 @@
             <div>
                 <select name="scheme" class="px-3.5 py-2.5 rounded-lg glass-input text-sm font-medium text-black">
                     <option value="">Semua Skema (I &amp; R)</option>
-                    <option value="I" {{ $scheme === 'I' ? 'selected' : '' }}>Rekap Internal UCS (I)</option>
+                    <option value="I" {{ $scheme === 'I' ? 'selected' : '' }}>Rekap Internal UC / HCM (I)</option>
                     <option value="R" {{ $scheme === 'R' ? 'selected' : '' }}>Rekap Perusahaan Tertentu (R)</option>
                 </select>
             </div>
@@ -28,21 +28,28 @@
             </button>
         </form>
 
-        <a href="{{ route('bookings.psychotest') }}" class="px-4 py-2.5 rounded-lg bg-white border border-[#D9C2F0] text-black hover:text-purple-deep text-sm font-semibold shadow-xs">
-            ← Kembali ke Layanan Psikotes
-        </a>
+        <div class="flex flex-wrap items-center gap-2.5">
+            <a href="{{ route('psychotest-bookings.monthly-recap.export', array_filter(['month' => $month, 'scheme' => $scheme])) }}"
+               class="px-4 py-2.5 rounded-lg bg-purple-deep hover:bg-purple-deep/90 text-white text-sm font-semibold shadow-xs inline-flex items-center gap-2">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                <span>Export Excel (.xlsx)</span>
+            </a>
+            <a href="{{ route('bookings.psychotest') }}" class="px-4 py-2.5 rounded-lg bg-white border border-[#D9C2F0] text-black hover:text-purple-deep text-sm font-semibold shadow-xs">
+                ← Kembali ke Layanan Psikotes
+            </a>
+        </div>
     </div>
 
     {{-- Ringkasan Total --}}
     <div class="glass-card rounded-2xl p-6 grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div>
-            <span class="text-xs font-medium text-slate-500 mb-1 block">Periode Rekap</span>
+            <span class="text-xs font-medium text-slate-500 mb-1 block">Periode Rekap (Berdasarkan Tanggal Layanan)</span>
             <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black">
                 {{ $start->locale('id')->isoFormat('MMMM Y') }} ({{ $recapBookings->count() }} Order)
             </div>
         </div>
         <div>
-            <span class="text-xs font-medium text-slate-500 mb-1 block">Total Harga Dasar (Sebelum Pajak)</span>
+            <span class="text-xs font-medium text-slate-500 mb-1 block">Total Harga Dasar Hadir (Sebelum Pajak)</span>
             <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black">
                 Rp {{ number_format($totalBase, 0, ',', '.') }}
             </div>
@@ -56,19 +63,21 @@
     </div>
 
     <div class="glass-card rounded-2xl overflow-hidden">
-        <div class="px-6 py-4 bg-purple-deep/95 text-white flex items-center justify-between">
-            <h3 class="text-base font-bold text-white">Rincian Order Rekap Bulanan</h3>
-            <span class="text-xs text-purple-100 font-medium">{{ $recapBookings->count() }} Booking</span>
+        <div class="px-6 py-4 bg-white border-b border-[#EDE1FA] flex items-center justify-between">
+            <h3 class="text-base font-bold text-purple-deep">Rincian Order Rekap Bulanan</h3>
+            <span class="text-xs text-slate-500 font-medium">{{ $recapBookings->count() }} Booking</span>
         </div>
         <div class="overflow-x-auto custom-scrollbar">
             <table class="w-full text-sm font-medium">
                 <thead>
-                    <tr class="bg-slate-50 text-black font-semibold border-b border-[#EDE1FA]">
-                        <th class="px-6 py-3.5 text-left font-semibold">Tanggal Tes</th>
+                    <tr class="bg-purple-deep/95 text-white font-semibold select-none border-b border-purple-900/30">
+                        <th class="px-6 py-3.5 text-left font-semibold">Tanggal</th>
+                        <th class="px-6 py-3.5 text-left font-semibold">Layanan</th>
                         <th class="px-6 py-3.5 text-left font-semibold">Kode</th>
-                        <th class="px-6 py-3.5 text-left font-semibold">Perusahaan / Klien</th>
+                        <th class="px-6 py-3.5 text-left font-semibold">Perusahaan / Unit</th>
+                        <th class="px-6 py-3.5 text-left font-semibold">Nama Klien / Kandidat</th>
                         <th class="px-6 py-3.5 text-left font-semibold">PIC</th>
-                        <th class="px-6 py-3.5 text-left font-semibold">Paket &amp; Kandidat</th>
+                        <th class="px-6 py-3.5 text-left font-semibold">Paket &amp; Peserta Ditagih</th>
                         <th class="px-6 py-3.5 text-left font-semibold">Harga Dasar</th>
                         <th class="px-6 py-3.5 text-left font-semibold">Nominal Final</th>
                         <th class="px-6 py-3.5 text-left font-semibold">Status Bayar</th>
@@ -76,12 +85,38 @@
                 </thead>
                 <tbody class="divide-y divide-[#F3EAFB]">
                     @forelse($recapBookings as $b)
-                        <tr class="table-row-clickable hover:bg-slate-100 active:bg-slate-200 transition-colors duration-150 cursor-pointer" onclick="window.location='{{ route('psychotest-bookings.show', $b) }}'">
+                        @php
+                            $detailUrl = $b->kategori === 'psikotes'
+                                ? route('psychotest-bookings.show', $b)
+                                : route('bookings.show', $b);
+                            $totalCand = $b->candidates->count();
+                            $absentCand = $b->candidates->where('attendance_status', 'absen')->count();
+                            $billableCand = max(0, $totalCand - $absentCand);
+                        @endphp
+                        <tr class="table-row-clickable hover:bg-slate-100 active:bg-slate-200 transition-colors duration-150 cursor-pointer" onclick="window.location='{{ $detailUrl }}'">
                             <td class="px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $b->tanggal_dijadwalkan ? $b->tanggal_dijadwalkan->format('d/m/Y') : '-' }}</td>
+                            <td class="px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $b->kategori === 'psikotes' ? 'Psikotes' : 'Konseling' }}</td>
                             <td class="px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $b->billing_scheme }}</td>
-                            <td class="px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $b->company?->name ?? $b->client?->name ?? '-' }}</td>
+                            <td class="px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $b->company?->name ?? ($b->kategori === 'konseling' ? 'Internal UC / HCM' : ($b->client?->name ?? '-')) }}</td>
+                            <td class="px-6 py-3.5 text-black text-xs font-medium">
+                                @if($b->kategori === 'psikotes' && $b->candidates->isNotEmpty())
+                                    <div class="space-y-0.5">
+                                        @foreach($b->candidates as $cand)
+                                            <span class="block whitespace-nowrap">{{ $cand->candidate_name }}{{ $cand->is_kilat ? ' [KILAT]' : '' }}{{ $cand->isAbsent() ? ' (Absen)' : '' }}</span>
+                                        @endforeach
+                                    </div>
+                                @else
+                                    <span class="whitespace-nowrap">{{ $b->client?->name ?? '-' }}</span>
+                                @endif
+                            </td>
                             <td class="px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $b->pic_name ?? '-' }}</td>
-                            <td class="px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $b->service_package_name ?: '-' }} ({{ $b->candidates->count() }} org)</td>
+                            <td class="px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">
+                                @if($b->kategori === 'psikotes')
+                                    {{ $b->service_package_name ?: '-' }} ({{ $billableCand }}/{{ $totalCand }} hadir{{ $absentCand > 0 ? ', ' . $absentCand . ' absen' : '' }})
+                                @else
+                                    {{ $b->service_package_name ?: 'Konseling' }}
+                                @endif
+                            </td>
                             <td class="px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">Rp {{ number_format((float) ($b->price ?? 0), 0, ',', '.') }}</td>
                             <td class="px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $b->final_price ? 'Rp ' . number_format((float) $b->final_price, 0, ',', '.') : '-' }}</td>
                             <td class="px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">
@@ -96,7 +131,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="8" class="px-6 py-10 text-center text-slate-400 text-xs font-medium">Tidak ada order berkode I atau R pada periode ini.</td>
+                            <td colspan="10" class="px-6 py-10 text-center text-slate-400 text-xs font-medium">Tidak ada order berkode I atau R pada periode ini.</td>
                         </tr>
                     @endforelse
                 </tbody>

@@ -1092,7 +1092,7 @@ function userProfileHero() {
 
         <div class="flex min-h-full items-center justify-center p-4">
             <div class="relative w-full max-w-md rounded-2xl bg-white/95 backdrop-blur-xl shadow-[0_30px_70px_rgba(74,35,128,0.2)] overflow-hidden">
-                <div class="px-6 py-4 bg-purple-deep flex items-center justify-between text-white">
+                <div class="px-6 py-4 bg-purple-deep/95 flex items-center justify-between text-white">
                     <h3 id="profile-unsaved-title" class="text-base font-semibold">Perubahan Belum Disimpan</h3>
                     <button type="button" @click="cancelUnsavedModal()" class="p-1 rounded-lg text-white/80 hover:text-white hover:bg-white/15 transition cursor-pointer" title="Tutup">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>

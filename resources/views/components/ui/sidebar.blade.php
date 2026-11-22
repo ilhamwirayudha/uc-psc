@@ -3,9 +3,10 @@
     :class="[
         sidebarOpen ? 'translate-x-0' : '-translate-x-[110%] lg:translate-x-0',
         sidebarCollapsed ? 'lg:w-20' : 'lg:w-64',
-        sidebarTransitionReady ? 'transition-[transform,width] duration-200 ease-out' : 'max-lg:transition-transform max-lg:duration-300 max-lg:ease-in-out'
+        sidebarTransitionReady ? 'transition-[transform,width] duration-150 ease-out' : 'max-lg:transition-transform max-lg:duration-200 max-lg:ease-out'
     ]"
-    class="fixed inset-y-0 left-0 max-lg:rounded-r-2xl lg:top-3 lg:bottom-3 lg:left-3 lg:rounded-2xl z-40 w-64 glass-sidebar text-white select-none flex flex-col justify-between max-lg:overflow-hidden lg:overflow-visible"
+    style="contain: layout style;"
+    class="fixed inset-y-0 left-0 max-lg:rounded-r-2xl lg:top-3 lg:bottom-3 lg:left-3 lg:rounded-2xl z-40 w-64 glass-sidebar text-white select-none flex flex-col justify-between max-lg:overflow-hidden lg:overflow-visible will-change-transform"
 >
     <div class="flex-1 flex flex-col min-h-0">
         {{-- Floating Dock Header (Centered Logo) --}}
@@ -49,10 +50,10 @@
                 @click="toggleSidebarCollapse()"
                 :title="sidebarCollapsed ? 'Perluas Sidebar' : 'Lipat Sidebar'"
                 aria-label="Toggle Sidebar"
-                class="hidden lg:flex items-center justify-center absolute right-0 top-1/2 -translate-y-1/2 translate-x-1/2 z-50 w-7 h-7 rounded-full bg-white/80 backdrop-blur-md text-purple-deep hover:text-orange border border-white/90 ring-4 ring-purple-200/40 shadow-[0_6px_18px_rgba(74,35,128,0.16)] hover:bg-white/95 hover:scale-105 transition duration-200 cursor-pointer"
+                class="hidden lg:flex items-center justify-center absolute right-0 top-1/2 -translate-y-1/2 translate-x-1/2 z-50 w-7 h-7 rounded-full bg-white/95 text-purple-deep hover:text-orange border border-white ring-4 ring-purple-200/40 shadow-[0_6px_18px_rgba(74,35,128,0.16)] hover:bg-white hover:scale-105 transition-[transform,colors] duration-150 cursor-pointer"
             >
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"
-                     class="transition-transform duration-200"
+                     class="transition-transform duration-150"
                      :class="sidebarCollapsed ? 'rotate-180' : ''">
                     <polyline points="11 17 6 12 11 7"/>
                     <polyline points="18 17 13 12 18 7"/>
@@ -148,6 +149,30 @@
                         </svg>
                     </x-slot:icon>
                 </x-ui.sidebar-link>
+
+                @if(!auth()->user()->isPsikolog())
+                <x-ui.sidebar-link
+                    :href="route('companies.index')"
+                    :active="request()->routeIs('companies.*')"
+                    label="Daftar Perusahaan"
+                >
+                    <x-slot:icon>
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="4" y="2" width="16" height="20" rx="2" ry="2"/>
+                            <path d="M9 22v-4h6v4"/>
+                            <path d="M8 6h.01"/>
+                            <path d="M16 6h.01"/>
+                            <path d="M12 6h.01"/>
+                            <path d="M12 10h.01"/>
+                            <path d="M12 14h.01"/>
+                            <path d="M16 10h.01"/>
+                            <path d="M16 14h.01"/>
+                            <path d="M8 10h.01"/>
+                            <path d="M8 14h.01"/>
+                        </svg>
+                    </x-slot:icon>
+                </x-ui.sidebar-link>
+                @endif
 
                 <x-ui.sidebar-link
                     :href="route('client-forms.index')"

@@ -4,6 +4,7 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ClientController;
+use App\Http\Controllers\CompanyController;
 use App\Http\Controllers\CounselorController;
 use App\Http\Controllers\AssignmentController;
 use App\Http\Controllers\BookingController;
@@ -15,42 +16,53 @@ use App\Http\Controllers\PublicClientFormController;
 use App\Http\Controllers\ClientFormManagementController;
 use App\Http\Controllers\StaffManagementController;
 
-// Guest → login
-Route::get('/', function () {
-    return auth()->check() ? redirect('/dashboard') : redirect('/login');
-});
+// Public Client Form Registration Routes (Isolated to FORM_DOMAIN when configured; Protected by Honeypot, Headers & Rate Limit)
+Route::name('public.client-form.')
+    ->middleware([
+        \App\Http\Middleware\EnforceDomainBoundary::class . ':form',
+        \App\Http\Middleware\ProtectPublicForm::class,
+    ])
+    ->group(function () {
+        Route::get('/daftar', function () {
+            return redirect()->route('public.client-form.anak');
+        })->name('index');
 
-// Public Client Form Registration Routes (No Auth Required)
-Route::prefix('daftar')->name('public.client-form.')->group(function () {
+        Route::get('/formulir-riwayat-hidup-konseling-anak', [PublicClientFormController::class, 'showAnak'])->name('anak');
+        Route::get('/formulir-riwayat-hidup-konseling-dewasa', [PublicClientFormController::class, 'showDewasa'])->name('dewasa');
+        Route::get('/formulir-riwayat-hidup-konseling-pra-nikah', [PublicClientFormController::class, 'showPraNikah'])->name('pra-nikah');
+        Route::get('/formulir-riwayat-hidup-konseling-pernikahan', [PublicClientFormController::class, 'showPernikahan'])->name('pernikahan');
+        Route::get('/biography-form-english', [PublicClientFormController::class, 'showBiographyEn'])->name('biography-en');
+        Route::get('/formulir-riwayat-hidup-non-industri', [PublicClientFormController::class, 'showNonIndustri'])->name('non-industri');
+        Route::get('/formulir-riwayat-hidup-industri', [PublicClientFormController::class, 'showIndustri'])->name('industri');
+        Route::post('/pendaftaran-berhasil/selesai', [PublicClientFormController::class, 'clearCompleted'])->name('clear-completed');
+        Route::get('/pendaftaran-berhasil/{ticket?}', [PublicClientFormController::class, 'success'])->name('success');
+
+        Route::middleware('throttle:public-forms')->group(function () {
+            Route::post('/formulir-riwayat-hidup-konseling-anak', [PublicClientFormController::class, 'storeAnak'])->name('anak.store');
+            Route::post('/formulir-riwayat-hidup-konseling-dewasa', [PublicClientFormController::class, 'storeDewasa'])->name('dewasa.store');
+            Route::post('/formulir-riwayat-hidup-konseling-pra-nikah', [PublicClientFormController::class, 'storePraNikah'])->name('pra-nikah.store');
+            Route::post('/formulir-riwayat-hidup-konseling-pernikahan', [PublicClientFormController::class, 'storePernikahan'])->name('pernikahan.store');
+            Route::post('/biography-form-english', [PublicClientFormController::class, 'storeBiographyEn'])->name('biography-en.store');
+            Route::post('/formulir-riwayat-hidup-non-industri', [PublicClientFormController::class, 'storeNonIndustri'])->name('non-industri.store');
+            Route::post('/formulir-riwayat-hidup-industri', [PublicClientFormController::class, 'storeIndustri'])->name('industri.store');
+        });
+    });
+
+// Internal Operational Portal Routes (Isolated to APP_DOMAIN when configured; hidden 404 on FORM_DOMAIN)
+Route::middleware(\App\Http\Middleware\EnforceDomainBoundary::class . ':app')->group(function () {
+    // Guest → login
     Route::get('/', function () {
-        return redirect()->route('public.client-form.anak');
-    })->name('index');
+        return auth()->check() ? redirect('/dashboard') : redirect('/login');
+    });
 
-    Route::get('/anak', [PublicClientFormController::class, 'showAnak'])->name('anak');
-    Route::post('/anak', [PublicClientFormController::class, 'storeAnak'])->name('anak.store');
-    Route::get('/dewasa', [PublicClientFormController::class, 'showDewasa'])->name('dewasa');
-    Route::post('/dewasa', [PublicClientFormController::class, 'storeDewasa'])->name('dewasa.store');
-    Route::get('/pra-nikah', [PublicClientFormController::class, 'showPraNikah'])->name('pra-nikah');
-    Route::post('/pra-nikah', [PublicClientFormController::class, 'storePraNikah'])->name('pra-nikah.store');
-    Route::get('/pernikahan', [PublicClientFormController::class, 'showPernikahan'])->name('pernikahan');
-    Route::post('/pernikahan', [PublicClientFormController::class, 'storePernikahan'])->name('pernikahan.store');
-    Route::get('/biography-en', [PublicClientFormController::class, 'showBiographyEn'])->name('biography-en');
-    Route::post('/biography-en', [PublicClientFormController::class, 'storeBiographyEn'])->name('biography-en.store');
-    Route::get('/non-industri', [PublicClientFormController::class, 'showNonIndustri'])->name('non-industri');
-    Route::post('/non-industri', [PublicClientFormController::class, 'storeNonIndustri'])->name('non-industri.store');
-    Route::get('/industri', [PublicClientFormController::class, 'showIndustri'])->name('industri');
-    Route::post('/industri', [PublicClientFormController::class, 'storeIndustri'])->name('industri.store');
-    Route::get('/sukses/{ticket?}', [PublicClientFormController::class, 'success'])->name('success');
-});
+    // Auth Routes
+    Route::middleware('guest')->group(function () {
+        Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
+        Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:login');
+    });
 
-// Auth Routes
-Route::middleware('guest')->group(function () {
-    Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
-    Route::post('/login', [AuthController::class, 'login']);
-});
-
-// Authenticated Routes
-Route::middleware('auth')->group(function () {
+    // Authenticated Routes
+    Route::middleware('auth')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
     // Dashboard
@@ -77,10 +89,17 @@ Route::middleware('auth')->group(function () {
         ->names('clients')
         ->parameters(['daftar-klien' => 'client']);
 
+    // Daftar Perusahaan (Master Data Perusahaan B2B / Industri)
+    Route::resource('daftar-perusahaan', CompanyController::class)
+        ->only(['index', 'store', 'show', 'update', 'destroy'])
+        ->names('companies')
+        ->parameters(['daftar-perusahaan' => 'company']);
+
     // Psikolog (daftar direktori dapat diakses staf/psikolog; mutasi hanya Admin)
     Route::get('psikolog', [CounselorController::class, 'index'])->name('counselors.index');
 
     // Formulir Klien
+    Route::get('api/latest-form-signature', [ClientFormManagementController::class, 'latestSignature'])->name('client-forms.latest-signature');
     Route::get('formulir-klien', [ClientFormManagementController::class, 'index'])->name('client-forms.index');
     Route::get('formulir-klien/hasil', [ClientFormManagementController::class, 'results'])->name('client-forms.results');
     Route::get('formulir-klien/{clientForm}', [ClientFormManagementController::class, 'show'])->name('client-forms.show');
@@ -89,6 +108,7 @@ Route::middleware('auth')->group(function () {
     Route::post('formulir-klien/{clientForm}/jadwalkan', [BookingController::class, 'scheduleFromForm'])->name('bookings.schedule-form');
 
     // Layanan Konseling & Layanan Psikotes
+    Route::get('api/booking-modal-data', [BookingController::class, 'modalData'])->name('bookings.modal-data');
     Route::get('layanan-konseling', [BookingController::class, 'counseling'])->name('bookings.counseling');
     Route::get('layanan-psikotes', [BookingController::class, 'psychotest'])->name('bookings.psychotest');
 
@@ -96,8 +116,10 @@ Route::middleware('auth')->group(function () {
     Route::get('layanan-psikotes/buat', [PsychotestBookingController::class, 'create'])->name('psychotest-bookings.create');
     Route::post('layanan-psikotes/buat', [PsychotestBookingController::class, 'store'])->name('psychotest-bookings.store');
     Route::get('layanan-psikotes/rekap-bulanan', [PsychotestBookingController::class, 'monthlyRecap'])->name('psychotest-bookings.monthly-recap');
+    Route::get('layanan-psikotes/rekap-bulanan/export', [PsychotestBookingController::class, 'exportMonthlyRecap'])->name('psychotest-bookings.monthly-recap.export');
     Route::get('layanan-psikotes/{booking}', [PsychotestBookingController::class, 'show'])->name('psychotest-bookings.show');
     Route::put('layanan-psikotes/{booking}/meta', [PsychotestBookingController::class, 'updateMeta'])->name('psychotest-bookings.update-meta');
+    Route::post('layanan-psikotes/{booking}/kirim-batch', [PsychotestBookingController::class, 'deliverBatch'])->name('psychotest-bookings.deliver-batch');
     Route::post('layanan-psikotes/{booking}/kandidat/{candidate}/kehadiran', [PsychotestBookingController::class, 'updateAttendance'])->name('psychotest-bookings.candidate.attendance');
     Route::post('layanan-psikotes/{booking}/kandidat/{candidate}/langkah', [PsychotestBookingController::class, 'toggleCandidateStep'])->name('psychotest-bookings.candidate.step');
     Route::post('layanan-psikotes/{booking}/kandidat/{candidate}/softcopy-kirim', [PsychotestBookingController::class, 'toggleSoftcopySent'])->name('psychotest-bookings.candidate.softcopy-sent');
@@ -129,5 +151,6 @@ Route::middleware('auth')->group(function () {
         // Kelola Penugasan (Workload & Task Tracker)
         Route::get('kelola-penugasan', [AssignmentController::class, 'index'])->name('assignments.index');
         Route::post('kelola-penugasan/reassign', [AssignmentController::class, 'reassignTask'])->name('assignments.reassign-task');
+    });
     });
 });
