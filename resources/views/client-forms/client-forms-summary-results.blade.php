@@ -220,14 +220,14 @@
          }">
 
         {{-- Google Sheets Toolbar Header --}}
-        <div class="px-5 sm:px-6 py-4 bg-[#FAF9FD] border-b border-[#EDE1FA] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div class="px-5 sm:px-6 py-4 bg-purple-deep/95 text-white border-b border-purple-900/30 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
             <div class="flex items-center gap-3">
-                <div class="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center font-bold shadow-xs flex-shrink-0">
+                <div class="w-10 h-10 rounded-xl bg-white/15 border border-white/25 text-white flex items-center justify-center font-bold shadow-xs flex-shrink-0">
                     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M3 15h18"/><path d="M9 3v18"/><path d="M15 3v18"/></svg>
                 </div>
                 
                 <div>
-                    <h2 class="text-base font-semibold text-black">
+                    <h2 class="text-base font-semibold text-white">
                         {{ $activeCategory['title'] }} (Responses)
                     </h2>
                 </div>
@@ -238,11 +238,11 @@
                 <form method="GET" action="{{ route('client-forms.results') }}" class="flex items-center gap-1.5">
                     <input type="hidden" name="category" value="{{ $activeKey }}">
                     <input type="text" name="search" value="{{ request('search') }}" placeholder="Cari di spreadsheet..." 
-                           class="px-3.5 py-2 rounded-xl border border-slate-200 text-xs focus:border-purple-600 focus:ring-2 focus:ring-purple-600/20 w-44 sm:w-56 bg-white">
+                           class="px-3.5 py-2 rounded-lg border border-white/25 text-xs text-black placeholder:text-slate-400 focus:border-purple-deep focus:ring-2 focus:ring-purple-deep/20 w-44 sm:w-56 bg-white">
                 </form>
 
                 <button type="button" @click="exportToCSV()" 
-                        class="px-4 py-2 rounded-xl bg-white hover:bg-purple-50 text-purple-deep border border-[#EDE1FA] font-semibold text-xs transition flex items-center gap-1.5 shadow-2xs cursor-pointer"
+                        class="px-4 py-2 rounded-lg bg-white hover:bg-purple-50 text-purple-deep border border-white/25 font-semibold text-xs transition flex items-center gap-1.5 shadow-xs cursor-pointer"
                         title="Unduh seluruh respon dalam format CSV">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
                     <span>Download CSV</span>
@@ -262,9 +262,9 @@
         @else
             <div class="overflow-x-auto max-h-[580px] border-b border-slate-200 relative">
                 <table id="sheetsResponseTable" class="min-w-full text-left border-collapse text-[11px] font-sans">
-                    <thead class="sticky top-0 z-20 bg-white uppercase tracking-wider font-semibold shadow-xs select-none">
-                        <tr class="bg-purple-deep/95 text-white divide-x divide-white/15 border-b border-purple-900/30">
-                            <th class="py-2.5 px-3 text-center w-12 font-mono text-white/90 no-export">#</th>
+                    <thead class="sticky top-0 z-20 bg-slate-100 uppercase tracking-wider font-semibold shadow-xs select-none">
+                        <tr class="bg-slate-100 text-slate-700 divide-x divide-slate-200 border-b border-slate-200">
+                            <th class="py-2.5 px-3 text-center w-12 font-mono text-slate-600 no-export">#</th>
                             <th class="py-2.5 px-3 whitespace-nowrap min-w-[130px]">Tanggal</th>
                             <th class="py-2.5 px-3 whitespace-nowrap min-w-[90px]">Waktu</th>
                             <th class="py-2.5 px-3 whitespace-nowrap min-w-[90px] text-center">Informed Consent</th>

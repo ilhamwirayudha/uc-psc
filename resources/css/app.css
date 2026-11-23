@@ -176,7 +176,7 @@ h6 {
     }
 
     .glass-input {
-        background: rgba(255, 255, 255, 0.92);
+        background-color: rgba(255, 255, 255, 0.92);
         border: 1px solid rgba(217, 194, 240, 0.85);
         box-shadow: 0 4px 16px rgba(74, 35, 128, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.95);
     }
@@ -335,4 +335,23 @@ tr.table-row-clickable:hover {
 .table-row-clickable:active,
 tr.table-row-clickable:active {
     background-color: rgba(226, 232, 240, 0.88) !important; /* slate-200 translucent */
+}
+
+/* ==========================================================================
+   GLOBAL SELECT DROPDOWN STYLING (Balanced Text & Chevron Alignment)
+   ========================================================================== */
+select:not([multiple]):not([size]) {
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23475569' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.875rem center;
+    background-size: 1rem 1rem;
+    padding-right: 2.5rem !important;
+    text-indent: 0;
+}
+
+select:not([multiple]):not([size]):disabled {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2394A3B8' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
 }

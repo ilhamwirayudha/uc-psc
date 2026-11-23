@@ -52,7 +52,7 @@ class DashboardController extends Controller
         if ($user->isAdmin() || $user->isStaff()) {
             $unbookedQuery = ClientForm::with('client')
                 ->whereHas('client')
-                ->whereIn('form_type', ['industri', 'non_industri'])
+                ->whereIn('form_type', ['industri', 'non_industri', 'biography_en'])
                 ->where(fn ($q) => $q->where('booking_status', 'belum_dibooking')->orWhereNull('booking_id'))
                 ->latest();
             $unbookedFormsCount = (clone $unbookedQuery)->count();

@@ -32,6 +32,11 @@ class DatabaseSeederTest extends TestCase
         $this->assertTrue(Company::where('name', 'PT Hanjaya Mandala Sampoerna Tbk')->exists());
         $this->assertTrue(Company::where('name', 'PT Wings Surya')->exists());
         $this->assertTrue(Company::where('name', 'PT Indomarco Prismatama (Indomaret)')->exists());
+        $this->assertTrue(Company::where('category', 'kerja_sama')->exists());
+        $this->assertTrue(Company::where('category', 'umum')->exists());
+        $this->assertTrue(Company::whereNotNull('nib')->exists());
+        $this->assertTrue(Company::whereNotNull('npwp')->exists());
+        $this->assertTrue(Company::whereNull('pic_phone')->exists());
         $this->assertGreaterThanOrEqual(3, Holiday::count());
 
         // Form psikotes publik siap dibooking (antrean Dashboard & Buat Booking Psikotes)

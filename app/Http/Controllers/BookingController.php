@@ -10,6 +10,7 @@ use App\Models\BookingServiceItem;
 use App\Models\Counselor;
 use App\Models\Client;
 use App\Models\ClientForm;
+use App\Models\Company;
 use App\Models\User;
 use App\Models\Pairing;
 use App\Services\GoogleCalendarService;
@@ -243,7 +244,7 @@ class BookingController extends Controller
 
         $kilatQueue = $kilatQuery->get();
         $unbookedFormsCount = ClientForm::whereHas('client')
-            ->whereIn('form_type', ['industri', 'non_industri'])
+            ->whereIn('form_type', ['industri', 'non_industri', 'biography_en'])
             ->where(fn ($q) => $q->where('booking_status', 'belum_dibooking')->orWhereNull('booking_id'))
             ->count();
 
@@ -642,7 +643,11 @@ class BookingController extends Controller
             'edit_url' => route('clients.edit', $booking->client),
         ] : null;
 
-        return view('bookings.booking-session-detail', compact('booking', 'jamDibuat', 'jamSesi', 'startTime', 'endTime', 'sessionType', 'location', 'counselors', 'staffs', 'clientData'));
+        $companies = $booking->kategori === 'pending'
+            ? Company::where('is_active', true)->orderBy('name')->get()
+            : collect();
+
+        return view('bookings.booking-session-detail', compact('booking', 'jamDibuat', 'jamSesi', 'startTime', 'endTime', 'sessionType', 'location', 'counselors', 'staffs', 'clientData', 'companies'));
     }
 
     /**
@@ -674,6 +679,9 @@ class BookingController extends Controller
         $validated = $request->validate([
             'client_id' => 'required|exists:clients,id',
             'kategori' => 'required|in:konseling,psikotes',
+            'company_id' => 'nullable|exists:companies,id',
+            'service_tier' => 'nullable|string|in:industri,non_industri_bakat_minat,non_industri_khusus',
+            'service_package_key' => 'nullable|string|max:100',
             'tanggal_booking_dibuat' => 'nullable|date',
             'tanggal_dijadwalkan' => 'nullable|date',
             'status' => 'nullable|string|max:50',
@@ -805,15 +813,74 @@ class BookingController extends Controller
             $validated['status'] = 'baru';
         }
 
+        $classifiedPsychotestPkg = null;
+        if ($wasPending && $validated['kategori'] === 'psikotes' && !empty($validated['service_tier']) && !empty($validated['service_package_key'])) {
+            $tier = $validated['service_tier'];
+            $pkgKey = $validated['service_package_key'];
+            $pkgInfo = config("service_catalog.psikotes.{$tier}.packages.{$pkgKey}");
+            if (is_array($pkgInfo)) {
+                $unitPrice = (float) ($pkgInfo['price'] ?? 0);
+                if ($tier === 'industri') {
+                    $pkgName = "Industri {$pkgInfo['format']} {$pkgInfo['level']} ({$pkgInfo['kategori']})";
+                } elseif ($tier === 'non_industri_bakat_minat') {
+                    $pkgName = "Non-Industri {$pkgInfo['format']} ({$pkgInfo['kategori']})";
+                } else {
+                    $pkgName = trim(($pkgInfo['format'] ?? '') . ' ' . ($pkgInfo['kategori'] ?? ''));
+                }
+                $validated['service_package_name'] = "{$pkgName} (1)";
+                $validated['price'] = $unitPrice;
+                $classifiedPsychotestPkg = [
+                    'service_tier' => $tier,
+                    'service_package_key' => $pkgKey,
+                    'service_package_name' => $pkgName,
+                    'quantity' => 1,
+                    'unit_price' => $unitPrice,
+                    'subtotal_price' => $unitPrice,
+                ];
+            }
+        }
+
+        $classifiedCompany = null;
+        if ($wasPending && $validated['kategori'] === 'psikotes' && !empty($validated['company_id'])) {
+            $classifiedCompany = Company::find($validated['company_id']);
+            if ($classifiedCompany) {
+                $validated['company_id'] = $classifiedCompany->id;
+                if (empty($booking->pic_name) && !empty($classifiedCompany->pic_name)) {
+                    $validated['pic_name'] = $classifiedCompany->pic_name;
+                }
+            }
+        }
+
         $booking->update($validated);
 
         if ($booking->kategori === 'psikotes') {
+            if ($classifiedCompany) {
+                if ($booking->client && empty(trim((string) $booking->client->company_name))) {
+                    $booking->client->update(['company_name' => $classifiedCompany->name]);
+                }
+                if ($booking->clientForm && empty(trim((string) $booking->clientForm->company_name))) {
+                    $booking->clientForm->update(['company_name' => $classifiedCompany->name]);
+                }
+            }
+
+            $createdServiceItem = null;
+            if ($classifiedPsychotestPkg) {
+                $createdServiceItem = $booking->serviceItems()->firstOrCreate(
+                    [
+                        'service_tier' => $classifiedPsychotestPkg['service_tier'],
+                        'service_package_key' => $classifiedPsychotestPkg['service_package_key'],
+                    ],
+                    $classifiedPsychotestPkg
+                );
+            }
+
             if ($wasPending && $booking->candidates()->doesntExist()) {
                 $booking->loadMissing(['client', 'clientForm']);
                 $candForm = $booking->clientForm;
                 $booking->candidates()->create([
                     'client_id' => $booking->client_id,
                     'client_form_id' => $candForm?->id,
+                    'booking_service_item_id' => $createdServiceItem?->id,
                     'candidate_name' => $candForm?->client_name ?? $booking->client?->name ?? 'Kandidat',
                     'target_position' => $candForm?->answers['posisi_dituju'] ?? ($candForm?->answers['tujuan_asesmen'] ?? null),
                     'attendance_status' => 'pending',
@@ -876,8 +943,16 @@ class BookingController extends Controller
         $successMsg = ($cardMessages[$submittedCard] ?? 'Booking berhasil diperbarui.') . ($forfeitNotice ?? '');
 
         if ($wasPending && $booking->kategori === 'psikotes') {
+            $booking->client?->update(['service_type' => 'psikotes']);
             return redirect()->route('psychotest-bookings.show', $booking)
                 ->with('success', 'Booking berhasil diklasifikasikan ke Layanan Psikotes.');
+        }
+
+        if ($wasPending && $booking->kategori === 'konseling') {
+            $booking->client?->update(['service_type' => 'konseling']);
+            return redirect()->back()
+                ->with('success', 'Booking berhasil diklasifikasikan ke Layanan Konseling.')
+                ->with('updated_card', $submittedCard);
         }
 
         return redirect()->back()

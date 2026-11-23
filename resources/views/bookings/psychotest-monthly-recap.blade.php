@@ -63,14 +63,14 @@
     </div>
 
     <div class="glass-card rounded-2xl overflow-hidden">
-        <div class="px-6 py-4 bg-white border-b border-[#EDE1FA] flex items-center justify-between">
-            <h3 class="text-base font-bold text-purple-deep">Rincian Order Rekap Bulanan</h3>
-            <span class="text-xs text-slate-500 font-medium">{{ $recapBookings->count() }} Booking</span>
+        <div class="px-6 py-4 bg-purple-deep/95 text-white border-b border-purple-900/30 flex items-center justify-between">
+            <h3 class="text-base font-bold text-white">Rincian Order Rekap Bulanan</h3>
+            <span class="text-xs text-white/80 font-medium">{{ $recapBookings->count() }} Booking</span>
         </div>
         <div class="overflow-x-auto custom-scrollbar">
             <table class="w-full text-sm font-medium">
                 <thead>
-                    <tr class="bg-purple-deep/95 text-white font-semibold select-none border-b border-purple-900/30">
+                    <tr class="bg-slate-100 text-slate-700 font-semibold select-none border-b border-slate-200">
                         <th class="px-6 py-3.5 text-left font-semibold">Tanggal</th>
                         <th class="px-6 py-3.5 text-left font-semibold">Layanan</th>
                         <th class="px-6 py-3.5 text-left font-semibold">Kode</th>

@@ -129,35 +129,35 @@
 
     {{-- Tabel Layanan Psikotes --}}
     <div class="glass-card rounded-2xl overflow-hidden flex flex-col justify-between">
-        <div class="px-6 py-4 bg-white border-b border-[#EDE1FA] flex items-center justify-between">
-            <h3 class="text-base font-bold text-purple-deep tracking-tight">Daftar Layanan Psikotes</h3>
-            <span class="text-xs text-slate-500 font-medium">{{ $psikotesBookings->count() }} Data</span>
+        <div class="px-6 py-4 bg-purple-deep/95 text-white border-b border-purple-900/30 flex items-center justify-between">
+            <h3 class="text-base font-bold text-white tracking-tight">Daftar Layanan Psikotes</h3>
+            <span class="text-xs text-white/80 font-medium">{{ $psikotesBookings->count() }} Data</span>
         </div>
 
         <div class="overflow-x-auto custom-scrollbar">
             <table class="w-full text-sm font-medium">
                 <thead>
-                    <tr class="bg-purple-deep/95 text-white font-semibold select-none border-b border-purple-900/30">
+                    <tr class="bg-slate-100 text-slate-700 font-semibold select-none border-b border-slate-200">
                         <th class="px-6 py-3.5 text-left font-semibold">
-                            <a href="{{ $getNextPsychotestSortUrl('id') }}" class="inline-flex items-center gap-1.5 hover:text-white cursor-pointer">
+                            <a href="{{ $getNextPsychotestSortUrl('id') }}" class="inline-flex items-center gap-1.5 hover:text-purple-deep cursor-pointer">
                                 <span>ID</span>
-                                <span class="text-xs {{ $pSort === 'id' ? 'text-white' : 'text-purple-200' }}">
+                                <span class="text-xs {{ $pSort === 'id' ? 'text-purple-deep font-bold' : 'text-slate-400' }}">
                                     {{ $pSort === 'id' ? ($pDir === 'asc' ? '↑' : '↓') : '↕' }}
                                 </span>
                             </a>
                         </th>
                         <th class="px-6 py-3.5 text-left font-semibold">
-                            <a href="{{ $getNextPsychotestSortUrl('tanggal') }}" class="inline-flex items-center gap-1.5 hover:text-white cursor-pointer">
+                            <a href="{{ $getNextPsychotestSortUrl('tanggal') }}" class="inline-flex items-center gap-1.5 hover:text-purple-deep cursor-pointer">
                                 <span>Tanggal Tes</span>
-                                <span class="text-xs {{ $pSort === 'tanggal' ? 'text-white' : 'text-purple-200' }}">
+                                <span class="text-xs {{ $pSort === 'tanggal' ? 'text-purple-deep font-bold' : 'text-slate-400' }}">
                                     {{ $pSort === 'tanggal' ? ($pDir === 'asc' ? '↑' : '↓') : '↕' }}
                                 </span>
                             </a>
                         </th>
                         <th class="px-6 py-3.5 text-left font-semibold">
-                            <a href="{{ $getNextPsychotestSortUrl('klien') }}" class="inline-flex items-center gap-1.5 hover:text-white cursor-pointer">
+                            <a href="{{ $getNextPsychotestSortUrl('klien') }}" class="inline-flex items-center gap-1.5 hover:text-purple-deep cursor-pointer">
                                 <span>Klien / Perusahaan</span>
-                                <span class="text-xs {{ $pSort === 'klien' ? 'text-white' : 'text-purple-200' }}">
+                                <span class="text-xs {{ $pSort === 'klien' ? 'text-purple-deep font-bold' : 'text-slate-400' }}">
                                     {{ $pSort === 'klien' ? ($pDir === 'asc' ? '↑' : '↓') : '↕' }}
                                 </span>
                             </a>

@@ -35,11 +35,9 @@ class CompanyController extends Controller
             'address' => 'required|string',
             'nib' => 'nullable|string|max:50',
             'npwp' => 'nullable|string|max:50',
-            'notes' => 'nullable|string',
             'pic_name' => 'required|string|max:255',
-            'pic_phone' => 'required|string|max:50',
+            'pic_phone' => 'nullable|string|max:50',
             'pic_email' => 'required|email|max:255',
-            'pic_notes' => 'nullable|string',
         ];
     }
 
@@ -55,7 +53,6 @@ class CompanyController extends Controller
             'phone.required' => 'No. telepon perusahaan wajib diisi.',
             'address.required' => 'Alamat perusahaan wajib diisi.',
             'pic_name.required' => 'Nama PIC perusahaan wajib diisi.',
-            'pic_phone.required' => 'No. telepon PIC wajib diisi.',
             'pic_email.required' => 'Email PIC wajib diisi.',
             'pic_email.email' => 'Format email PIC tidak valid.',
         ];
@@ -123,11 +120,9 @@ class CompanyController extends Controller
             'address' => trim($validated['address']),
             'nib' => filled($validated['nib'] ?? null) ? trim($validated['nib']) : null,
             'npwp' => filled($validated['npwp'] ?? null) ? trim($validated['npwp']) : null,
-            'notes' => filled($validated['notes'] ?? null) ? trim($validated['notes']) : null,
             'pic_name' => trim($validated['pic_name']),
-            'pic_phone' => trim($validated['pic_phone']),
+            'pic_phone' => filled($validated['pic_phone'] ?? null) ? trim($validated['pic_phone']) : null,
             'pic_email' => strtolower(trim($validated['pic_email'])),
-            'pic_notes' => filled($validated['pic_notes'] ?? null) ? trim($validated['pic_notes']) : null,
             'is_active' => true,
         ]);
 
@@ -145,11 +140,9 @@ class CompanyController extends Controller
                     'address' => $company->address,
                     'nib' => $company->nib,
                     'npwp' => $company->npwp,
-                    'notes' => $company->notes,
                     'pic_name' => $company->pic_name,
                     'pic_phone' => $company->pic_phone,
                     'pic_email' => $company->pic_email,
-                    'pic_notes' => $company->pic_notes,
                 ],
             ], 201);
         }
@@ -184,7 +177,61 @@ class CompanyController extends Controller
     {
         $this->ensureStaffOrAdmin();
 
-        $validated = $request->validate($this->validationRules($company->id), $this->validationMessages());
+        $section = $request->input('_section');
+        $allRules = $this->validationRules($company->id);
+        $messages = $this->validationMessages();
+
+        if ($section === 'profil') {
+            $profileKeys = ['name', 'category', 'email', 'phone', 'address', 'nib', 'npwp'];
+            $validated = $request->validate(
+                array_intersect_key($allRules, array_flip($profileKeys)),
+                $messages
+            );
+
+            $oldName = $company->name;
+            $newName = trim($validated['name']);
+
+            DB::transaction(function () use ($company, $validated, $oldName, $newName) {
+                $company->update([
+                    'name' => $newName,
+                    'category' => $validated['category'],
+                    'email' => strtolower(trim($validated['email'])),
+                    'phone' => trim($validated['phone']),
+                    'address' => trim($validated['address']),
+                    'nib' => filled($validated['nib'] ?? null) ? trim($validated['nib']) : null,
+                    'npwp' => filled($validated['npwp'] ?? null) ? trim($validated['npwp']) : null,
+                ]);
+
+                if ($oldName !== $newName) {
+                    Client::where('company_name', $oldName)->update(['company_name' => $newName]);
+                    ClientForm::where('company_name', $oldName)->update(['company_name' => $newName]);
+                }
+            });
+
+            return redirect()
+                ->route('companies.show', ['company' => $company, 'tab' => 'profil'])
+                ->with('success', 'Profil perusahaan "' . $company->name . '" berhasil diperbarui.');
+        }
+
+        if ($section === 'pic') {
+            $picKeys = ['pic_name', 'pic_phone', 'pic_email'];
+            $validated = $request->validate(
+                array_intersect_key($allRules, array_flip($picKeys)),
+                $messages
+            );
+
+            $company->update([
+                'pic_name' => trim($validated['pic_name']),
+                'pic_phone' => filled($validated['pic_phone'] ?? null) ? trim($validated['pic_phone']) : null,
+                'pic_email' => strtolower(trim($validated['pic_email'])),
+            ]);
+
+            return redirect()
+                ->route('companies.show', ['company' => $company, 'tab' => 'pic'])
+                ->with('success', 'Data PIC perusahaan "' . $company->name . '" berhasil diperbarui.');
+        }
+
+        $validated = $request->validate($allRules, $messages);
         $oldName = $company->name;
         $newName = trim($validated['name']);
 
@@ -197,11 +244,9 @@ class CompanyController extends Controller
                 'address' => trim($validated['address']),
                 'nib' => filled($validated['nib'] ?? null) ? trim($validated['nib']) : null,
                 'npwp' => filled($validated['npwp'] ?? null) ? trim($validated['npwp']) : null,
-                'notes' => filled($validated['notes'] ?? null) ? trim($validated['notes']) : null,
                 'pic_name' => trim($validated['pic_name']),
-                'pic_phone' => trim($validated['pic_phone']),
+                'pic_phone' => filled($validated['pic_phone'] ?? null) ? trim($validated['pic_phone']) : null,
                 'pic_email' => strtolower(trim($validated['pic_email'])),
-                'pic_notes' => filled($validated['pic_notes'] ?? null) ? trim($validated['pic_notes']) : null,
             ]);
 
             if ($oldName !== $newName) {

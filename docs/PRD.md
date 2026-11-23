@@ -1,7 +1,7 @@
 # Living PRD — UC PSC Management System
 
 > **Status Dokumen:** Living PRD (Aktif & Terverifikasi dengan Staff UC PSC)  
-> **Tanggal Pembaruan Terakhir:** 20 November 2026  
+> **Tanggal Pembaruan Terakhir:** 23 November 2026  
 > **Lokasi Repositori:** `uc-psc` (Laravel `^13.8`, PHP `^8.3`, Blade, Alpine.js, Tailwind CSS via Vite)  
 > **Rujukan Standar UI/UX & Kode:** [AGENTS.md](../AGENTS.md)
 
@@ -44,9 +44,10 @@ Sistem menerapkan **3 role terautentikasi yang murni (tanpa perangkapan peran)**
 ## 3. Master Data & Katalog Tarif
 
 ### 3.1 Master Data Database
-1. **Master Data Perusahaan (`companies` — dikelola langsung di database)**
-   - Menyimpan seluruh perusahaan klien UC PSC beserta atribut **`Kategori`: `Kerja Sama` atau `Umum`** dan informasi PIC default.
-   - Diinput/dikelola langsung pada tabel database (tidak melalui menu CRUD di website UC PSC); website membacanya secara *read-only* di dropdown perusahaan saat membuat Booking Psikotes Industri.
+1. **Master Data Perusahaan (`companies` — Menu Web `/daftar-perusahaan`)**
+   - Menyimpan seluruh perusahaan/unit klien UC PSC secara terpisah per unit/entitas beserta atribut **`Kategori`: `Kerja Sama` atau `Umum`** (tanpa kolom masa berlaku PKS karena wewenang kontrak berada di tingkat Fakultas), data kontak perusahaan (`Email`, `No. Telepon`, `Alamat` wajib; `NIB` & `NPWP` opsional — NPWP hanya dibutuhkan bila klien meminta faktur pajak), serta **1 PIC utama** (`Nama PIC` & `Email PIC` wajib; `No. WA/Telepon PIC` opsional karena belum tentu selalu didapat di awal).
+   - **Hak Akses:** **Admin & Staff** dapat melihat, menambah, dan mengedit data perusahaan/PIC (termasuk tombol cepat *"+ Perusahaan Baru"* pada form Buat Booking Psikotes); **hapus permanen khusus Admin** (hanya jika belum memiliki riwayat booking).
+   - **Catatan Skema Rekap (`R`):** Tidak semua perusahaan berkategori `Kerja Sama` memakai Rekap Bulanan (`R`); saat ini skema `R` khusus diterapkan untuk **Wings Group**, sementara perusahaan lain dapat memakai skema Reguler (`v`) sesuai pilihan saat booking.
 2. **Master Data Hari Libur Nasional (`holidays` — dikelola langsung di database)**
    - Daftar tanggal libur nasional (di luar Sabtu–Minggu) yang diinput langsung ke tabel database untuk menghitung SLA pengiriman laporan UC PSC ke klien berdasarkan **hari kerja**.
 3. **Master Data Psikolog (`counselors` + akun login `psikolog`)**
@@ -245,7 +246,7 @@ Alur pengajuan nota dan pembayaran tetap *email-driven* antara UC PSC, UC Financ
 - **Rekap Bulanan & Export Finance:** Rekap `I`/`R` per bulan pelaksanaan tes, rincian per-kandidat, serta export `.xlsx` (termasuk baris per-klien/kandidat).
 - **Kelola Penugasan, Kalender, & GCal OAuth Per-User:** Beban tugas real-time, reassign tugas, kalender operasional, serta sinkronisasi event GCal per-user (menunggu konfigurasi Client ID/Secret produksi).
 - **Hak Akses Backend & Filter Data 3 Role:** Middleware, `Policy`, `visibleToUser`, penyembunyian menu Administrasi dan tombol Admin (`Approval`, `Tandai Kilat Terkirim`, `Bayar`, `Buat Booking`) sudah berjalan di level controller dan kondisi Blade.
-- **Master Data Database:** Tabel `companies` & `holidays` dikelola langsung via database/seeder (UI CRUD web telah dihapus sesuai kebutuhan UC PSC).
+- **Master Data Perusahaan & Hari Libur:** Menu web **Daftar Perusahaan** & **Detail Perusahaan** (`/daftar-perusahaan`) beserta modal tambah cepat pada *Buat Booking Psikotes* telah aktif (Admin & Staff dapat tambah/edit, hapus khusus Admin; `No. WA PIC`, `NIB`, dan `NPWP` opsional sesuai konfirmasi Kak Ayu 23 Nov 2026), sementara tabel `holidays` tetap dikelola langsung via database/seeder.
 
 ### 10.2 Fitur Wajib yang Belum Dibangun (*Backlog Utama*)
 

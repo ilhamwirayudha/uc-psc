@@ -26,11 +26,9 @@
         address: @js(old('address', '')),
         nib: @js(old('nib', '')),
         npwp: @js(old('npwp', '')),
-        notes: @js(old('notes', '')),
         pic_name: @js(old('pic_name', '')),
         pic_phone: @js(old('pic_phone', '')),
         pic_email: @js(old('pic_email', '')),
-        pic_notes: @js(old('pic_notes', '')),
     },
     initialCreateForm: null,
 
@@ -51,11 +49,9 @@
             address: '',
             nib: '',
             npwp: '',
-            notes: '',
             pic_name: '',
             pic_phone: '',
             pic_email: '',
-            pic_notes: '',
         };
     },
 
@@ -378,11 +374,6 @@
                                         <input type="text" name="npwp" x-model="createForm.npwp" placeholder="Contoh: 01.234.567.8-601.000"
                                             class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] bg-white shadow-xs">
                                     </div>
-                                    <div class="sm:col-span-2">
-                                        <label class="text-xs font-medium text-slate-500 mb-1 block">Catatan Perusahaan (Opsional)</label>
-                                        <textarea name="notes" x-model="createForm.notes" rows="2" placeholder="Informasi PKS, preferensi faktur/hardcopy, dll..."
-                                            class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black bg-white shadow-xs"></textarea>
-                                    </div>
                                 </div>
                             </div>
 
@@ -396,19 +387,14 @@
                                             class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] bg-white shadow-xs">
                                     </div>
                                     <div>
-                                        <label class="text-xs font-medium text-slate-500 mb-1 block">No. Telepon PIC <span class="text-rose-500">*</span></label>
-                                        <input type="text" name="pic_phone" x-model="createForm.pic_phone" required placeholder="Contoh: 081234567890"
+                                        <label class="text-xs font-medium text-slate-500 mb-1 block">No. Telepon / WA PIC (Opsional)</label>
+                                        <input type="text" name="pic_phone" x-model="createForm.pic_phone" placeholder="Opsional — Contoh: 081234567890"
                                             class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] bg-white shadow-xs">
                                     </div>
                                     <div>
                                         <label class="text-xs font-medium text-slate-500 mb-1 block">Email PIC <span class="text-rose-500">*</span></label>
                                         <input type="email" name="pic_email" x-model="createForm.pic_email" required placeholder="Contoh: clara.hrd@perusahaan.co.id"
                                             class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] bg-white shadow-xs">
-                                    </div>
-                                    <div class="sm:col-span-2">
-                                        <label class="text-xs font-medium text-slate-500 mb-1 block">Catatan PIC (Opsional)</label>
-                                        <textarea name="pic_notes" x-model="createForm.pic_notes" rows="2" placeholder="Jabatan PIC atau catatan koordinasi..."
-                                            class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black bg-white shadow-xs"></textarea>
                                     </div>
                                 </div>
                             </div>

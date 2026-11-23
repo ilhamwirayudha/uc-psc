@@ -35,6 +35,7 @@
   - **Mode View (Read-Only)**: Kotak field menggunakan background abu-abu netral (`px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center`) dengan teks `text-sm font-medium text-black`.
   - **Mode Edit (Editable)**: Kotak field yang dapat diedit **wajib berubah warna menjadi putih** (`bg-white`) dengan border outline abu-abu netral (`w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs`).
   - **Pemisahan Kolom Tempat & Tanggal Lahir (Zero-Layout-Shift)**: Wajib dipisah menjadi sub-kolom mandiri (`grid grid-cols-2 gap-2`) pada mode view dan edit agar simetris tanpa pergeseran layout.
+  - **Standar Desain Dropdown (`<select>`) Global (Strict Rule)**: Seluruh elemen `<select>` (kecuali `[multiple]`/`[size]`) dikunci secara global di `resources/css/app.css` dengan `appearance: none`, `text-indent: 0`, chevron SVG kustom di `background-position: right 0.875rem center`, dan `padding-right: 2.5rem !important` agar teks sejajar rata kiri dengan `<input>` dan ikon chevron simetris tidak mepet batas kanan. **Dilarang keras** memasang `appearance-auto`, `bg-none`, ikon chevron SVG ganda, atau shorthand `background:` (wajib `background-color:`) pada kelas input/dropdown. Terkunci otomatis di `ColorConsistencyGuardTest::test_global_select_dropdown_styling_is_locked_and_consistent`.
   - Tinggi, padding, dan struktur grid mode view dan edit wajib selaras agar tata letak tidak bergeser saat berganti mode. Aturan ini mengikat untuk seluruh implementasi saat ini dan masa depan (*current and future creation*).
 - Rujukan aturan lengkap tersedia pada [card-styling-guidelines.md](file:///.agents/rules/card-styling-guidelines.md).
 
@@ -113,8 +114,10 @@
 - Rujukan aturan lengkap tersedia pada [client-form-sync-and-dossier.md](file:///.agents/rules/client-form-sync-and-dossier.md).
 
 ### 11. Standarisasi Konsistensi Warna Global & Guard Otomatis (Strict Rule)
-- **Header Kolom Tabel (`<thead>`) Wajib `bg-purple-deep/95 text-white`**: Seluruh tabel internal wajib menggunakan warna ungu lembut `bg-purple-deep/95 text-white` (persis seperti tabel **Daftar Klien**). **Dilarang keras** menggunakan `bg-purple-deep` solid, `bg-slate-50`, `bg-[#F7F5FB]`, atau warna sel `<th>` campur (biru/pink/amber/rose). Untuk `<thead>` yang `sticky`, wajib menambahkan `bg-white` pada tag `<thead>` agar baris data tidak tembus saat di-scroll.
-- **Anti Double-Purple Wall (Title Bar Kartu di Atas Tabel)**: Jika terdapat *card header* tepat di atas tabel, *card header* tersebut wajib menggunakan `bg-white border-b border-[#EDE1FA]` dengan teks judul `text-purple-deep` (bukan blok ungu yang bertumpuk langsung dengan `<thead>` ungu).
+- **Pola Warna Tabel 1-Head vs 2-Head (Strict Hierarchy)**:
+  - **Tabel 1-Head (tanpa card title bar di atas tabel, seperti Daftar Klien & Daftar Perusahaan):** susunan **Ungu → Putih** — `<thead> <tr>` wajib `bg-purple-deep/95 text-white` (tambahkan `bg-white` pada `<thead>` jika `sticky`), dan `<tbody>` berwarna `bg-white`.
+  - **Tabel 2-Head (memiliki card title bar + `<thead>` kolom tabel, seperti Rekam Jejak, Daftar Karyawan, Panel Dashboard, Layanan Konseling/Psikotes, Kelola Penugasan, dll.):** susunan **Ungu → Abu-abu → Putih** — Card Title Bar wajib **`bg-purple-deep/95 text-white`**, `<thead> <tr>` wajib **`bg-slate-100 text-slate-700 border-b border-slate-200`** (jika `sticky`, `<thead>` memakai `bg-slate-100`), dan `<tbody>` / *empty state* berwarna **`bg-white`**.
+  - **Dilarang keras** menggunakan `bg-purple-deep` solid, `bg-slate-50`, `bg-[#F7F5FB]`, atau warna sel `<th>` campur (biru/pink/amber/rose).
 - **Header Modal, Kartu Dossier, Tab Bar, & Hero Banner**:
   - Seluruh header modal, kartu dossier, dan tab bar wajib menggunakan `bg-purple-deep/95 text-white` (bukan `bg-purple-deep` solid).
   - Seluruh hero banner halaman detail wajib menggunakan `bg-purple-deep/92 backdrop-blur-lg` (dilarang gradien hex kustom).
@@ -122,3 +125,8 @@
 - **Larangan Token Hex Ungu Legacy**: Dilarang keras memakai `#4A2380`, `#3D1D69`, `#4E2F8E`, `#6B42B8`, `#5B2C98`, `#7C4DBE`, atau `#260E45` pada kelas warna Tailwind. Gunakan token resmi `purple-deep`.
 - **Terkunci Secara Otomatis**: Aturan ini dikunci oleh automated test `tests/Feature/ColorConsistencyGuardTest.php` (`php artisan test --filter=ColorConsistencyGuardTest`) yang wajib lulus pada setiap pengembangan fitur/komponen baru.
 - Rujukan aturan lengkap tersedia pada [color-consistency-standards.md](file:///.agents/rules/color-consistency-standards.md).
+
+### 12. Gaya Penulisan Pertanyaan Stakeholder (Kak Ayu / Tim UC PSC)
+- Setiap kali diminta membuat daftar pertanyaan untuk **Kak Ayu** (atau staf UC PSC lainnya via WhatsApp), gunakan gaya penulisan yang **singkat, padat, langsung ke inti (*to the point*), santai namun sopan, dan mudah dijawab cepat**:
+  - Hindari penjelasan teknis panjang atau jargon developer; sebutkan konteks singkat secukupnya lalu langsung tanyakan pilihan/keputusan konkretnya dalam 1–2 kalimat per poin.
+  - Format langsung siap *copy-paste* ke WhatsApp dengan penomoran bernada ramah (`Halo Kak Ayu... 🙏`, judul poin singkat cetak tebal, lalu langsung inti pertanyaan).

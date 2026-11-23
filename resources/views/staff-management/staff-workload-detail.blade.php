@@ -45,14 +45,14 @@
     @if($staff->isPsikolog())
         {{-- Daftar Tugas Psikotes Psikolog --}}
         <div class="glass-card rounded-2xl overflow-hidden">
-            <div class="px-6 py-4 bg-white border-b border-[#EDE1FA] flex items-center justify-between">
-                <h3 class="text-base font-bold text-purple-deep">Kandidat Psikotes yang Ditangani</h3>
-                <a href="{{ route('assignments.index', ['tab' => 'psikolog']) }}" class="text-xs text-purple-deep hover:underline font-medium">Kelola Penugasan</a>
+            <div class="px-6 py-4 bg-purple-deep/95 text-white border-b border-purple-900/30 flex items-center justify-between">
+                <h3 class="text-base font-bold text-white">Kandidat Psikotes yang Ditangani</h3>
+                <a href="{{ route('assignments.index', ['tab' => 'psikolog']) }}" class="text-xs text-white/90 hover:text-white hover:underline font-medium">Kelola Penugasan</a>
             </div>
             <div class="overflow-x-auto custom-scrollbar">
                 <table class="w-full text-sm font-medium">
                     <thead>
-                        <tr class="bg-purple-deep/95 text-white font-semibold select-none border-b border-purple-900/30">
+                        <tr class="bg-slate-100 text-slate-700 font-semibold select-none border-b border-slate-200">
                             <th class="px-6 py-3.5 text-left font-semibold">Tanggal Tes</th>
                             <th class="px-6 py-3.5 text-left font-semibold">Perusahaan / Klien</th>
                             <th class="px-6 py-3.5 text-left font-semibold">Kandidat</th>
@@ -81,13 +81,13 @@
 
         {{-- Daftar Sesi Konseling Psikolog --}}
         <div class="glass-card rounded-2xl overflow-hidden">
-            <div class="px-6 py-4 bg-white border-b border-[#EDE1FA]">
-                <h3 class="text-base font-bold text-purple-deep">Jadwal Layanan Konseling</h3>
+            <div class="px-6 py-4 bg-purple-deep/95 text-white border-b border-purple-900/30">
+                <h3 class="text-base font-bold text-white">Jadwal Layanan Konseling</h3>
             </div>
             <div class="overflow-x-auto custom-scrollbar">
                 <table class="w-full text-sm font-medium">
                     <thead>
-                        <tr class="bg-purple-deep/95 text-white font-semibold select-none border-b border-purple-900/30">
+                        <tr class="bg-slate-100 text-slate-700 font-semibold select-none border-b border-slate-200">
                             <th class="px-6 py-3.5 text-left font-semibold">Tanggal</th>
                             <th class="px-6 py-3.5 text-left font-semibold">Nama Klien</th>
                             <th class="px-6 py-3.5 text-left font-semibold">Media</th>
@@ -112,14 +112,14 @@
     @else
         {{-- Daftar Tugas Staff (Tester/Skorer/Editor) --}}
         <div class="glass-card rounded-2xl overflow-hidden">
-            <div class="px-6 py-4 bg-white border-b border-[#EDE1FA] flex items-center justify-between">
-                <h3 class="text-base font-bold text-purple-deep">Penugasan Batch (Tester &amp; Skorer)</h3>
-                <a href="{{ route('assignments.index', ['tab' => 'staff']) }}" class="text-xs text-purple-deep hover:underline font-medium">Kelola Penugasan</a>
+            <div class="px-6 py-4 bg-purple-deep/95 text-white border-b border-purple-900/30 flex items-center justify-between">
+                <h3 class="text-base font-bold text-white">Penugasan Batch (Tester &amp; Skorer)</h3>
+                <a href="{{ route('assignments.index', ['tab' => 'staff']) }}" class="text-xs text-white/90 hover:text-white hover:underline font-medium">Kelola Penugasan</a>
             </div>
             <div class="overflow-x-auto custom-scrollbar">
                 <table class="w-full text-sm font-medium">
                     <thead>
-                        <tr class="bg-purple-deep/95 text-white font-semibold select-none border-b border-purple-900/30">
+                        <tr class="bg-slate-100 text-slate-700 font-semibold select-none border-b border-slate-200">
                             <th class="px-6 py-3.5 text-left font-semibold">Tanggal Tes</th>
                             <th class="px-6 py-3.5 text-left font-semibold">Perusahaan / Klien</th>
                             <th class="px-6 py-3.5 text-left font-semibold">Peran</th>
@@ -143,13 +143,13 @@
         </div>
 
         <div class="glass-card rounded-2xl overflow-hidden">
-            <div class="px-6 py-4 bg-white border-b border-[#EDE1FA]">
-                <h3 class="text-base font-bold text-purple-deep">Penugasan Editor (Per Kandidat)</h3>
+            <div class="px-6 py-4 bg-purple-deep/95 text-white border-b border-purple-900/30">
+                <h3 class="text-base font-bold text-white">Penugasan Editor (Per Kandidat)</h3>
             </div>
             <div class="overflow-x-auto custom-scrollbar">
                 <table class="w-full text-sm font-medium">
                     <thead>
-                        <tr class="bg-purple-deep/95 text-white font-semibold select-none border-b border-purple-900/30">
+                        <tr class="bg-slate-100 text-slate-700 font-semibold select-none border-b border-slate-200">
                             <th class="px-6 py-3.5 text-left font-semibold">Tanggal Tes</th>
                             <th class="px-6 py-3.5 text-left font-semibold">Perusahaan / Klien</th>
                             <th class="px-6 py-3.5 text-left font-semibold">Kandidat</th>

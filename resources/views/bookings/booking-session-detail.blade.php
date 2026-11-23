@@ -6,8 +6,8 @@
     <x-ui.breadcrumbs :items="[
         ['label' => 'Layanan & Jadwal'],
         [
-            'label' => $booking->kategori === 'psikotes' ? 'Layanan Psikotes' : 'Layanan Konseling',
-            'url' => $booking->kategori === 'psikotes' ? route('bookings.psychotest') : route('bookings.counseling'),
+            'label' => $booking->kategori === 'psikotes' ? 'Layanan Psikotes' : ($booking->kategori === 'pending' ? 'Pending Klasifikasi' : 'Layanan Konseling'),
+            'url' => $booking->kategori === 'psikotes' ? route('bookings.psychotest') : ($booking->kategori === 'pending' ? route('dashboard') : route('bookings.counseling')),
         ],
         ['label' => 'Booking #' . $booking->id],
     ]" />
@@ -219,6 +219,19 @@
     },
 
     serviceType: '{{ $booking->kategori }}',
+    psychotestCatalog: @js(config('service_catalog.psikotes', [])),
+    psychotestTier: 'non_industri_bakat_minat',
+    psychotestPackageKey: 'short_umum',
+    get psychotestPackagesForTier() {
+        const tierObj = this.psychotestCatalog[this.psychotestTier] || {};
+        return tierObj.packages || {};
+    },
+    syncPsychotestPackage() {
+        const keys = Object.keys(this.psychotestPackagesForTier);
+        if (!keys.includes(this.psychotestPackageKey)) {
+            this.psychotestPackageKey = keys[0] || '';
+        }
+    },
     jenis: '{{ in_array($client->jenis ?? '', ['industri', 'company', 'perusahaan']) ? 'industri' : 'individu' }}',
     isPackageConfigured: {{ $isPackageConfigured ? 'true' : 'false' }},
 
@@ -393,7 +406,7 @@
                     <div class="flex items-center justify-between gap-4">
                         <div class="flex items-center gap-3">
                             <h3 class="text-lg sm:text-xl font-bold text-white tracking-tight" id="modal-booking-detail-title">
-                                Detail Booking {{ $booking->kategori === 'konseling' ? 'Jadwal Konseling' : 'Jadwal Psikotes' }}
+                                Detail Booking {{ $booking->kategori === 'konseling' ? 'Jadwal Konseling' : ($booking->kategori === 'pending' ? '(Pending Klasifikasi)' : 'Jadwal Psikotes') }}
                             </h3>
                         </div>
 
@@ -573,22 +586,55 @@
                                             Klasifikasi Layanan (Biography Form EN)
                                         </h4>
                                     </div>
-                                    <div class="p-4 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-                                        <div class="flex-1">
-                                            <label class="block text-xs font-medium text-slate-500 mb-1">Tentukan Kategori Layanan *</label>
-                                            <select name="kategori" x-model="serviceType" required
-                                                    class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] bg-white text-sm font-medium text-black min-h-[42px]">
-                                                <option value="pending" disabled>-- Pilih Kategori Layanan --</option>
-                                                <option value="konseling">Layanan Konseling</option>
-                                                <option value="psikotes">Layanan Psikotes</option>
-                                            </select>
+                                    <div class="p-4 space-y-3">
+                                        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+                                            <div class="flex-1">
+                                                <label class="block text-xs font-medium text-slate-500 mb-1">Tentukan Kategori Layanan *</label>
+                                                <select name="kategori" x-model="serviceType" @change="if(serviceType === 'psikotes') syncPsychotestPackage()" required
+                                                        class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] bg-white text-sm font-medium text-black min-h-[42px]">
+                                                    <option value="pending" disabled>-- Pilih Kategori Layanan --</option>
+                                                    <option value="konseling">Layanan Konseling</option>
+                                                    <option value="psikotes">Layanan Psikotes</option>
+                                                </select>
+                                            </div>
+                                            <button type="submit" form="form-booking-detail" @click="prepareSubmit('step-1')"
+                                                    :disabled="serviceType === 'pending'"
+                                                    class="px-5 py-2.5 min-h-[42px] rounded-lg bg-purple-deep hover:bg-purple-deep/90 disabled:opacity-50 text-white text-sm font-semibold shadow-xs cursor-pointer inline-flex items-center gap-2 shrink-0">
+                                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+                                                <span>Simpan Klasifikasi</span>
+                                            </button>
                                         </div>
-                                        <button type="submit" form="form-booking-detail" @click="prepareSubmit('step-1')"
-                                                :disabled="serviceType === 'pending'"
-                                                class="px-5 py-2.5 min-h-[42px] rounded-lg bg-purple-deep hover:bg-purple-deep/90 disabled:opacity-50 text-white text-sm font-semibold shadow-xs cursor-pointer inline-flex items-center gap-2 shrink-0">
-                                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
-                                            <span>Simpan Klasifikasi</span>
-                                        </button>
+
+                                        <div x-show="serviceType === 'psikotes'" x-cloak class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-100">
+                                            <div>
+                                                <label class="block text-xs font-medium text-slate-500 mb-1">Jenis / Tier Psikotes *</label>
+                                                <select :name="serviceType === 'psikotes' ? 'service_tier' : null" x-model="psychotestTier" @change="syncPsychotestPackage()"
+                                                        class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] bg-white text-sm font-medium text-black min-h-[42px]">
+                                                    <option value="non_industri_bakat_minat">Non-Industri Bakat Minat</option>
+                                                    <option value="non_industri_khusus">Non-Industri Khusus</option>
+                                                    <option value="industri">Psikotes Industri</option>
+                                                </select>
+                                            </div>
+                                            <div>
+                                                <label class="block text-xs font-medium text-slate-500 mb-1">Paket Layanan Psikotes *</label>
+                                                <select :name="serviceType === 'psikotes' ? 'service_package_key' : null" x-model="psychotestPackageKey"
+                                                        class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] bg-white text-sm font-medium text-black min-h-[42px]">
+                                                    <template x-for="(pkg, key) in psychotestPackagesForTier" :key="key">
+                                                        <option :value="key" x-text="pkg.label"></option>
+                                                    </template>
+                                                </select>
+                                            </div>
+                                            <div x-show="psychotestTier === 'industri'" x-cloak class="sm:col-span-2">
+                                                <label class="block text-xs font-medium text-slate-500 mb-1">Perusahaan (Opsional — dari Daftar Perusahaan)</label>
+                                                <select :name="(serviceType === 'psikotes' && psychotestTier === 'industri') ? 'company_id' : null"
+                                                        class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] bg-white text-sm font-medium text-black min-h-[42px]">
+                                                    <option value="">-- Tanpa Perusahaan / Umum --</option>
+                                                    @foreach(($companies ?? collect()) as $comp)
+                                                        <option value="{{ $comp->id }}">{{ $comp->name }} ({{ $comp->category === 'kerja_sama' ? 'Kerja Sama' : 'Umum' }})</option>
+                                                    @endforeach
+                                                </select>
+                                            </div>
+                                        </div>
                                     </div>
                                 </div>
                             @endif
@@ -636,7 +682,7 @@
                                                 <div>
                                                     <span class="text-xs font-medium text-slate-500 block mb-1">Nama Lengkap</span>
                                                     <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center">
-                                                        <span class="text-sm font-medium text-black">{{ $client->name ?? '-' }}</span>
+                                                        <span class="text-sm font-medium text-black">{{ $booking->display_client_name ?: ($client->name ?? '-') }}</span>
                                                     </div>
                                                 </div>
 

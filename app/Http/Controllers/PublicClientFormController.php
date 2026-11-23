@@ -6,6 +6,7 @@ use App\Models\Booking;
 use App\Models\Client;
 use App\Models\ClientForm;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -13,43 +14,94 @@ use Illuminate\Support\Facades\Log;
 class PublicClientFormController extends Controller
 {
     private const COMPLETED_COOKIE_NAME = 'ucpsc_completed_forms';
-    private const COMPLETED_COOKIE_MINUTES = 1440;
+    private const COMPLETED_COOKIE_MINUTES = 60;
+    private const DISMISSED_TICKET_CACHE_PREFIX = 'ucpsc_dismissed_ticket:';
+
+    private function dismissTicket(?string $ticketNumber): void
+    {
+        if (is_string($ticketNumber) && $ticketNumber !== '') {
+            Cache::put(
+                self::DISMISSED_TICKET_CACHE_PREFIX . $ticketNumber,
+                true,
+                now()->addMinutes(self::COMPLETED_COOKIE_MINUTES + 10)
+            );
+        }
+    }
+
+    private function isTicketDismissed(string $ticketNumber): bool
+    {
+        return Cache::has(self::DISMISSED_TICKET_CACHE_PREFIX . $ticketNumber);
+    }
 
     /**
-     * Ambil daftar tiket selesai milik browser pengunjung dari sesi & cookie HttpOnly terenkripsi.
-     * Cookie terenkripsi menjaga nota sukses tetap tampil saat refresh meskipun file session
-     * tertimpa request paralel (misal polling dashboard :8000 pada host yang sama dengan form :8001).
+     * Ambil daftar tiket selesai milik browser pengunjung dari sesi & cookie HttpOnly terenkripsi
+     * yang masih berada dalam batas waktu aktif (60 menit sejak pengiriman).
      *
-     * @return array<string, string>
+     * @return array<string, array{ticket: string, expires_at: int}>
      */
-    private function getCompletedTickets(Request $request): array
+    private function getCompletedTickets(Request $request, bool &$hadExpired = false): array
     {
-        $fromSession = $request->session()->get('public_form_completed', []);
-        $tickets = is_array($fromSession) ? $fromSession : [];
+        $now = now()->timestamp;
+        $defaultExpiry = now()->addMinutes(self::COMPLETED_COOKIE_MINUTES)->timestamp;
+        $tickets = [];
+        $hadExpired = false;
+
+        $ingest = function ($source) use (&$tickets, &$hadExpired, $now, $defaultExpiry): void {
+            if (!is_array($source)) {
+                return;
+            }
+
+            foreach ($source as $formType => $entry) {
+                if (!is_string($formType) || $formType === '' || isset($tickets[$formType])) {
+                    continue;
+                }
+
+                if (is_array($entry)) {
+                    $ticket = $entry['ticket'] ?? null;
+                    $expiresAt = isset($entry['expires_at']) ? (int) $entry['expires_at'] : 0;
+
+                    if (!is_string($ticket) || $ticket === '') {
+                        continue;
+                    }
+
+                    if ($expiresAt <= $now || $this->isTicketDismissed($ticket)) {
+                        $hadExpired = true;
+                        continue;
+                    }
+
+                    $tickets[$formType] = [
+                        'ticket' => $ticket,
+                        'expires_at' => $expiresAt,
+                    ];
+                } elseif (is_string($entry) && $entry !== '') {
+                    if ($this->isTicketDismissed($entry)) {
+                        $hadExpired = true;
+                        continue;
+                    }
+                    // Kompatibilitas format lama (string tiket langsung tanpa timestamp)
+                    $tickets[$formType] = [
+                        'ticket' => $entry,
+                        'expires_at' => $defaultExpiry,
+                    ];
+                }
+            }
+        };
+
+        $ingest($request->session()->get('public_form_completed', []));
 
         $rawCookie = $request->cookie(self::COMPLETED_COOKIE_NAME);
         if (is_string($rawCookie) && $rawCookie !== '') {
             $decoded = json_decode($rawCookie, true);
-            if (is_array($decoded)) {
-                foreach ($decoded as $k => $v) {
-                    if (is_string($k) && is_string($v) && $v !== '' && !isset($tickets[$k])) {
-                        $tickets[$k] = $v;
-                    }
-                }
-            }
+            $ingest($decoded);
         }
 
-        return array_filter(
-            $tickets,
-            fn ($v, $k) => is_string($k) && is_string($v) && $v !== '',
-            ARRAY_FILTER_USE_BOTH
-        );
+        return $tickets;
     }
 
     /**
-     * Simpan atau hapus daftar tiket selesai di sesi & cookie HttpOnly terenkripsi.
+     * Simpan atau hapus daftar tiket selesai di sesi & cookie HttpOnly terenkripsi (TTL 60 menit).
      *
-     * @param array<string, string> $tickets
+     * @param array<string, array{ticket: string, expires_at: int}> $tickets
      */
     private function persistCompletedTickets(Request $request, array $tickets): void
     {
@@ -59,12 +111,16 @@ class PublicClientFormController extends Controller
             return;
         }
 
+        $now = now()->timestamp;
+        $maxExpiresAt = max(array_map(fn ($item) => (int) ($item['expires_at'] ?? $now), $tickets));
+        $remainingMinutes = max(1, (int) ceil(($maxExpiresAt - $now) / 60));
+
         $request->session()->put('public_form_completed', $tickets);
         Cookie::queue(
             cookie(
                 self::COMPLETED_COOKIE_NAME,
                 json_encode($tickets, JSON_UNESCAPED_UNICODE),
-                self::COMPLETED_COOKIE_MINUTES,
+                min(self::COMPLETED_COOKIE_MINUTES, $remainingMinutes),
                 '/',
                 null,
                 $request->isSecure(),
@@ -77,19 +133,25 @@ class PublicClientFormController extends Controller
 
     /**
      * Tampilkan formulir pendaftaran atau pertahankan halaman terima kasih
-     * selama klien belum memilih "Isi Baru" (?baru=1) atau menekan tombol "Tutup".
+     * selama klien belum memilih "Isi Baru" (?baru=1), menekan "Tutup", atau melewati batas 60 menit.
      */
     private function showFormOrCompleted(Request $request, string $formType, string $viewName)
     {
-        $tickets = $this->getCompletedTickets($request);
+        $hadExpired = false;
+        $tickets = $this->getCompletedTickets($request, $hadExpired);
 
         if ($request->boolean('baru')) {
+            $this->dismissTicket($tickets[$formType]['ticket'] ?? null);
             unset($tickets[$formType]);
             $this->persistCompletedTickets($request, $tickets);
             return view($viewName);
         }
 
-        $completedTicket = $tickets[$formType] ?? null;
+        if ($hadExpired) {
+            $this->persistCompletedTickets($request, $tickets);
+        }
+
+        $completedTicket = $tickets[$formType]['ticket'] ?? null;
         if (is_string($completedTicket) && $completedTicket !== '') {
             if (ClientForm::where('ticket_number', $completedTicket)->exists()) {
                 return redirect()->route('public.client-form.success', ['ticket' => $completedTicket]);
@@ -102,12 +164,15 @@ class PublicClientFormController extends Controller
     }
 
     /**
-     * Simpan status selesai di sesi & cookie terenkripsi, lalu arahkan ke halaman Terima Kasih.
+     * Simpan status selesai di sesi & cookie terenkripsi (berlaku 60 menit), lalu arahkan ke halaman Terima Kasih.
      */
     private function markFormCompleted(Request $request, string $formType, string $ticketNumber)
     {
         $tickets = $this->getCompletedTickets($request);
-        $tickets[$formType] = $ticketNumber;
+        $tickets[$formType] = [
+            'ticket' => $ticketNumber,
+            'expires_at' => now()->addMinutes(self::COMPLETED_COOKIE_MINUTES)->timestamp,
+        ];
         $this->persistCompletedTickets($request, $tickets);
 
         return redirect()->route('public.client-form.success', ['ticket' => $ticketNumber]);
@@ -119,11 +184,16 @@ class PublicClientFormController extends Controller
     public function clearCompleted(Request $request)
     {
         $formType = $request->input('form_type');
+        $tickets = $this->getCompletedTickets($request);
+
         if (is_string($formType) && $formType !== '') {
-            $tickets = $this->getCompletedTickets($request);
+            $this->dismissTicket($tickets[$formType]['ticket'] ?? null);
             unset($tickets[$formType]);
             $this->persistCompletedTickets($request, $tickets);
         } else {
+            foreach ($tickets as $entry) {
+                $this->dismissTicket($entry['ticket'] ?? null);
+            }
             $this->persistCompletedTickets($request, []);
         }
 
@@ -135,6 +205,14 @@ class PublicClientFormController extends Controller
      */
     private function sumberInfoValidationRules(): array
     {
+        $rawSumber = request()->input('sumber_info');
+        $hasOther = false;
+        if (is_array($rawSumber)) {
+            $hasOther = in_array('Yang lain', $rawSumber, true) || in_array('Lainnya', $rawSumber, true);
+        } elseif (is_string($rawSumber)) {
+            $hasOther = in_array(trim($rawSumber), ['Yang lain', 'Lainnya'], true);
+        }
+
         return [
             'sumber_info' => [
                 'required',
@@ -149,23 +227,9 @@ class PublicClientFormController extends Controller
                     }
                 },
             ],
-            'sumber_info_lainnya' => [
-                'nullable',
-                'string',
-                'max:255',
-                function (string $attribute, mixed $value, \Closure $fail): void {
-                    $raw = request()->input('sumber_info');
-                    $hasOther = false;
-                    if (is_array($raw)) {
-                        $hasOther = in_array('Yang lain', $raw, true) || in_array('Lainnya', $raw, true);
-                    } elseif (is_string($raw)) {
-                        $hasOther = in_array(trim($raw), ['Yang lain', 'Lainnya'], true);
-                    }
-                    if ($hasOther && trim((string) $value) === '') {
-                        $fail('Mohon tuliskan keterangan pada kolom "Yang lain".');
-                    }
-                },
-            ],
+            'sumber_info_lainnya' => $hasOther
+                ? ['required', 'string', 'max:255']
+                : ['nullable', 'string', 'max:255'],
         ];
     }
 
@@ -293,6 +357,7 @@ class PublicClientFormController extends Controller
             'kontak_darurat' => 'required|string|max:255',
             'preferensi_konseling' => 'required|string|in:Online melalui Zoom,Offline di UCPSC',
         ], $this->sumberInfoValidationRules()), [
+            'sumber_info_lainnya.required' => 'Mohon tuliskan keterangan pada kolom "Yang lain".',
             'consent_agree.required' => 'Anda wajib menyetujui Lembar Persetujuan (Informed Consent) untuk melanjutkan.',
             'consent_agree.in' => 'Anda wajib memilih opsi Setuju pada Lembar Persetujuan.',
             'nama_lengkap.required' => 'Nama lengkap anak wajib diisi.',
@@ -476,6 +541,7 @@ class PublicClientFormController extends Controller
             'kontak_darurat' => 'required|string|max:255',
             'preferensi_konseling' => 'required|string',
         ], $this->sumberInfoValidationRules()), [
+            'sumber_info_lainnya.required' => 'Mohon tuliskan keterangan pada kolom "Yang lain".',
             'consent_agree.required' => 'Anda wajib menyetujui lembar Informed Consent untuk melanjutkan.',
             'nama_lengkap.required' => 'Nama lengkap wajib diisi.',
             'jenis_kelamin.required' => 'Jenis kelamin wajib dipilih.',
@@ -643,6 +709,7 @@ class PublicClientFormController extends Controller
             'kontak_darurat' => 'required|string|max:255',
             'preferensi_konseling' => 'required|string',
         ], $this->sumberInfoValidationRules()), [
+            'sumber_info_lainnya.required' => 'Mohon tuliskan keterangan pada kolom "Yang lain".',
             'consent_agree.required' => 'Anda wajib menyetujui Lembar Persetujuan (Informed Consent).',
             'nama_lengkap.required' => 'Nama lengkap Anda wajib diisi.',
             'jenis_kelamin.required' => 'Pilih jenis kelamin Anda.',
@@ -802,6 +869,7 @@ class PublicClientFormController extends Controller
             'kontak_darurat' => 'required|string|max:255',
             'preferensi_konseling' => 'required|string',
         ], $this->sumberInfoValidationRules()), [
+            'sumber_info_lainnya.required' => 'Mohon tuliskan keterangan pada kolom "Yang lain".',
             'consent_agree.required' => 'Anda wajib menyetujui Lembar Persetujuan (Informed Consent).',
             'nama_lengkap.required' => 'Nama lengkap Anda wajib diisi.',
             'phone.required' => 'Nomor WhatsApp / HP Anda wajib diisi.',
@@ -1371,8 +1439,19 @@ class PublicClientFormController extends Controller
 
         $clientForm = ClientForm::where('ticket_number', $ticket)->firstOrFail();
 
-        $activeTickets = $this->getCompletedTickets($request);
-        $isOwnerSession = in_array($clientForm->ticket_number, $activeTickets, true);
+        $hadExpired = false;
+        $activeTickets = $this->getCompletedTickets($request, $hadExpired);
+        if ($hadExpired) {
+            $this->persistCompletedTickets($request, $activeTickets);
+        }
+
+        $isOwnerSession = false;
+        foreach ($activeTickets as $entry) {
+            if (($entry['ticket'] ?? null) === $clientForm->ticket_number) {
+                $isOwnerSession = true;
+                break;
+            }
+        }
 
         if (!$isOwnerSession) {
             $formRoute = match ($clientForm->form_type) {

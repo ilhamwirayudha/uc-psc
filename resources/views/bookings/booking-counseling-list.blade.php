@@ -88,23 +88,23 @@
     {{-- ========================================================================= --}}
     <div class="glass-card rounded-2xl overflow-hidden flex flex-col justify-between">
         {{-- Header Card --}}
-        <div class="px-6 py-4 bg-white border-b border-[#EDE1FA] flex items-center justify-between">
-            <h3 class="text-base font-bold text-purple-deep tracking-tight">Layanan Konseling</h3>
-            <span class="text-xs text-purple-deep font-medium bg-purple-50 px-2.5 py-1 rounded-full">{{ $counselingBookings->count() }} Data</span>
+        <div class="px-6 py-4 bg-purple-deep/95 text-white border-b border-purple-900/30 flex items-center justify-between">
+            <h3 class="text-base font-bold text-white tracking-tight">Layanan Konseling</h3>
+            <span class="text-xs text-white font-medium bg-white/15 px-2.5 py-1 rounded-full">{{ $counselingBookings->count() }} Data</span>
         </div>
 
         {{-- Table Layanan Konseling --}}
         <div class="overflow-x-auto">
             <table class="w-full text-sm font-medium">
                 <thead>
-                    <tr class="bg-purple-deep/95 text-white font-semibold select-none border-b border-purple-900/30">
+                    <tr class="bg-slate-100 text-slate-700 font-semibold select-none border-b border-slate-200">
                         {{-- 1. ID --}}
                         <th class="px-6 py-3.5 text-left font-semibold">
                             <a href="{{ $getNextCounselingSortUrl('id') }}"
-                                class="inline-flex items-center gap-1.5 hover:text-white group transition cursor-pointer"
+                                class="inline-flex items-center gap-1.5 hover:text-purple-deep group transition cursor-pointer"
                                 title="Urutkan ID angka: 1→9 atau 9→1">
-                                <span class="text-white font-semibold">ID</span>
-                                <span class="inline-flex items-center justify-center w-5 h-5 rounded-md transition {{ $cSort === 'id' ? 'bg-white/20 text-white' : 'text-purple-200 group-hover:text-white group-hover:bg-white/10' }}">
+                                <span class="text-slate-700 group-hover:text-purple-deep font-semibold">ID</span>
+                                <span class="inline-flex items-center justify-center w-5 h-5 rounded-md transition {{ $cSort === 'id' ? 'bg-purple-deep/10 text-purple-deep font-bold' : 'text-slate-400 group-hover:text-purple-deep group-hover:bg-slate-200/70' }}">
                                     @if($cSort === 'id')
                                         @if($cDir === 'asc')
                                             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
@@ -121,10 +121,10 @@
                         {{-- 2. Tanggal & Waktu Konseling --}}
                         <th class="px-6 py-3.5 text-left font-semibold">
                             <a href="{{ $getNextCounselingSortUrl('tanggal') }}"
-                                class="inline-flex items-center gap-1.5 hover:text-white group transition cursor-pointer"
+                                class="inline-flex items-center gap-1.5 hover:text-purple-deep group transition cursor-pointer"
                                 title="Urutkan tanggal: Terlama atau Terkini">
-                                <span class="text-white font-semibold">Tanggal</span>
-                                <span class="inline-flex items-center justify-center w-5 h-5 rounded-md transition {{ $cSort === 'tanggal' ? 'bg-white/20 text-white' : 'text-purple-200 group-hover:text-white group-hover:bg-white/10' }}">
+                                <span class="text-slate-700 group-hover:text-purple-deep font-semibold">Tanggal</span>
+                                <span class="inline-flex items-center justify-center w-5 h-5 rounded-md transition {{ $cSort === 'tanggal' ? 'bg-purple-deep/10 text-purple-deep font-bold' : 'text-slate-400 group-hover:text-purple-deep group-hover:bg-slate-200/70' }}">
                                     @if($cSort === 'tanggal')
                                         @if($cDir === 'asc')
                                             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
@@ -142,10 +142,10 @@
                         {{-- 3. Nama Klien --}}
                         <th class="px-6 py-3.5 text-left font-semibold">
                             <a href="{{ $getNextCounselingSortUrl('klien') }}"
-                                class="inline-flex items-center gap-1.5 hover:text-white group transition cursor-pointer"
+                                class="inline-flex items-center gap-1.5 hover:text-purple-deep group transition cursor-pointer"
                                 title="Urutkan alfabetis: A→Z atau Z→A">
-                                <span class="text-white font-semibold">Nama Klien</span>
-                                <span class="inline-flex items-center justify-center w-5 h-5 rounded-md transition {{ $cSort === 'klien' ? 'bg-white/20 text-white' : 'text-purple-200 group-hover:text-white group-hover:bg-white/10' }}">
+                                <span class="text-slate-700 group-hover:text-purple-deep font-semibold">Nama Klien</span>
+                                <span class="inline-flex items-center justify-center w-5 h-5 rounded-md transition {{ $cSort === 'klien' ? 'bg-purple-deep/10 text-purple-deep font-bold' : 'text-slate-400 group-hover:text-purple-deep group-hover:bg-slate-200/70' }}">
                                     @if($cSort === 'klien')
                                         @if($cDir === 'asc')
                                             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
@@ -162,10 +162,10 @@
                         {{-- 4. Kewarganegaraan --}}
                         <th class="px-6 py-3.5 text-left font-semibold">
                             <a href="{{ $getNextCounselingSortUrl('kewarganegaraan') }}"
-                                class="inline-flex items-center gap-1.5 hover:text-white group transition cursor-pointer"
+                                class="inline-flex items-center gap-1.5 hover:text-purple-deep group transition cursor-pointer"
                                 title="Urutkan alfabetis: A→Z atau Z→A">
-                                <span class="text-white font-semibold">Kewarganegaraan</span>
-                                <span class="inline-flex items-center justify-center w-5 h-5 rounded-md transition {{ $cSort === 'kewarganegaraan' ? 'bg-white/20 text-white' : 'text-purple-200 group-hover:text-white group-hover:bg-white/10' }}">
+                                <span class="text-slate-700 group-hover:text-purple-deep font-semibold">Kewarganegaraan</span>
+                                <span class="inline-flex items-center justify-center w-5 h-5 rounded-md transition {{ $cSort === 'kewarganegaraan' ? 'bg-purple-deep/10 text-purple-deep font-bold' : 'text-slate-400 group-hover:text-purple-deep group-hover:bg-slate-200/70' }}">
                                     @if($cSort === 'kewarganegaraan')
                                         @if($cDir === 'asc')
                                             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
@@ -182,10 +182,10 @@
                         {{-- 5. Psikolog --}}
                         <th class="px-6 py-3.5 text-left font-semibold">
                             <a href="{{ $getNextCounselingSortUrl('psikolog') }}"
-                                class="inline-flex items-center gap-1.5 hover:text-white group transition cursor-pointer"
+                                class="inline-flex items-center gap-1.5 hover:text-purple-deep group transition cursor-pointer"
                                 title="Urutkan nama psikolog: A→Z atau Z→A">
-                                <span class="text-white font-semibold">Psikolog</span>
-                                <span class="inline-flex items-center justify-center w-5 h-5 rounded-md transition {{ $cSort === 'psikolog' ? 'bg-white/20 text-white' : 'text-purple-200 group-hover:text-white group-hover:bg-white/10' }}">
+                                <span class="text-slate-700 group-hover:text-purple-deep font-semibold">Psikolog</span>
+                                <span class="inline-flex items-center justify-center w-5 h-5 rounded-md transition {{ $cSort === 'psikolog' ? 'bg-purple-deep/10 text-purple-deep font-bold' : 'text-slate-400 group-hover:text-purple-deep group-hover:bg-slate-200/70' }}">
                                     @if($cSort === 'psikolog')
                                         @if($cDir === 'asc')
                                             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
@@ -202,10 +202,10 @@
                         {{-- 6. Tipe Konseling --}}
                         <th class="px-6 py-3.5 text-left font-semibold">
                             <a href="{{ $getNextCounselingSortUrl('tipe') }}"
-                                class="inline-flex items-center gap-1.5 hover:text-white group transition cursor-pointer"
+                                class="inline-flex items-center gap-1.5 hover:text-purple-deep group transition cursor-pointer"
                                 title="Urutkan alfabetis: A→Z atau Z→A">
-                                <span class="text-white font-semibold">Tipe Konseling</span>
-                                <span class="inline-flex items-center justify-center w-5 h-5 rounded-md transition {{ $cSort === 'tipe' ? 'bg-white/20 text-white' : 'text-purple-200 group-hover:text-white group-hover:bg-white/10' }}">
+                                <span class="text-slate-700 group-hover:text-purple-deep font-semibold">Tipe Konseling</span>
+                                <span class="inline-flex items-center justify-center w-5 h-5 rounded-md transition {{ $cSort === 'tipe' ? 'bg-purple-deep/10 text-purple-deep font-bold' : 'text-slate-400 group-hover:text-purple-deep group-hover:bg-slate-200/70' }}">
                                     @if($cSort === 'tipe')
                                         @if($cDir === 'asc')
                                             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 19V5M5 12l7-7 7 7"/></svg>

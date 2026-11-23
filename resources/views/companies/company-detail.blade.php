@@ -12,7 +12,8 @@
         'layanan' => 'Layanan Psikotes',
         'pengaturan' => 'Pengaturan',
     ];
-    $initialTab = in_array(request('tab'), array_keys($tabMap), true) ? request('tab') : 'profil';
+    $requestedTab = $errors->any() ? 'profil' : request('tab');
+    $initialTab = in_array($requestedTab, array_keys($tabMap), true) ? $requestedTab : 'profil';
     $initialTabLabel = $tabMap[$initialTab];
     $initials = collect(preg_split('/\s+/', trim($company->name)))->filter()->take(2)->map(fn ($w) => strtoupper(substr($w, 0, 1)))->implode('') ?: 'PR';
     $updatedLabel = ($company->updated_at ?? $company->created_at)?->locale('id')->isoFormat('D MMMM Y, HH:mm') ?? '-';
@@ -58,11 +59,9 @@
         address: @js(old('address', $company->address ?? '')),
         nib: @js(old('nib', $company->nib ?? '')),
         npwp: @js(old('npwp', $company->npwp ?? '')),
-        notes: @js(old('notes', $company->notes ?? '')),
         pic_name: @js(old('pic_name', $company->pic_name ?? '')),
         pic_phone: @js(old('pic_phone', $company->pic_phone ?? '')),
         pic_email: @js(old('pic_email', $company->pic_email ?? '')),
-        pic_notes: @js(old('pic_notes', $company->pic_notes ?? '')),
     },
     initialFormData: {
         name: @js($company->name ?? ''),
@@ -72,11 +71,9 @@
         address: @js($company->address ?? ''),
         nib: @js($company->nib ?? ''),
         npwp: @js($company->npwp ?? ''),
-        notes: @js($company->notes ?? ''),
         pic_name: @js($company->pic_name ?? ''),
         pic_phone: @js($company->pic_phone ?? ''),
         pic_email: @js($company->pic_email ?? ''),
-        pic_notes: @js($company->pic_notes ?? ''),
     },
 
     init() {
@@ -111,7 +108,7 @@
 
     handleTabClick(targetTab) {
         if (this.activeTab === targetTab) return;
-        if (this.editMode && this.isFormDirty()) {
+        if (this.isFormDirty()) {
             this.pendingActionType = 'tab';
             this.pendingTarget = targetTab;
             this.showUnsavedModal = true;
@@ -251,7 +248,7 @@
         <div class="p-4 sm:p-5 lg:p-6 bg-white lg:flex-1 lg:min-h-0 lg:overflow-y-auto custom-scrollbar">
 
             {{-- ============================================================ --}}
-            {{-- TAB 1: PROFIL PERUSAHAAN (CLEAN FLAT LAYOUT SEPERTI BIODATA) --}}
+            {{-- TAB 1: PROFIL PERUSAHAAN (KIRI: PERUSAHAAN | KANAN: DATA PIC) --}}
             {{-- ============================================================ --}}
             <div x-show="activeTab === 'profil'" x-cloak>
                 @if($errors->any())
@@ -262,168 +259,128 @@
                 </div>
                 @endif
 
-                <form id="company-edit-form" method="POST" action="{{ route('companies.update', $company) }}" @submit="window.isSubmittingForm = true; isSubmitting = true" class="space-y-4">
+                <form id="company-edit-form" method="POST" action="{{ route('companies.update', $company) }}" @submit="window.isSubmittingForm = true; isSubmitting = true">
                     @csrf
                     @method('PUT')
 
-                    {{-- Bagian 1: Data Perusahaan --}}
-                    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
-                        <h3 class="text-sm font-semibold text-purple-deep">Profil Perusahaan</h3>
-                        <span class="text-xs font-medium italic text-slate-500">*Data per tanggal {{ $updatedLabel }}</span>
-                    </div>
-
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        {{-- Kolom Kiri --}}
-                        <div class="space-y-4">
-                            <div>
-                                <label class="block text-xs font-medium text-slate-500 mb-1">Nama Perusahaan <span x-show="editMode" class="text-red-500">*</span></label>
-                                <div x-show="!editMode" class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black">
-                                    {{ $company->name ?: '-' }}
-                                </div>
-                                <input x-show="editMode" x-cloak type="text" name="name" x-model="formData.name" required
-                                       class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] bg-white shadow-xs">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch">
+                        {{-- Sisi Kiri: Profil Perusahaan (1 Kolom Vertikal) --}}
+                        <div class="space-y-3.5">
+                            <div class="flex items-center justify-between gap-2">
+                                <h3 class="text-sm font-semibold text-purple-deep">Profil Perusahaan</h3>
                             </div>
 
-                            <div>
-                                <label class="block text-xs font-medium text-slate-500 mb-1">Email Perusahaan <span x-show="editMode" class="text-red-500">*</span></label>
-                                <div x-show="!editMode" class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black break-all">
-                                    {{ $company->email ?: '-' }}
+                            <div class="space-y-3.5">
+                                <div>
+                                    <label class="block text-xs font-medium text-slate-500 mb-1">Nama Perusahaan <span x-show="editMode" class="text-red-500">*</span></label>
+                                    <div x-show="!editMode" class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black">{{ $company->name ?: '-' }}</div>
+                                    <input x-show="editMode" x-cloak type="text" name="name" x-model="formData.name" required
+                                           class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] bg-white shadow-xs">
                                 </div>
-                                <input x-show="editMode" x-cloak type="email" name="email" x-model="formData.email" required
-                                       class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] bg-white shadow-xs">
-                            </div>
 
-                            <div>
-                                <label class="block text-xs font-medium text-slate-500 mb-1">NIB</label>
-                                <div x-show="!editMode" class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black">
-                                    {{ $company->nib ?: '-' }}
+                                <div>
+                                    <label class="block text-xs font-medium text-slate-500 mb-1">Kategori <span x-show="editMode" class="text-red-500">*</span></label>
+                                    <div x-show="!editMode" class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black">{{ $company->category_label }}</div>
+                                    <select x-show="editMode" x-cloak name="category" x-model="formData.category" required
+                                            class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] bg-white shadow-xs">
+                                        <option value="umum">Umum</option>
+                                        <option value="kerja_sama">Kerja Sama</option>
+                                    </select>
                                 </div>
-                                <input x-show="editMode" x-cloak type="text" name="nib" x-model="formData.nib" placeholder="Opsional"
-                                       class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] bg-white shadow-xs">
+
+                                <div>
+                                    <label class="block text-xs font-medium text-slate-500 mb-1">Email Perusahaan <span x-show="editMode" class="text-red-500">*</span></label>
+                                    <div x-show="!editMode" class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black break-all">{{ $company->email ?: '-' }}</div>
+                                    <input x-show="editMode" x-cloak type="email" name="email" x-model="formData.email" required
+                                           class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] bg-white shadow-xs">
+                                </div>
+
+                                <div>
+                                    <label class="block text-xs font-medium text-slate-500 mb-1">No. Telepon Perusahaan <span x-show="editMode" class="text-red-500">*</span></label>
+                                    <div x-show="!editMode" class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black">{{ $company->phone ?: '-' }}</div>
+                                    <input x-show="editMode" x-cloak type="text" name="phone" x-model="formData.phone" required
+                                           class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] bg-white shadow-xs">
+                                </div>
+
+                                <div>
+                                    <label class="block text-xs font-medium text-slate-500 mb-1">NIB</label>
+                                    <div x-show="!editMode" class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black">{{ $company->nib ?: '-' }}</div>
+                                    <input x-show="editMode" x-cloak type="text" name="nib" x-model="formData.nib" placeholder="Opsional"
+                                           class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] bg-white shadow-xs">
+                                </div>
+
+                                <div>
+                                    <label class="block text-xs font-medium text-slate-500 mb-1">NPWP</label>
+                                    <div x-show="!editMode" class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black">{{ $company->npwp ?: '-' }}</div>
+                                    <input x-show="editMode" x-cloak type="text" name="npwp" x-model="formData.npwp" placeholder="Opsional"
+                                           class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] bg-white shadow-xs">
+                                </div>
+
+                                <div>
+                                    <label class="block text-xs font-medium text-slate-500 mb-1">Alamat Perusahaan <span x-show="editMode" class="text-red-500">*</span></label>
+                                    <div x-show="!editMode" class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words">{{ trim((string) ($company->address ?? '')) ?: '-' }}</div>
+                                    <textarea x-show="editMode" x-cloak name="address" x-model="formData.address" required rows="2"
+                                              class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black bg-white shadow-xs"></textarea>
+                                </div>
                             </div>
                         </div>
 
-                        {{-- Kolom Kanan --}}
-                        <div class="space-y-4">
-                            <div>
-                                <label class="block text-xs font-medium text-slate-500 mb-1">Kategori <span x-show="editMode" class="text-red-500">*</span></label>
-                                <div x-show="!editMode" class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black">
-                                    {{ $company->category_label }}
+                        {{-- Sisi Kanan: Data PIC Perusahaan (1 Kolom Vertikal) + Action Bar di Bawah Kanan --}}
+                        <div class="md:border-l md:border-slate-200 md:pl-6 flex flex-col justify-between gap-4">
+                            <div class="space-y-3.5">
+                                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
+                                    <h3 class="text-sm font-semibold text-purple-deep">Data PIC Perusahaan</h3>
+                                    <span class="text-xs font-medium italic text-slate-500">*Data per tanggal {{ $updatedLabel }}</span>
                                 </div>
-                                <select x-show="editMode" x-cloak name="category" x-model="formData.category" required
-                                        class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] bg-white shadow-xs">
-                                    <option value="umum">Umum</option>
-                                    <option value="kerja_sama">Kerja Sama</option>
-                                </select>
+
+                                <div class="space-y-3.5">
+                                    <div>
+                                        <label class="block text-xs font-medium text-slate-500 mb-1">Nama PIC <span x-show="editMode" class="text-red-500">*</span></label>
+                                        <div x-show="!editMode" class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black">{{ $company->pic_name ?: '-' }}</div>
+                                        <input x-show="editMode" x-cloak type="text" name="pic_name" x-model="formData.pic_name" required
+                                               class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] bg-white shadow-xs">
+                                    </div>
+
+                                    <div>
+                                        <label class="block text-xs font-medium text-slate-500 mb-1">No. Telepon / WhatsApp PIC</label>
+                                        <div x-show="!editMode" class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black">{{ $company->pic_phone ?: '-' }}</div>
+                                        <input x-show="editMode" x-cloak type="text" name="pic_phone" x-model="formData.pic_phone" placeholder="Opsional"
+                                               class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] bg-white shadow-xs">
+                                    </div>
+
+                                    <div>
+                                        <label class="block text-xs font-medium text-slate-500 mb-1">Email PIC <span x-show="editMode" class="text-red-500">*</span></label>
+                                        <div x-show="!editMode" class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black break-all">{{ $company->pic_email ?: '-' }}</div>
+                                        <input x-show="editMode" x-cloak type="email" name="pic_email" x-model="formData.pic_email" required
+                                               class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] bg-white shadow-xs">
+                                    </div>
+                                </div>
                             </div>
 
-                            <div>
-                                <label class="block text-xs font-medium text-slate-500 mb-1">No. Telepon Perusahaan <span x-show="editMode" class="text-red-500">*</span></label>
-                                <div x-show="!editMode" class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black">
-                                    {{ $company->phone ?: '-' }}
-                                </div>
-                                <input x-show="editMode" x-cloak type="text" name="phone" x-model="formData.phone" required
-                                       class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] bg-white shadow-xs">
-                            </div>
-
-                            <div>
-                                <label class="block text-xs font-medium text-slate-500 mb-1">NPWP</label>
-                                <div x-show="!editMode" class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black">
-                                    {{ $company->npwp ?: '-' }}
-                                </div>
-                                <input x-show="editMode" x-cloak type="text" name="npwp" x-model="formData.npwp" placeholder="Opsional"
-                                       class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] bg-white shadow-xs">
+                            {{-- Action Bar Bawah Kanan (Sejajar dengan Akhir Kolom Kiri, Tidak Terpotong Viewport) --}}
+                            <div class="pt-2 flex items-center justify-end gap-3">
+                                <template x-if="!editMode">
+                                    <button type="button" @click="editMode = true"
+                                            class="px-5 py-2.5 min-h-[42px] rounded-lg bg-white hover:bg-purple-50 text-purple-deep border border-[#D9C2F0] hover:border-purple-deep font-semibold text-xs sm:text-sm transition shadow-xs cursor-pointer flex items-center gap-1.5">
+                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                                        <span>Edit Profil</span>
+                                    </button>
+                                </template>
+                                <template x-if="editMode">
+                                    <div class="flex items-center gap-3">
+                                        <button type="button" @click="handleCancelEdit()"
+                                                class="px-5 py-2.5 min-h-[42px] rounded-lg bg-white hover:bg-purple-50 text-purple-deep font-semibold border border-[#D9C2F0] text-xs sm:text-sm shadow-xs transition cursor-pointer">
+                                            Batal
+                                        </button>
+                                        <button type="submit" :disabled="isSubmitting"
+                                                class="inline-flex items-center gap-1.5 px-5 py-2.5 min-h-[42px] rounded-lg bg-purple-deep hover:bg-purple-deep/90 text-white font-semibold text-xs sm:text-sm shadow-xs transition cursor-pointer disabled:opacity-60">
+                                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+                                            <span x-text="isSubmitting ? 'Menyimpan...' : 'Simpan Perubahan'"></span>
+                                        </button>
+                                    </div>
+                                </template>
                             </div>
                         </div>
-
-                        {{-- Alamat Perusahaan (Full Width) --}}
-                        <div class="md:col-span-2">
-                            <label class="block text-xs font-medium text-slate-500 mb-1">Alamat Perusahaan <span x-show="editMode" class="text-red-500">*</span></label>
-                            <div x-show="!editMode" class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words">
-                                {{ $company->address ?: '-' }}
-                            </div>
-                            <textarea x-show="editMode" x-cloak name="address" x-model="formData.address" required rows="2"
-                                      class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black bg-white shadow-xs"></textarea>
-                        </div>
-
-                        {{-- Catatan Perusahaan (Full Width) --}}
-                        <div class="md:col-span-2">
-                            <label class="block text-xs font-medium text-slate-500 mb-1">Catatan Perusahaan</label>
-                            <div x-show="!editMode" class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words">
-                                {{ $company->notes ?: '-' }}
-                            </div>
-                            <textarea x-show="editMode" x-cloak name="notes" x-model="formData.notes" rows="2" placeholder="Opsional"
-                                      class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black bg-white shadow-xs"></textarea>
-                        </div>
-                    </div>
-
-                    {{-- Bagian 2: Data PIC Perusahaan (Divider Tipis Seperti Biodata Pasangan di Detail Klien) --}}
-                    <div class="pt-5 mt-5 border-t border-slate-200 space-y-4">
-                        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
-                            <h3 class="text-sm font-semibold text-purple-deep">Data PIC Perusahaan</h3>
-                        </div>
-
-                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <div class="md:col-span-2">
-                                <label class="block text-xs font-medium text-slate-500 mb-1">Nama PIC <span x-show="editMode" class="text-red-500">*</span></label>
-                                <div x-show="!editMode" class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black">
-                                    {{ $company->pic_name ?: '-' }}
-                                </div>
-                                <input x-show="editMode" x-cloak type="text" name="pic_name" x-model="formData.pic_name" required
-                                       class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] bg-white shadow-xs">
-                            </div>
-
-                            <div>
-                                <label class="block text-xs font-medium text-slate-500 mb-1">No. Telepon / WhatsApp PIC <span x-show="editMode" class="text-red-500">*</span></label>
-                                <div x-show="!editMode" class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black">
-                                    {{ $company->pic_phone ?: '-' }}
-                                </div>
-                                <input x-show="editMode" x-cloak type="text" name="pic_phone" x-model="formData.pic_phone" required
-                                       class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] bg-white shadow-xs">
-                            </div>
-
-                            <div>
-                                <label class="block text-xs font-medium text-slate-500 mb-1">Email PIC <span x-show="editMode" class="text-red-500">*</span></label>
-                                <div x-show="!editMode" class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black break-all">
-                                    {{ $company->pic_email ?: '-' }}
-                                </div>
-                                <input x-show="editMode" x-cloak type="email" name="pic_email" x-model="formData.pic_email" required
-                                       class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] bg-white shadow-xs">
-                            </div>
-
-                            <div class="md:col-span-2">
-                                <label class="block text-xs font-medium text-slate-500 mb-1">Catatan PIC</label>
-                                <div x-show="!editMode" class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words">
-                                    {{ $company->pic_notes ?: '-' }}
-                                </div>
-                                <textarea x-show="editMode" x-cloak name="pic_notes" x-model="formData.pic_notes" rows="2" placeholder="Opsional"
-                                          class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black bg-white shadow-xs"></textarea>
-                            </div>
-                        </div>
-                    </div>
-
-                    {{-- Action Bar Bawah Kanan (Identik dengan Edit Biodata di Detail Klien) --}}
-                    <div class="pt-2 flex items-center justify-end gap-3">
-                        <template x-if="!editMode">
-                            <button type="button" @click="editMode = true"
-                                    class="px-5 py-2.5 min-h-[42px] rounded-lg bg-white hover:bg-purple-50 text-purple-deep border border-[#D9C2F0] hover:border-purple-deep font-semibold text-xs sm:text-sm transition shadow-xs cursor-pointer flex items-center gap-1.5">
-                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
-                                <span>Edit Profil</span>
-                            </button>
-                        </template>
-                        <template x-if="editMode">
-                            <div class="flex items-center gap-3">
-                                <button type="button" @click="handleCancelEdit()"
-                                        class="px-5 py-2.5 min-h-[42px] rounded-lg bg-white hover:bg-purple-50 text-purple-deep font-semibold border border-[#D9C2F0] text-xs sm:text-sm shadow-xs transition cursor-pointer">
-                                    Batal
-                                </button>
-                                <button type="submit" :disabled="isSubmitting"
-                                        class="inline-flex items-center gap-1.5 px-5 py-2.5 min-h-[42px] rounded-lg bg-purple-deep hover:bg-purple-deep/90 text-white font-semibold text-xs sm:text-sm shadow-xs transition cursor-pointer disabled:opacity-60">
-                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
-                                    <span x-text="isSubmitting ? 'Menyimpan...' : 'Simpan Perubahan'"></span>
-                                </button>
-                            </div>
-                        </template>
                     </div>
                 </form>
             </div>
@@ -433,13 +390,13 @@
             {{-- ============================================================ --}}
             <div x-show="activeTab === 'karyawan'" x-cloak class="space-y-6">
                 <div class="bg-white rounded-2xl border border-[#EDE1FA] shadow-xs overflow-hidden">
-                    <div class="px-6 py-4 bg-white border-b border-[#EDE1FA] flex items-center justify-between">
-                        <h3 class="font-semibold text-purple-deep text-base">Daftar Karyawan &amp; Kandidat</h3>
-                        <span class="text-xs font-medium text-slate-500">{{ $candidates->count() }} Orang</span>
+                    <div class="px-6 py-4 bg-purple-deep/95 text-white border-b border-purple-900/30 flex items-center justify-between">
+                        <h3 class="font-semibold text-white text-base">Daftar Karyawan &amp; Kandidat</h3>
+                        <span class="text-xs font-medium text-white/80">{{ $candidates->count() }} Orang</span>
                     </div>
 
                     @if($candidates->isEmpty())
-                    <div class="py-10 text-center text-slate-400 space-y-2">
+                    <div class="py-10 text-center text-slate-400 space-y-2 bg-white">
                         <svg class="w-10 h-10 mx-auto text-slate-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
                         <p class="text-sm font-medium text-black">Belum ada karyawan atau kandidat yang terdaftar pada layanan psikotes perusahaan ini.</p>
                     </div>
@@ -447,7 +404,7 @@
                     <div class="overflow-x-auto custom-scrollbar">
                         <table class="w-full text-left text-xs font-medium">
                             <thead>
-                                <tr class="bg-purple-deep/95 text-white font-semibold select-none border-b border-purple-900/30">
+                                <tr class="bg-slate-100 text-slate-700 font-semibold select-none border-b border-slate-200">
                                     <th class="text-center px-3 py-3 w-12">No.</th>
                                     <th class="text-left px-4 py-3 whitespace-nowrap">Nama Karyawan / Kandidat</th>
                                     <th class="text-left px-4 py-3 whitespace-nowrap">Posisi Dituju</th>
@@ -483,12 +440,12 @@
             </div>
 
             {{-- ============================================================ --}}
-            {{-- TAB 3: LAYANAN PSIKOTES                                      --}}
+            {{-- TAB 4: LAYANAN PSIKOTES                                      --}}
             {{-- ============================================================ --}}
             <div x-show="activeTab === 'layanan'" x-cloak class="space-y-6">
                 <div class="bg-white rounded-2xl border border-[#EDE1FA] shadow-xs overflow-hidden">
-                    <div class="px-6 py-4 bg-white border-b border-[#EDE1FA] flex items-center justify-between gap-3">
-                        <h3 class="font-semibold text-purple-deep text-base">Rekam Jejak Booking Layanan Psikotes</h3>
+                    <div class="px-6 py-4 bg-purple-deep/95 text-white border-b border-purple-900/30 flex items-center justify-between gap-3">
+                        <h3 class="font-semibold text-white text-base">Rekam Jejak Booking Layanan Psikotes</h3>
                         @if(auth()->user()->isAdmin())
                         <a href="{{ route('psychotest-bookings.create', ['company_id' => $company->id]) }}"
                            class="px-4 py-2 rounded-lg bg-orange hover:bg-orange/90 text-white font-semibold text-xs sm:text-sm transition flex items-center gap-1.5 shadow-xs cursor-pointer shrink-0">
@@ -499,7 +456,7 @@
                     </div>
 
                     @if($bookings->isEmpty())
-                    <div class="py-10 text-center text-slate-400 space-y-2">
+                    <div class="py-10 text-center text-slate-400 space-y-2 bg-white">
                         <svg class="w-10 h-10 mx-auto text-slate-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
                         <p class="text-sm font-medium text-black">Belum ada riwayat layanan psikotes untuk perusahaan ini.</p>
                     </div>
@@ -507,7 +464,7 @@
                     <div class="overflow-x-auto custom-scrollbar">
                         <table class="w-full text-left text-xs font-medium">
                             <thead>
-                                <tr class="bg-purple-deep/95 text-white font-semibold select-none border-b border-purple-900/30">
+                                <tr class="bg-slate-100 text-slate-700 font-semibold select-none border-b border-slate-200">
                                     <th class="text-center px-3 py-3 w-12">No.</th>
                                     <th class="text-left px-4 py-3 whitespace-nowrap">Tanggal Jadwal</th>
                                     <th class="text-left px-4 py-3 whitespace-nowrap">PIC Sesi</th>
@@ -557,23 +514,18 @@
                             </p>
                         @endif
                     </div>
+                    @if(!empty($waDigits))
                     <div class="shrink-0">
-                        @if(!empty($waDigits))
-                            <a href="https://wa.me/{{ $waDigits }}?text={{ urlencode('Halo ' . ($company->pic_name ?: $company->name) . ', kami dari Universitas Ciputra Psychological Service Center (UC PSC).') }}"
-                               target="_blank" rel="noopener noreferrer"
-                               class="px-4 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs sm:text-sm transition shadow-xs flex items-center justify-center gap-2 cursor-pointer">
-                                <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
-                                    <path d="M13.601 2.326A7.85 7.85 0 0 0 7.994 0C3.627 0 .068 3.558.064 7.926c0 1.399.366 2.76 1.057 3.965L0 16l4.204-1.102a7.9 7.9 0 0 0 3.79.965h.004c4.368 0 7.926-3.558 7.93-7.93A7.9 7.9 0 0 0 13.6 2.326zM7.994 14.521a6.6 6.6 0 0 1-3.356-.92l-.24-.144-2.494.654.666-2.433-.156-.251a6.56 6.56 0 0 1-1.007-3.505c0-3.626 2.957-6.584 6.591-6.584a6.56 6.56 0 0 1 4.66 1.931 6.56 6.56 0 0 1 1.928 4.66c-.004 3.639-2.961 6.592-6.592 6.592m3.615-4.934c-.197-.099-1.17-.578-1.353-.646-.182-.065-.315-.099-.445.099-.133.197-.513.646-.627.775-.114.133-.232.148-.43.05-.197-.1-.836-.308-1.592-.985-.59-.525-.985-1.175-1.103-1.372-.114-.198-.011-.304.088-.403.087-.088.197-.232.296-.346.1-.114.133-.198.198-.33.065-.134.034-.248-.015-.347-.05-.099-.445-1.076-.612-1.47-.16-.389-.323-.335-.445-.34-.114-.007-.247-.007-.38-.007a.73.73 0 0 0-.529.247c-.182.198-.691.677-.691 1.654s.71 1.916.81 2.049c.098.133 1.394 2.132 3.383 2.992.47.205.84.326 1.129.418.475.152.904.129 1.246.08.38-.058 1.171-.48 1.338-.943.164-.464.164-.86.114-.943-.049-.084-.182-.133-.38-.232"/>
-                                </svg>
-                                <span>Hubungi WhatsApp</span>
-                            </a>
-                        @else
-                            <button type="button" @click="switchTab('profil'); editMode = true"
-                                    class="px-4 py-2 rounded-lg border border-[#D9C2F0] bg-white hover:bg-purple-50 text-purple-deep font-semibold text-xs transition shadow-xs cursor-pointer">
-                                Lengkapi Nomor PIC
-                            </button>
-                        @endif
+                        <a href="https://wa.me/{{ $waDigits }}?text={{ urlencode('Halo ' . ($company->pic_name ?: $company->name) . ', kami dari Universitas Ciputra Psychological Service Center (UC PSC).') }}"
+                           target="_blank" rel="noopener noreferrer"
+                           class="px-4 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs sm:text-sm transition shadow-xs flex items-center justify-center gap-2 cursor-pointer">
+                            <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+                                <path d="M13.601 2.326A7.85 7.85 0 0 0 7.994 0C3.627 0 .068 3.558.064 7.926c0 1.399.366 2.76 1.057 3.965L0 16l4.204-1.102a7.9 7.9 0 0 0 3.79.965h.004c4.368 0 7.926-3.558 7.93-7.93A7.9 7.9 0 0 0 13.6 2.326zM7.994 14.521a6.6 6.6 0 0 1-3.356-.92l-.24-.144-2.494.654.666-2.433-.156-.251a6.56 6.56 0 0 1-1.007-3.505c0-3.626 2.957-6.584 6.591-6.584a6.56 6.56 0 0 1 4.66 1.931 6.56 6.56 0 0 1 1.928 4.66c-.004 3.639-2.961 6.592-6.592 6.592m3.615-4.934c-.197-.099-1.17-.578-1.353-.646-.182-.065-.315-.099-.445.099-.133.197-.513.646-.627.775-.114.133-.232.148-.43.05-.197-.1-.836-.308-1.592-.985-.59-.525-.985-1.175-1.103-1.372-.114-.198-.011-.304.088-.403.087-.088.197-.232.296-.346.1-.114.133-.198.198-.33.065-.134.034-.248-.015-.347-.05-.099-.445-1.076-.612-1.47-.16-.389-.323-.335-.445-.34-.114-.007-.247-.007-.38-.007a.73.73 0 0 0-.529.247c-.182.198-.691.677-.691 1.654s.71 1.916.81 2.049c.098.133 1.394 2.132 3.383 2.992.47.205.84.326 1.129.418.475.152.904.129 1.246.08.38-.058 1.171-.48 1.338-.943.164-.464.164-.86.114-.943-.049-.084-.182-.133-.38-.232"/>
+                            </svg>
+                            <span>Hubungi WhatsApp</span>
+                        </a>
                     </div>
+                    @endif
                 </div>
 
                 {{-- 2. Hapus Data Perusahaan (Admin Only) --}}
@@ -672,7 +624,7 @@
         document.addEventListener('click', function (e) {
             if (window.isSubmittingForm) return;
             const comp = window.companyDetailComponent;
-            if (!comp || !comp.editMode || !comp.isFormDirty()) return;
+            if (!comp || !comp.isFormDirty()) return;
             const link = e.target.closest('a[href]');
             if (!link) return;
             const href = link.getAttribute('href');

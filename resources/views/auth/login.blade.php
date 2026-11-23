@@ -45,12 +45,9 @@
             <img src="{{ asset('images/logo-ucpsc.png') }}" alt="Logo Resmi UC PSC" class="h-32 sm:h-38 w-auto mx-auto object-contain">
         </div>
 
-        {{-- ===== TRANSLUCENT GLASSMORPHISM CARD CONTAINER (GPU OPTIMIZED) ===== --}}
+        {{-- ===== LOGIN CARD CONTAINER (MODERN CRISP) ===== --}}
         <div class="relative">
-            <div class="relative bg-white/90 rounded-[2.5rem] shadow-[0_30px_70px_rgba(74,35,128,0.15),0_0_0_1px_rgba(255,255,255,0.9)_inset] p-8 sm:p-10 border border-white/80 overflow-hidden">
-                
-                {{-- Specular Top Highlight Edge --}}
-                <div class="absolute top-0 inset-x-12 h-[1.5px] bg-gradient-to-r from-transparent via-white to-transparent pointer-events-none"></div>
+            <div class="relative bg-white/95 rounded-2xl shadow-[0_24px_60px_rgba(74,35,128,0.14)] p-8 sm:p-10 border border-[#EDE1FA] overflow-hidden">
 
                 {{-- Title & Subtitle --}}
                 <div class="text-center mb-7 relative z-10">
@@ -76,7 +73,7 @@
 
                     {{-- Kolom Email --}}
                     <div>
-                        <label for="email" class="block text-xs font-medium text-[#3B2C52] mb-1.5">Email</label>
+                        <label for="email" class="block text-xs font-medium text-slate-500 mb-1.5">Email</label>
                         <div class="relative">
                             <input 
                                 type="email" 
@@ -85,7 +82,7 @@
                                 value="{{ old('email') }}" 
                                 required 
                                 placeholder="Masukkan email di sini"
-                                class="w-full px-4 py-3.5 rounded-xl bg-white/60 hover:bg-white/80 focus:bg-white/95 text-sm text-[#2A1D42] placeholder:text-[#8E7D9E]/40 font-medium border border-white/90 focus:outline-none focus:ring-4 focus:ring-purple-light/20 focus:border-purple-light transition-all shadow-[inset_0_1px_3px_rgba(255,255,255,0.9),0_2px_8px_rgba(74,35,128,0.02)]"
+                                class="w-full px-4 py-3 rounded-lg bg-white text-sm text-black placeholder:text-slate-400 font-medium border border-[#D9C2F0] hover:border-purple-deep/50 focus:outline-none focus:ring-2 focus:ring-purple-deep/20 focus:border-purple-deep transition-all shadow-xs"
                             >
                         </div>
                     </div>
@@ -93,7 +90,7 @@
                     {{-- Kolom Password --}}
                     <div>
                         <div class="flex items-center justify-between mb-1.5">
-                            <label for="password" class="block text-xs font-medium text-[#3B2C52]">Password</label>
+                            <label for="password" class="block text-xs font-medium text-slate-500">Password</label>
                         </div>
                         <div class="relative">
                             <input 
@@ -102,14 +99,14 @@
                                 name="password" 
                                 required
                                 placeholder="Masukkan password di sini"
-                                class="w-full pl-4 pr-12 py-3.5 rounded-xl bg-white/60 hover:bg-white/80 focus:bg-white/95 text-sm text-[#2A1D42] placeholder:text-[#8E7D9E]/40 font-medium border border-white/90 focus:outline-none focus:ring-4 focus:ring-purple-light/20 focus:border-purple-light transition-all shadow-[inset_0_1px_3px_rgba(255,255,255,0.9),0_2px_8px_rgba(74,35,128,0.02)]"
+                                class="w-full pl-4 pr-12 py-3 rounded-lg bg-white text-sm text-black placeholder:text-slate-400 font-medium border border-[#D9C2F0] hover:border-purple-deep/50 focus:outline-none focus:ring-2 focus:ring-purple-deep/20 focus:border-purple-deep transition-all shadow-xs"
                             >
                             {{-- Interactive Password Toggle Button --}}
                             <button 
                                 type="button" 
                                 @click="showPassword = !showPassword"
                                 :aria-label="showPassword ? 'Sembunyikan password' : 'Lihat password'"
-                                class="absolute inset-y-0 right-0 pr-3.5 flex items-center text-[#827299] hover:text-purple-deep transition cursor-pointer rounded-lg p-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-deep"
+                                class="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-purple-deep transition cursor-pointer rounded-lg p-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-deep"
                             >
                                 {{-- Mata Tersilang saat Password Tertutupi --}}
                                 <svg x-show="!showPassword" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
@@ -121,7 +118,7 @@
 
                     {{-- Ingat Saya & Lupa Password --}}
                     <div class="flex items-center justify-between pt-1">
-                        {{-- Custom Styled Frosted Checkbox with Crisp Checkmark --}}
+                        {{-- Custom Styled Checkbox with Crisp Checkmark --}}
                         <label class="flex items-center gap-2.5 cursor-pointer select-none group py-1.5 transition-colors">
                             <div class="relative flex items-center justify-center">
                                 <input 
@@ -131,7 +128,7 @@
                                     class="sr-only"
                                 >
                                 <div 
-                                    :class="remember ? 'border-purple-deep bg-purple-deep shadow-xs' : 'border-purple-200/90 bg-white/70 hover:bg-white'" 
+                                    :class="remember ? 'border-purple-deep bg-purple-deep shadow-xs' : 'border-[#D9C2F0] bg-white hover:border-purple-deep/60'" 
                                     class="w-5 h-5 rounded-md border-2 transition-all flex items-center justify-center"
                                 >
                                     <svg x-show="remember" x-cloak class="w-3.5 h-3.5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
@@ -146,7 +143,7 @@
                         <button 
                             type="button" 
                             @click="showForgotModal = true"
-                            class="text-xs sm:text-sm font-bold text-purple-deep hover:text-orange transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-deep"
+                            class="text-xs sm:text-sm font-semibold text-purple-deep hover:text-orange transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-deep"
                         >
                             Lupa password?
                         </button>
@@ -155,10 +152,8 @@
                     {{-- Tombol Masuk --}}
                     <button 
                         type="submit" 
-                        class="w-full bg-purple-deep hover:bg-purple-deep/90 text-white font-bold py-3.5 px-6 rounded-xl active:scale-[0.98] transition-all duration-200 shadow-[0_12px_28px_rgba(92,62,138,0.28)] hover:shadow-[0_12px_28px_rgba(92,62,138,0.4)] cursor-pointer flex items-center justify-center gap-2 mt-2 focus:outline-none focus-visible:ring-4 focus-visible:ring-purple-light/30 min-h-[48px] relative overflow-hidden"
+                        class="w-full bg-purple-deep hover:bg-purple-deep/90 text-white font-semibold py-3 px-6 rounded-lg active:scale-[0.98] transition-all duration-200 shadow-[0_12px_28px_rgba(92,62,138,0.28)] hover:shadow-[0_12px_28px_rgba(92,62,138,0.4)] cursor-pointer flex items-center justify-center gap-2 mt-2 focus:outline-none focus-visible:ring-4 focus-visible:ring-purple-light/30 min-h-[46px] relative overflow-hidden"
                     >
-                        {{-- Gloss Light Sheen Reflection --}}
-                        <div class="absolute top-0 inset-x-0 h-1/2 bg-gradient-to-b from-white/30 via-white/10 to-transparent pointer-events-none rounded-t-xl"></div>
                         <span class="relative z-10 tracking-wide">Masuk</span>
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="relative z-10"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
                     </button>

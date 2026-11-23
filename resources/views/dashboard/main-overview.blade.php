@@ -40,14 +40,14 @@
 
     {{-- Panel 1: Prioritas KILAT (Opsi A) --}}
     <div class="glass-card rounded-2xl overflow-hidden">
-        <div class="px-6 py-4 bg-white border-b border-[#EDE1FA] flex items-center justify-between">
-            <h3 class="text-base font-bold text-purple-deep">Prioritas KILAT</h3>
-            <a href="{{ route('bookings.psychotest') }}" class="text-xs text-purple-deep hover:underline font-medium">Lihat Semua Psikotes</a>
+        <div class="px-6 py-4 bg-purple-deep/95 text-white border-b border-purple-900/30 flex items-center justify-between">
+            <h3 class="text-base font-bold text-white">Prioritas KILAT</h3>
+            <a href="{{ route('bookings.psychotest') }}" class="text-xs text-white/90 hover:text-white hover:underline font-medium">Lihat Semua Psikotes</a>
         </div>
         <div class="overflow-x-auto custom-scrollbar">
             <table class="w-full text-sm font-medium">
                 <thead>
-                    <tr class="bg-purple-deep/95 text-white font-semibold select-none border-b border-purple-900/30">
+                    <tr class="bg-slate-100 text-slate-700 font-semibold select-none border-b border-slate-200">
                         <th class="px-6 py-3 text-left font-semibold">Kandidat</th>
                         <th class="px-6 py-3 text-left font-semibold">Perusahaan / Klien</th>
                         <th class="px-6 py-3 text-left font-semibold">Psikolog</th>
@@ -86,14 +86,14 @@
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {{-- Panel 2: Pemantauan SLA Laporan Psikolog --}}
         <div class="glass-card rounded-2xl overflow-hidden">
-            <div class="px-6 py-4 bg-white border-b border-[#EDE1FA] flex items-center justify-between">
-                <h3 class="text-base font-bold text-purple-deep">Pemantauan SLA Laporan Psikolog</h3>
-                <span class="text-xs text-slate-500 font-medium">1 klien hadir = 1 hari</span>
+            <div class="px-6 py-4 bg-purple-deep/95 text-white border-b border-purple-900/30 flex items-center justify-between">
+                <h3 class="text-base font-bold text-white">Pemantauan SLA Laporan Psikolog</h3>
+                <span class="text-xs text-white/80 font-medium">1 klien hadir = 1 hari</span>
             </div>
             <div class="overflow-x-auto custom-scrollbar">
                 <table class="w-full text-sm font-medium">
                     <thead>
-                        <tr class="bg-purple-deep/95 text-white font-semibold select-none border-b border-purple-900/30">
+                        <tr class="bg-slate-100 text-slate-700 font-semibold select-none border-b border-slate-200">
                             <th class="px-5 py-3 text-left font-semibold">Kandidat</th>
                             <th class="px-5 py-3 text-left font-semibold">Psikolog</th>
                             <th class="px-5 py-3 text-left font-semibold">Deadline</th>
@@ -119,16 +119,16 @@
         {{-- Panel 3: Antrean Formulir Psikotes Belum Dibooking --}}
         @if(auth()->user()->isAdmin() || auth()->user()->isStaff())
             <div class="glass-card rounded-2xl overflow-hidden">
-                <div class="px-6 py-4 bg-white border-b border-[#EDE1FA] flex items-center justify-between">
-                    <h3 class="text-base font-bold text-purple-deep">Antrean Formulir Belum Dibooking</h3>
+                <div class="px-6 py-4 bg-purple-deep/95 text-white border-b border-purple-900/30 flex items-center justify-between">
+                    <h3 class="text-base font-bold text-white">Antrean Formulir Belum Dibooking</h3>
                     @if(auth()->user()->isAdmin())
-                        <a href="{{ route('psychotest-bookings.create') }}" class="text-xs text-purple-deep hover:underline font-medium">Buat Booking Psikotes</a>
+                        <a href="{{ route('psychotest-bookings.create') }}" class="text-xs text-white/90 hover:text-white hover:underline font-medium">Buat Booking Psikotes</a>
                     @endif
                 </div>
                 <div class="overflow-x-auto custom-scrollbar">
                     <table class="w-full text-sm font-medium">
                         <thead>
-                            <tr class="bg-purple-deep/95 text-white font-semibold select-none border-b border-purple-900/30">
+                            <tr class="bg-slate-100 text-slate-700 font-semibold select-none border-b border-slate-200">
                                 <th class="px-5 py-3 text-left font-semibold">Nama Klien</th>
                                 <th class="px-5 py-3 text-left font-semibold">Jenis Form</th>
                                 <th class="px-5 py-3 text-left font-semibold">Perusahaan</th>
@@ -167,14 +167,14 @@
         {{-- Panel 4: Pengingat Tagihan H-1 & Overtime Konseling --}}
         @if(auth()->user()->isAdmin() || auth()->user()->isStaff() || auth()->user()->isPsikolog())
             <div class="glass-card rounded-2xl overflow-hidden">
-                <div class="px-6 py-4 bg-white border-b border-[#EDE1FA] flex items-center justify-between">
-                    <h3 class="text-base font-bold text-purple-deep">Pengingat Tagihan H-1 &amp; Overtime Konseling</h3>
-                    <a href="{{ route('bookings.counseling') }}" class="text-xs text-purple-deep hover:underline font-medium">Layanan Konseling</a>
+                <div class="px-6 py-4 bg-purple-deep/95 text-white border-b border-purple-900/30 flex items-center justify-between">
+                    <h3 class="text-base font-bold text-white">Pengingat Tagihan H-1 &amp; Overtime Konseling</h3>
+                    <a href="{{ route('bookings.counseling') }}" class="text-xs text-white/90 hover:text-white hover:underline font-medium">Layanan Konseling</a>
                 </div>
                 <div class="overflow-x-auto custom-scrollbar">
                     <table class="w-full text-sm font-medium">
                         <thead>
-                            <tr class="bg-purple-deep/95 text-white font-semibold select-none border-b border-purple-900/30">
+                            <tr class="bg-slate-100 text-slate-700 font-semibold select-none border-b border-slate-200">
                                 <th class="px-5 py-3 text-left font-semibold">Tanggal</th>
                                 <th class="px-5 py-3 text-left font-semibold">Klien</th>
                                 <th class="px-5 py-3 text-left font-semibold">Psikolog</th>
@@ -202,14 +202,14 @@
 
         {{-- Panel 5: Status Sinkronisasi Google Calendar --}}
         <div class="glass-card rounded-2xl overflow-hidden">
-            <div class="px-6 py-4 bg-white border-b border-[#EDE1FA] flex items-center justify-between">
-                <h3 class="text-base font-bold text-purple-deep">Status Sinkronisasi Google Calendar</h3>
-                <a href="{{ route('profile.edit', ['tab' => 'pengaturan']) }}" class="text-xs text-purple-deep hover:underline font-medium">Hubungkan OAuth Saya</a>
+            <div class="px-6 py-4 bg-purple-deep/95 text-white border-b border-purple-900/30 flex items-center justify-between">
+                <h3 class="text-base font-bold text-white">Status Sinkronisasi Google Calendar</h3>
+                <a href="{{ route('profile.edit', ['tab' => 'pengaturan']) }}" class="text-xs text-white/90 hover:text-white hover:underline font-medium">Hubungkan OAuth Saya</a>
             </div>
             <div class="overflow-x-auto custom-scrollbar">
                 <table class="w-full text-sm font-medium">
                     <thead>
-                        <tr class="bg-purple-deep/95 text-white font-semibold select-none border-b border-purple-900/30">
+                        <tr class="bg-slate-100 text-slate-700 font-semibold select-none border-b border-slate-200">
                             <th class="px-5 py-3 text-left font-semibold">Tanggal</th>
                             <th class="px-5 py-3 text-left font-semibold">Layanan</th>
                             <th class="px-5 py-3 text-left font-semibold">Klien / Perusahaan</th>

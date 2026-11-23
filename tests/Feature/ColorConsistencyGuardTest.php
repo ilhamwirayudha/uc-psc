@@ -53,6 +53,8 @@ class ColorConsistencyGuardTest extends TestCase
     {
         $violations = [];
         $checkedTables = 0;
+        $oneHeadTables = 0;
+        $twoHeadTables = 0;
 
         $forbiddenTheadTokens = [
             'bg-slate-50',
@@ -81,17 +83,47 @@ class ColorConsistencyGuardTest extends TestCase
                 $theadAttrs = $match[1][0];
                 $theadInner = $match[2][0];
                 $fullThead = $match[0][0];
-                $line = substr_count(substr($content, 0, $match[0][1]), "\n") + 1;
+                $offset = $match[0][1];
+                $line = substr_count(substr($content, 0, $offset), "\n") + 1;
 
-                // 1. Baris <tr> di dalam <thead> wajib menggunakan bg-purple-deep/95 text-white
-                if (! preg_match('/<tr\b[^>]*class="[^"]*bg-purple-deep\/95[^"]*text-white[^"]*"/i', $theadInner)
-                    && ! preg_match('/<tr\b[^>]*class="[^"]*text-white[^"]*bg-purple-deep\/95[^"]*"/i', $theadInner)) {
-                    $violations[] = "{$relative}:{$line} — <thead> tidak menggunakan <tr class=\"bg-purple-deep/95 text-white ...\">.";
+                // Deteksi apakah tabel ini termasuk pola 2-Head Card (Ungu - Abu-abu - Putih)
+                $isPurpleThead = preg_match('/<tr\b[^>]*class="[^"]*bg-purple-deep\/95[^"]*text-white[^"]*"/i', $theadInner)
+                    || preg_match('/<tr\b[^>]*class="[^"]*text-white[^"]*bg-purple-deep\/95[^"]*"/i', $theadInner);
+                $isGrayThead = preg_match('/<tr\b[^>]*class="[^"]*bg-slate-100[^"]*text-slate-700[^"]*"/i', $theadInner)
+                    || preg_match('/<tr\b[^>]*class="[^"]*text-slate-700[^"]*bg-slate-100[^"]*"/i', $theadInner);
+
+                // Cek konteks sebelum <thead> (maksimal 3500 karakter sebelum <thead>, setelah </table> sebelumnya jika ada)
+                $lookbackStart = max(0, $offset - 3500);
+                $preceding = substr($content, $lookbackStart, $offset - $lookbackStart);
+                $lastTableClose = strripos($preceding, '</table>');
+                if ($lastTableClose !== false) {
+                    $preceding = substr($preceding, $lastTableClose + 8);
+                }
+                $hasPurpleCardHeader = (bool) preg_match('/<div\b[^>]*class="[^"]*bg-purple-deep\/95[^"]*text-white[^"]*"/i', $preceding);
+
+                // 1. Validasi skema warna 1-Head (Ungu -> Putih) vs 2-Head (Ungu -> Abu-abu -> Putih)
+                if ($isGrayThead) {
+                    $twoHeadTables++;
+                    if (! $hasPurpleCardHeader) {
+                        $violations[] = "{$relative}:{$line} — <thead> abu-abu (`bg-slate-100 text-slate-700`) hanya boleh digunakan pada tabel 2-head yang memiliki card title bar ungu (`bg-purple-deep/95 text-white`).";
+                    }
+                } elseif ($isPurpleThead) {
+                    $oneHeadTables++;
+                    if ($hasPurpleCardHeader && ! str_contains($preceding, 'handleTabClick(')) {
+                        $violations[] = "{$relative}:{$line} — Tabel 2-head dengan card title bar ungu wajib memakai <thead> abu-abu (`bg-slate-100 text-slate-700`), bukan ungu ganda.";
+                    }
+                } else {
+                    $violations[] = "{$relative}:{$line} — <thead> wajib memakai <tr class=\"bg-purple-deep/95 text-white ...\"> (tabel 1-head) atau <tr class=\"bg-slate-100 text-slate-700 ...\"> (tabel 2-head).";
                 }
 
-                // 2. Sticky <thead> wajib memakai bg-white agar baris tidak tembus saat di-scroll
-                if (str_contains($theadAttrs, 'sticky') && ! str_contains($theadAttrs, 'bg-white')) {
-                    $violations[] = "{$relative}:{$line} — Sticky <thead> wajib menyertakan bg-white agar tidak transparan saat di-scroll.";
+                // 2. Sticky <thead> wajib memiliki alas solid (bg-white untuk 1-head ungu, atau bg-slate-100 untuk 2-head abu-abu)
+                if (str_contains($theadAttrs, 'sticky')) {
+                    if ($isPurpleThead && ! str_contains($theadAttrs, 'bg-white')) {
+                        $violations[] = "{$relative}:{$line} — Sticky <thead> ungu wajib menyertakan bg-white agar tidak transparan saat di-scroll.";
+                    }
+                    if ($isGrayThead && ! str_contains($theadAttrs, 'bg-slate-100')) {
+                        $violations[] = "{$relative}:{$line} — Sticky <thead> abu-abu wajib menyertakan bg-slate-100 agar tidak transparan saat di-scroll.";
+                    }
                 }
 
                 // 3. Tidak boleh ada warna background non-standar di dalam <thead>
@@ -104,6 +136,8 @@ class ColorConsistencyGuardTest extends TestCase
         }
 
         $this->assertGreaterThan(20, $checkedTables, 'Guard harus memeriksa seluruh tabel internal.');
+        $this->assertGreaterThan(0, $oneHeadTables, 'Guard harus memverifikasi tabel 1-head (Ungu -> Putih).');
+        $this->assertGreaterThan(0, $twoHeadTables, 'Guard harus memverifikasi tabel 2-head (Ungu -> Abu-abu -> Putih).');
         $this->assertSame([], $violations, "Pelanggaran warna header tabel terdeteksi:\n- " . implode("\n- ", $violations));
     }
 
@@ -150,5 +184,60 @@ class ColorConsistencyGuardTest extends TestCase
         }
 
         $this->assertSame([], $violations, "Header kartu/modal dengan ungu solid terdeteksi:\n- " . implode("\n- ", $violations));
+    }
+
+    public function test_global_select_dropdown_styling_is_locked_and_consistent(): void
+    {
+        $css = file_get_contents(resource_path('css/app.css'));
+        $this->assertNotFalse($css, 'resources/css/app.css wajib dapat dibaca.');
+
+        // 1. Aturan CSS global <select> wajib tetap terkunci di resources/css/app.css
+        $this->assertStringContainsString('select:not([multiple]):not([size])', $css, 'Rule CSS global dropdown <select> hilang dari resources/css/app.css.');
+        $this->assertStringContainsString('appearance: none;', $css, 'Rule `appearance: none;` pada <select> wajib ada agar indentasi & chevron native tidak merusak keseimbangan.');
+        $this->assertStringContainsString('background-position: right 0.875rem center;', $css, 'Posisi chevron dropdown wajib `right 0.875rem center` (simetris dengan padding kiri px-3.5).');
+        $this->assertStringContainsString('padding-right: 2.5rem !important;', $css, 'Padding kanan dropdown wajib `2.5rem !important` agar teks tidak menabrak chevron.');
+        $this->assertStringContainsString('text-indent: 0;', $css, 'Rule `text-indent: 0;` wajib ada agar teks dropdown rata kiri sejajar dengan <input>.');
+
+        // 2. Class .glass-input tidak boleh memakai shorthand `background:` yang menimpa background-image chevron
+        if (preg_match('/\.glass-input\s*\{([^}]*)\}/s', $css, $glassMatch)) {
+            $this->assertDoesNotMatchRegularExpression('/(?<![a-z-])background\s*:/i', $glassMatch[1], '.glass-input wajib memakai `background-color:`, bukan shorthand `background:`, agar ikon chevron <select> tidak terhapus.');
+        }
+
+        // 3. Tidak boleh ada tag <select> di Blade (internal maupun publik) yang merusak chevron global
+        $violations = [];
+        $viewsRoot = resource_path('views');
+        $iterator = new RecursiveIteratorIterator(
+            new RecursiveDirectoryIterator($viewsRoot, RecursiveDirectoryIterator::SKIP_DOTS)
+        );
+
+        foreach ($iterator as $file) {
+            if (! $file->isFile() || ! str_ends_with($file->getFilename(), '.blade.php')) {
+                continue;
+            }
+            $relative = str_replace('\\', '/', substr($file->getPathname(), strlen($viewsRoot) + 1));
+            if (str_starts_with($relative, 'vendor/')) {
+                continue;
+            }
+            $content = file_get_contents($file->getPathname());
+            if ($content === false) {
+                continue;
+            }
+
+            if (preg_match_all('/<select\b([^>]*)>/is', $content, $matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE)) {
+                foreach ($matches as $match) {
+                    $attrs = $match[1][0];
+                    $line = substr_count(substr($content, 0, $match[0][1]), "\n") + 1;
+
+                    if (preg_match('/\bappearance-auto\b/i', $attrs)) {
+                        $violations[] = "{$relative}:{$line} — <select> dilarang memakai `appearance-auto` karena memunculkan ulang chevron native yang mepet kanan.";
+                    }
+                    if (preg_match('/\bbg-none\b/i', $attrs)) {
+                        $violations[] = "{$relative}:{$line} — <select> dilarang memakai `bg-none` karena menghapus ikon chevron global.";
+                    }
+                }
+            }
+        }
+
+        $this->assertSame([], $violations, "Pelanggaran standar desain dropdown <select> terdeteksi:\n- " . implode("\n- ", $violations));
     }
 }

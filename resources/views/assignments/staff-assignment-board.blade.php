@@ -44,15 +44,15 @@
 
     {{-- TAB 1: PSIKOLOG --}}
     <div x-show="activeTab === 'psikolog'" class="glass-card rounded-2xl overflow-hidden">
-        <div class="px-6 py-4 bg-white border-b border-[#EDE1FA] flex items-center justify-between">
-            <h3 class="text-base font-bold text-purple-deep">Daftar Beban Tugas Psikolog (Konseling &amp; Psikotes)</h3>
-            <span class="text-xs text-slate-500 font-medium">Klik baris untuk melihat rincian tugas dan mengalihkan petugas</span>
+        <div class="px-6 py-4 bg-purple-deep/95 text-white border-b border-purple-900/30 flex items-center justify-between">
+            <h3 class="text-base font-bold text-white">Daftar Beban Tugas Psikolog (Konseling &amp; Psikotes)</h3>
+            <span class="text-xs text-white/80 font-medium">Klik baris untuk melihat rincian tugas dan mengalihkan petugas</span>
         </div>
 
         <div class="overflow-x-auto custom-scrollbar">
             <table class="w-full text-sm font-medium">
                 <thead>
-                    <tr class="bg-purple-deep/95 text-white font-semibold select-none border-b border-purple-900/30">
+                    <tr class="bg-slate-100 text-slate-700 font-semibold select-none border-b border-slate-200">
                         <th class="px-6 py-3.5 text-left font-semibold">Nama Psikolog</th>
                         <th class="px-6 py-3.5 text-left font-semibold">Konseling Aktif</th>
                         <th class="px-6 py-3.5 text-left font-semibold">Kandidat Psikotes Aktif</th>
@@ -143,15 +143,15 @@
 
     {{-- TAB 2: STAFF --}}
     <div x-show="activeTab === 'staff'" x-cloak class="glass-card rounded-2xl overflow-hidden">
-        <div class="px-6 py-4 bg-white border-b border-[#EDE1FA] flex items-center justify-between">
-            <h3 class="text-base font-bold text-purple-deep">Daftar Beban Tugas Staff (Tester, Skorer, Editor)</h3>
-            <span class="text-xs text-slate-500 font-medium">Klik baris untuk melihat rincian tugas dan mengalihkan staff</span>
+        <div class="px-6 py-4 bg-purple-deep/95 text-white border-b border-purple-900/30 flex items-center justify-between">
+            <h3 class="text-base font-bold text-white">Daftar Beban Tugas Staff (Tester, Skorer, Editor)</h3>
+            <span class="text-xs text-white/80 font-medium">Klik baris untuk melihat rincian tugas dan mengalihkan staff</span>
         </div>
 
         <div class="overflow-x-auto custom-scrollbar">
             <table class="w-full text-sm font-medium">
                 <thead>
-                    <tr class="bg-purple-deep/95 text-white font-semibold select-none border-b border-purple-900/30">
+                    <tr class="bg-slate-100 text-slate-700 font-semibold select-none border-b border-slate-200">
                         <th class="px-6 py-3.5 text-left font-semibold">Nama Staff</th>
                         <th class="px-6 py-3.5 text-left font-semibold">Tugas Batch (Tester / Skorer)</th>
                         <th class="px-6 py-3.5 text-left font-semibold">Tugas Editor (Kandidat)</th>

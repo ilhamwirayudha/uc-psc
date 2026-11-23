@@ -39,7 +39,7 @@ class PsychotestBookingController extends Controller
 
         $companies = Company::where('is_active', true)->orderBy('name')->get();
         $unbookedForms = ClientForm::with('client')
-            ->whereIn('form_type', ['industri', 'non_industri'])
+            ->whereIn('form_type', ['industri', 'non_industri', 'biography_en'])
             ->where(function ($q) {
                 $q->where('booking_status', 'belum_dibooking')
                     ->orWhereNull('booking_id');

@@ -2413,9 +2413,9 @@ function clientProfileDetail() {
         {{-- Bagian A: Tabel Formulir Pendaftaran Konseling --}}
 
         <div class="bg-white rounded-2xl border border-[#EDE1FA] shadow-xs overflow-hidden">
-            <div class="px-6 py-4 bg-white border-b border-[#EDE1FA] flex items-center justify-between">
+            <div class="px-6 py-4 bg-purple-deep/95 text-white border-b border-purple-900/30 flex items-center justify-between">
                 <div>
-                    <h3 class="font-semibold text-purple-deep text-base">Rekam Jejak Formulir Masuk</h3>
+                    <h3 class="font-semibold text-white text-base">Rekam Jejak Formulir Masuk</h3>
                 </div>
                 @can('create', \App\Models\Client::class)
                 <a href="{{ route('clients.create', ['client_id' => $client->id, 'jenis' => 'individu', 'form_type' => 'dewasa']) }}"
@@ -2435,14 +2435,14 @@ function clientProfileDetail() {
             <div class="overflow-x-auto">
                 <table class="w-full text-left text-sm font-medium">
                     <thead class="text-xs select-none">
-                        <tr class="bg-purple-deep/95 text-white font-semibold border-b border-purple-900/30">
+                        <tr class="bg-slate-100 text-slate-700 font-semibold border-b border-slate-200">
                             {{-- Filter Kolom ID --}}
                             <th class="py-3 px-4 font-semibold">
                                 <button type="button" @click="toggleCounselingSort('ticket')"
-                                        class="inline-flex items-center gap-1.5 hover:text-white/90 group transition cursor-pointer select-none">
+                                        class="inline-flex items-center gap-1.5 hover:text-purple-deep group transition cursor-pointer select-none">
                                     <span>ID</span>
                                     <span class="inline-flex items-center justify-center w-5 h-5 rounded-md transition"
-                                          :class="counselingSortCol === 'ticket' ? 'bg-purple-100 text-purple-deep font-bold' : 'text-slate-400 group-hover:text-white/90'">
+                                          :class="counselingSortCol === 'ticket' ? 'bg-purple-deep/10 text-purple-deep font-bold' : 'text-slate-400 group-hover:text-purple-deep'">
                                         <template x-if="counselingSortCol === 'ticket' && counselingSortDir === 'asc'">
                                             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
                                         </template>
@@ -2459,10 +2459,10 @@ function clientProfileDetail() {
                             {{-- Filter Kolom Kategori Formulir --}}
                             <th class="py-3 px-4 font-semibold">
                                 <button type="button" @click="toggleCounselingSort('form_category')"
-                                        class="inline-flex items-center gap-1.5 hover:text-white/90 group transition cursor-pointer select-none">
+                                        class="inline-flex items-center gap-1.5 hover:text-purple-deep group transition cursor-pointer select-none">
                                     <span>Kategori</span>
                                     <span class="inline-flex items-center justify-center w-5 h-5 rounded-md transition"
-                                          :class="counselingSortCol === 'form_category' ? 'bg-purple-100 text-purple-deep font-bold' : 'text-slate-400 group-hover:text-white/90'">
+                                          :class="counselingSortCol === 'form_category' ? 'bg-purple-deep/10 text-purple-deep font-bold' : 'text-slate-400 group-hover:text-purple-deep'">
                                         <template x-if="counselingSortCol === 'form_category' && counselingSortDir === 'asc'">
                                             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
                                         </template>
@@ -2479,10 +2479,10 @@ function clientProfileDetail() {
                             {{-- Filter Kolom Jenis Formulir --}}
                             <th class="py-3 px-4 font-semibold">
                                 <button type="button" @click="toggleCounselingSort('form_type')"
-                                        class="inline-flex items-center gap-1.5 hover:text-white/90 group transition cursor-pointer select-none">
+                                        class="inline-flex items-center gap-1.5 hover:text-purple-deep group transition cursor-pointer select-none">
                                     <span>Jenis Formulir</span>
                                     <span class="inline-flex items-center justify-center w-5 h-5 rounded-md transition"
-                                          :class="counselingSortCol === 'form_type' ? 'bg-purple-100 text-purple-deep font-bold' : 'text-slate-400 group-hover:text-white/90'">
+                                          :class="counselingSortCol === 'form_type' ? 'bg-purple-deep/10 text-purple-deep font-bold' : 'text-slate-400 group-hover:text-purple-deep'">
                                         <template x-if="counselingSortCol === 'form_type' && counselingSortDir === 'asc'">
                                             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
                                         </template>
@@ -2499,10 +2499,10 @@ function clientProfileDetail() {
                             {{-- Filter Kolom Tanggal & Waktu Formulir Masuk --}}
                             <th class="py-3 px-4 font-semibold">
                                 <button type="button" @click="toggleCounselingSort('created_at')"
-                                        class="inline-flex items-center gap-1.5 hover:text-white/90 group transition cursor-pointer select-none">
+                                        class="inline-flex items-center gap-1.5 hover:text-purple-deep group transition cursor-pointer select-none">
                                     <span>Tanggal</span>
                                     <span class="inline-flex items-center justify-center w-5 h-5 rounded-md transition"
-                                          :class="counselingSortCol === 'created_at' ? 'bg-purple-100 text-purple-deep font-bold' : 'text-slate-400 group-hover:text-white/90'">
+                                          :class="counselingSortCol === 'created_at' ? 'bg-purple-deep/10 text-purple-deep font-bold' : 'text-slate-400 group-hover:text-purple-deep'">
                                         <template x-if="counselingSortCol === 'created_at' && counselingSortDir === 'asc'">
                                             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
                                         </template>
@@ -2520,10 +2520,10 @@ function clientProfileDetail() {
                             {{-- Filter Kolom Media Konseling --}}
                             <th class="py-3 px-4 font-semibold">
                                 <button type="button" @click="toggleCounselingSort('media_konseling')"
-                                        class="inline-flex items-center gap-1.5 hover:text-white/90 group transition cursor-pointer select-none">
+                                        class="inline-flex items-center gap-1.5 hover:text-purple-deep group transition cursor-pointer select-none">
                                     <span>Media Konseling</span>
                                     <span class="inline-flex items-center justify-center w-5 h-5 rounded-md transition"
-                                          :class="counselingSortCol === 'media_konseling' ? 'bg-purple-100 text-purple-deep font-bold' : 'text-slate-400 group-hover:text-white/90'">
+                                          :class="counselingSortCol === 'media_konseling' ? 'bg-purple-deep/10 text-purple-deep font-bold' : 'text-slate-400 group-hover:text-purple-deep'">
                                         <template x-if="counselingSortCol === 'media_konseling' && counselingSortDir === 'asc'">
                                             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
                                         </template>
@@ -2557,9 +2557,9 @@ function clientProfileDetail() {
 
         {{-- Bagian B: Tabel Data Booking Layanan Konseling --}}
         <div class="bg-white rounded-2xl border border-[#EDE1FA] shadow-xs overflow-hidden">
-            <div class="px-6 py-4 bg-white border-b border-[#EDE1FA] flex items-center justify-between">
+            <div class="px-6 py-4 bg-purple-deep/95 text-white border-b border-purple-900/30 flex items-center justify-between">
                 <div>
-                    <h3 class="font-semibold text-purple-deep text-base">Rekam Jejak Booking Layanan</h3>
+                    <h3 class="font-semibold text-white text-base">Rekam Jejak Booking Layanan</h3>
                 </div>
                 @if(auth()->user()->isAdmin())
                 <button type="button"
@@ -2581,13 +2581,13 @@ function clientProfileDetail() {
                 <div class="overflow-x-auto">
                     <table class="w-full text-left text-sm font-medium">
                         <thead class="text-xs select-none">
-                            <tr class="bg-purple-deep/95 text-white font-semibold border-b border-purple-900/30">
+                            <tr class="bg-slate-100 text-slate-700 font-semibold border-b border-slate-200">
                                 <th class="py-3 px-4 font-semibold">
                                     <button type="button" @click="toggleCounselingBookingSort('id')"
-                                            class="inline-flex items-center gap-1.5 hover:text-white/90 group transition cursor-pointer select-none">
+                                            class="inline-flex items-center gap-1.5 hover:text-purple-deep group transition cursor-pointer select-none">
                                         <span>ID</span>
                                         <span class="inline-flex items-center justify-center w-5 h-5 rounded-md transition"
-                                              :class="counselingBookingSortCol === 'id' ? 'bg-purple-100 text-purple-deep font-bold' : 'text-slate-400 group-hover:text-white/90'">
+                                              :class="counselingBookingSortCol === 'id' ? 'bg-purple-deep/10 text-purple-deep font-bold' : 'text-slate-400 group-hover:text-purple-deep'">
                                             <template x-if="counselingBookingSortCol === 'id' && counselingBookingSortDir === 'asc'">
                                                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
                                             </template>
@@ -2602,10 +2602,10 @@ function clientProfileDetail() {
                                 </th>
                                 <th class="py-3 px-4 font-semibold">
                                     <button type="button" @click="toggleCounselingBookingSort('layanan_name')"
-                                            class="inline-flex items-center gap-1.5 hover:text-white/90 group transition cursor-pointer select-none">
+                                            class="inline-flex items-center gap-1.5 hover:text-purple-deep group transition cursor-pointer select-none">
                                         <span>Layanan</span>
                                         <span class="inline-flex items-center justify-center w-5 h-5 rounded-md transition"
-                                              :class="counselingBookingSortCol === 'layanan_name' ? 'bg-purple-100 text-purple-deep font-bold' : 'text-slate-400 group-hover:text-white/90'">
+                                              :class="counselingBookingSortCol === 'layanan_name' ? 'bg-purple-deep/10 text-purple-deep font-bold' : 'text-slate-400 group-hover:text-purple-deep'">
                                             <template x-if="counselingBookingSortCol === 'layanan_name' && counselingBookingSortDir === 'asc'">
                                                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
                                             </template>
@@ -2620,10 +2620,10 @@ function clientProfileDetail() {
                                 </th>
                                 <th class="py-3 px-4 font-semibold">
                                     <button type="button" @click="toggleCounselingBookingSort('counseling_jenis')"
-                                            class="inline-flex items-center gap-1.5 hover:text-white/90 group transition cursor-pointer select-none">
+                                            class="inline-flex items-center gap-1.5 hover:text-purple-deep group transition cursor-pointer select-none">
                                         <span>Jenis</span>
                                         <span class="inline-flex items-center justify-center w-5 h-5 rounded-md transition"
-                                              :class="counselingBookingSortCol === 'counseling_jenis' ? 'bg-purple-100 text-purple-deep font-bold' : 'text-slate-400 group-hover:text-white/90'">
+                                              :class="counselingBookingSortCol === 'counseling_jenis' ? 'bg-purple-deep/10 text-purple-deep font-bold' : 'text-slate-400 group-hover:text-purple-deep'">
                                             <template x-if="counselingBookingSortCol === 'counseling_jenis' && counselingBookingSortDir === 'asc'">
                                                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
                                             </template>
@@ -2638,10 +2638,10 @@ function clientProfileDetail() {
                                 </th>
                                 <th class="py-3 px-4 font-semibold">
                                     <button type="button" @click="toggleCounselingBookingSort('counseling_metode')"
-                                            class="inline-flex items-center gap-1.5 hover:text-white/90 group transition cursor-pointer select-none">
+                                            class="inline-flex items-center gap-1.5 hover:text-purple-deep group transition cursor-pointer select-none">
                                         <span>Metode</span>
                                         <span class="inline-flex items-center justify-center w-5 h-5 rounded-md transition"
-                                              :class="counselingBookingSortCol === 'counseling_metode' ? 'bg-purple-100 text-purple-deep font-bold' : 'text-slate-400 group-hover:text-white/90'">
+                                              :class="counselingBookingSortCol === 'counseling_metode' ? 'bg-purple-deep/10 text-purple-deep font-bold' : 'text-slate-400 group-hover:text-purple-deep'">
                                             <template x-if="counselingBookingSortCol === 'counseling_metode' && counselingBookingSortDir === 'asc'">
                                                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
                                             </template>
@@ -2656,10 +2656,10 @@ function clientProfileDetail() {
                                 </th>
                                 <th class="py-3 px-4 font-semibold">
                                     <button type="button" @click="toggleCounselingBookingSort('counseling_klien')"
-                                            class="inline-flex items-center gap-1.5 hover:text-white/90 group transition cursor-pointer select-none">
+                                            class="inline-flex items-center gap-1.5 hover:text-purple-deep group transition cursor-pointer select-none">
                                         <span>Klien</span>
                                         <span class="inline-flex items-center justify-center w-5 h-5 rounded-md transition"
-                                              :class="counselingBookingSortCol === 'counseling_klien' ? 'bg-purple-100 text-purple-deep font-bold' : 'text-slate-400 group-hover:text-white/90'">
+                                              :class="counselingBookingSortCol === 'counseling_klien' ? 'bg-purple-deep/10 text-purple-deep font-bold' : 'text-slate-400 group-hover:text-purple-deep'">
                                             <template x-if="counselingBookingSortCol === 'counseling_klien' && counselingBookingSortDir === 'asc'">
                                                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
                                             </template>
@@ -2674,10 +2674,10 @@ function clientProfileDetail() {
                                 </th>
                                 <th class="py-3 px-4 font-semibold">
                                     <button type="button" @click="toggleCounselingBookingSort('counseling_kategori')"
-                                            class="inline-flex items-center gap-1.5 hover:text-white/90 group transition cursor-pointer select-none">
+                                            class="inline-flex items-center gap-1.5 hover:text-purple-deep group transition cursor-pointer select-none">
                                         <span>Kategori</span>
                                         <span class="inline-flex items-center justify-center w-5 h-5 rounded-md transition"
-                                              :class="counselingBookingSortCol === 'counseling_kategori' ? 'bg-purple-100 text-purple-deep font-bold' : 'text-slate-400 group-hover:text-white/90'">
+                                              :class="counselingBookingSortCol === 'counseling_kategori' ? 'bg-purple-deep/10 text-purple-deep font-bold' : 'text-slate-400 group-hover:text-purple-deep'">
                                             <template x-if="counselingBookingSortCol === 'counseling_kategori' && counselingBookingSortDir === 'asc'">
                                                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
                                             </template>
@@ -2692,10 +2692,10 @@ function clientProfileDetail() {
                                 </th>
                                 <th class="py-3 px-4 font-semibold">
                                     <button type="button" @click="toggleCounselingBookingSort('schedule')"
-                                            class="inline-flex items-center gap-1.5 hover:text-white/90 group transition cursor-pointer select-none">
+                                            class="inline-flex items-center gap-1.5 hover:text-purple-deep group transition cursor-pointer select-none">
                                         <span>Jadwal Konseling</span>
                                         <span class="inline-flex items-center justify-center w-5 h-5 rounded-md transition"
-                                              :class="counselingBookingSortCol === 'schedule' ? 'bg-purple-100 text-purple-deep font-bold' : 'text-slate-400 group-hover:text-white/90'">
+                                              :class="counselingBookingSortCol === 'schedule' ? 'bg-purple-deep/10 text-purple-deep font-bold' : 'text-slate-400 group-hover:text-purple-deep'">
                                             <template x-if="counselingBookingSortCol === 'schedule' && counselingBookingSortDir === 'asc'">
                                                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
                                             </template>
@@ -2710,10 +2710,10 @@ function clientProfileDetail() {
                                 </th>
                                 <th class="py-3 px-4 font-semibold">
                                     <button type="button" @click="toggleCounselingBookingSort('counselor_name')"
-                                            class="inline-flex items-center gap-1.5 hover:text-white/90 group transition cursor-pointer select-none">
+                                            class="inline-flex items-center gap-1.5 hover:text-purple-deep group transition cursor-pointer select-none">
                                         <span>Psikolog</span>
                                         <span class="inline-flex items-center justify-center w-5 h-5 rounded-md transition"
-                                              :class="counselingBookingSortCol === 'counselor_name' ? 'bg-purple-100 text-purple-deep font-bold' : 'text-slate-400 group-hover:text-white/90'">
+                                              :class="counselingBookingSortCol === 'counselor_name' ? 'bg-purple-deep/10 text-purple-deep font-bold' : 'text-slate-400 group-hover:text-purple-deep'">
                                             <template x-if="counselingBookingSortCol === 'counselor_name' && counselingBookingSortDir === 'asc'">
                                                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
                                             </template>
@@ -2728,10 +2728,10 @@ function clientProfileDetail() {
                                 </th>
                                 <th class="py-3 px-4 font-semibold">
                                     <button type="button" @click="toggleCounselingBookingSort('duration_formatted')"
-                                            class="inline-flex items-center gap-1.5 hover:text-white/90 group transition cursor-pointer select-none">
+                                            class="inline-flex items-center gap-1.5 hover:text-purple-deep group transition cursor-pointer select-none">
                                         <span>Durasi</span>
                                         <span class="inline-flex items-center justify-center w-5 h-5 rounded-md transition"
-                                              :class="counselingBookingSortCol === 'duration_formatted' ? 'bg-purple-100 text-purple-deep font-bold' : 'text-slate-400 group-hover:text-white/90'">
+                                              :class="counselingBookingSortCol === 'duration_formatted' ? 'bg-purple-deep/10 text-purple-deep font-bold' : 'text-slate-400 group-hover:text-purple-deep'">
                                             <template x-if="counselingBookingSortCol === 'duration_formatted' && counselingBookingSortDir === 'asc'">
                                                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
                                             </template>
@@ -2746,10 +2746,10 @@ function clientProfileDetail() {
                                 </th>
                                 <th class="py-3 px-4 font-semibold">
                                     <button type="button" @click="toggleCounselingBookingSort('overtime_label')"
-                                            class="inline-flex items-center gap-1.5 hover:text-white/90 group transition cursor-pointer select-none">
+                                            class="inline-flex items-center gap-1.5 hover:text-purple-deep group transition cursor-pointer select-none">
                                         <span>Overtime</span>
                                         <span class="inline-flex items-center justify-center w-5 h-5 rounded-md transition"
-                                              :class="counselingBookingSortCol === 'overtime_label' ? 'bg-purple-100 text-purple-deep font-bold' : 'text-slate-400 group-hover:text-white/90'">
+                                              :class="counselingBookingSortCol === 'overtime_label' ? 'bg-purple-deep/10 text-purple-deep font-bold' : 'text-slate-400 group-hover:text-purple-deep'">
                                             <template x-if="counselingBookingSortCol === 'overtime_label' && counselingBookingSortDir === 'asc'">
                                                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
                                             </template>
@@ -2764,10 +2764,10 @@ function clientProfileDetail() {
                                 </th>
                                 <th class="py-3 px-4 font-semibold">
                                     <button type="button" @click="toggleCounselingBookingSort('payment_label')"
-                                            class="inline-flex items-center gap-1.5 hover:text-white/90 group transition cursor-pointer select-none">
+                                            class="inline-flex items-center gap-1.5 hover:text-purple-deep group transition cursor-pointer select-none">
                                         <span>Pembayaran</span>
                                         <span class="inline-flex items-center justify-center w-5 h-5 rounded-md transition"
-                                              :class="counselingBookingSortCol === 'payment_label' ? 'bg-purple-100 text-purple-deep font-bold' : 'text-slate-400 group-hover:text-white/90'">
+                                              :class="counselingBookingSortCol === 'payment_label' ? 'bg-purple-deep/10 text-purple-deep font-bold' : 'text-slate-400 group-hover:text-purple-deep'">
                                             <template x-if="counselingBookingSortCol === 'payment_label' && counselingBookingSortDir === 'asc'">
                                                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
                                             </template>
@@ -2782,10 +2782,10 @@ function clientProfileDetail() {
                                 </th>
                                 <th class="py-3 px-4 font-semibold">
                                     <button type="button" @click="toggleCounselingBookingSort('status_label')"
-                                            class="inline-flex items-center gap-1.5 hover:text-white/90 group transition cursor-pointer select-none">
+                                            class="inline-flex items-center gap-1.5 hover:text-purple-deep group transition cursor-pointer select-none">
                                         <span>Status Layanan</span>
                                         <span class="inline-flex items-center justify-center w-5 h-5 rounded-md transition"
-                                              :class="counselingBookingSortCol === 'status_label' ? 'bg-purple-100 text-purple-deep font-bold' : 'text-slate-400 group-hover:text-white/90'">
+                                              :class="counselingBookingSortCol === 'status_label' ? 'bg-purple-deep/10 text-purple-deep font-bold' : 'text-slate-400 group-hover:text-purple-deep'">
                                             <template x-if="counselingBookingSortCol === 'status_label' && counselingBookingSortDir === 'asc'">
                                                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
                                             </template>
@@ -2835,9 +2835,9 @@ function clientProfileDetail() {
         {{-- Bagian A: Tabel Formulir Pendaftaran / Asesmen Psikotes Masuk --}}
 
         <div class="bg-white rounded-2xl border border-[#EDE1FA] shadow-xs overflow-hidden">
-            <div class="px-6 py-4 bg-white border-b border-[#EDE1FA] flex items-center justify-between">
+            <div class="px-6 py-4 bg-purple-deep/95 text-white border-b border-purple-900/30 flex items-center justify-between">
                 <div>
-                    <h3 class="font-semibold text-purple-deep text-base">Rekam Jejak Formulir Masuk</h3>
+                    <h3 class="font-semibold text-white text-base">Rekam Jejak Formulir Masuk</h3>
                 </div>
                 @can('create', \App\Models\Client::class)
                 <a href="{{ route('clients.create', ['client_id' => $client->id, 'jenis' => $isIndustri ? 'industri' : 'individu', 'form_type' => $isIndustri ? 'industri' : 'non_industri']) }}"
@@ -2857,14 +2857,14 @@ function clientProfileDetail() {
             <div class="overflow-x-auto">
                 <table class="w-full text-left text-sm font-medium">
                     <thead class="text-xs select-none">
-                        <tr class="bg-purple-deep/95 text-white font-semibold border-b border-purple-900/30">
+                        <tr class="bg-slate-100 text-slate-700 font-semibold border-b border-slate-200">
                             {{-- Filter Kolom ID --}}
                             <th class="py-3 px-4 font-semibold">
                                 <button type="button" @click="togglePsychotestSort('ticket')"
-                                        class="inline-flex items-center gap-1.5 hover:text-white/90 group transition cursor-pointer select-none">
+                                        class="inline-flex items-center gap-1.5 hover:text-purple-deep group transition cursor-pointer select-none">
                                     <span>ID</span>
                                     <span class="inline-flex items-center justify-center w-5 h-5 rounded-md transition"
-                                          :class="psychotestSortCol === 'ticket' ? 'bg-purple-100 text-purple-deep font-bold' : 'text-slate-400 group-hover:text-white/90'">
+                                          :class="psychotestSortCol === 'ticket' ? 'bg-purple-deep/10 text-purple-deep font-bold' : 'text-slate-400 group-hover:text-purple-deep'">
                                         <template x-if="psychotestSortCol === 'ticket' && psychotestSortDir === 'asc'">
                                             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
                                         </template>
@@ -2881,10 +2881,10 @@ function clientProfileDetail() {
                             {{-- Filter Kolom Kategori Formulir --}}
                             <th class="py-3 px-4 font-semibold">
                                 <button type="button" @click="togglePsychotestSort('form_category')"
-                                        class="inline-flex items-center gap-1.5 hover:text-white/90 group transition cursor-pointer select-none">
+                                        class="inline-flex items-center gap-1.5 hover:text-purple-deep group transition cursor-pointer select-none">
                                     <span>Kategori</span>
                                     <span class="inline-flex items-center justify-center w-5 h-5 rounded-md transition"
-                                          :class="psychotestSortCol === 'form_category' ? 'bg-purple-100 text-purple-deep font-bold' : 'text-slate-400 group-hover:text-white/90'">
+                                          :class="psychotestSortCol === 'form_category' ? 'bg-purple-deep/10 text-purple-deep font-bold' : 'text-slate-400 group-hover:text-purple-deep'">
                                         <template x-if="psychotestSortCol === 'form_category' && psychotestSortDir === 'asc'">
                                             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
                                         </template>
@@ -2901,10 +2901,10 @@ function clientProfileDetail() {
                             {{-- Filter Kolom Jenis Layanan --}}
                             <th class="py-3 px-4 font-semibold">
                                 <button type="button" @click="togglePsychotestSort('form_type')"
-                                        class="inline-flex items-center gap-1.5 hover:text-white/90 group transition cursor-pointer select-none">
+                                        class="inline-flex items-center gap-1.5 hover:text-purple-deep group transition cursor-pointer select-none">
                                     <span>Jenis Layanan</span>
                                     <span class="inline-flex items-center justify-center w-5 h-5 rounded-md transition"
-                                          :class="psychotestSortCol === 'form_type' ? 'bg-purple-100 text-purple-deep font-bold' : 'text-slate-400 group-hover:text-white/90'">
+                                          :class="psychotestSortCol === 'form_type' ? 'bg-purple-deep/10 text-purple-deep font-bold' : 'text-slate-400 group-hover:text-purple-deep'">
                                         <template x-if="psychotestSortCol === 'form_type' && psychotestSortDir === 'asc'">
                                             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
                                         </template>
@@ -2921,10 +2921,10 @@ function clientProfileDetail() {
                             {{-- Filter Kolom Tanggal & Waktu Pendaftaran Masuk --}}
                             <th class="py-3 px-4 font-semibold">
                                 <button type="button" @click="togglePsychotestSort('created_at')"
-                                        class="inline-flex items-center gap-1.5 hover:text-white/90 group transition cursor-pointer select-none">
+                                        class="inline-flex items-center gap-1.5 hover:text-purple-deep group transition cursor-pointer select-none">
                                     <span>Tanggal</span>
                                     <span class="inline-flex items-center justify-center w-5 h-5 rounded-md transition"
-                                          :class="psychotestSortCol === 'created_at' ? 'bg-purple-100 text-purple-deep font-bold' : 'text-slate-400 group-hover:text-white/90'">
+                                          :class="psychotestSortCol === 'created_at' ? 'bg-purple-deep/10 text-purple-deep font-bold' : 'text-slate-400 group-hover:text-purple-deep'">
                                         <template x-if="psychotestSortCol === 'created_at' && psychotestSortDir === 'asc'">
                                             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
                                         </template>
@@ -2961,9 +2961,9 @@ function clientProfileDetail() {
 
         {{-- Bagian B: Tabel Data Booking Layanan Psikotes --}}
         <div class="bg-white rounded-2xl border border-[#EDE1FA] shadow-xs overflow-hidden">
-            <div class="px-6 py-4 bg-white border-b border-[#EDE1FA] flex items-center justify-between">
+            <div class="px-6 py-4 bg-purple-deep/95 text-white border-b border-purple-900/30 flex items-center justify-between">
                 <div>
-                    <h3 class="font-semibold text-purple-deep text-base">Rekam Jejak Booking Layanan</h3>
+                    <h3 class="font-semibold text-white text-base">Rekam Jejak Booking Layanan</h3>
                 </div>
                 @if(auth()->user()->isAdmin())
                 <a href="{{ route('psychotest-bookings.create') }}"
@@ -2984,13 +2984,13 @@ function clientProfileDetail() {
                 <div class="overflow-x-auto">
                     <table class="w-full text-left text-sm font-medium">
                         <thead class="text-xs select-none">
-                            <tr class="bg-purple-deep/95 text-white font-semibold border-b border-purple-900/30">
+                            <tr class="bg-slate-100 text-slate-700 font-semibold border-b border-slate-200">
                                 <th class="py-3 px-4 font-semibold">
                                     <button type="button" @click="togglePsychotestBookingSort('id')"
-                                            class="inline-flex items-center gap-1.5 hover:text-white/90 group transition cursor-pointer select-none">
+                                            class="inline-flex items-center gap-1.5 hover:text-purple-deep group transition cursor-pointer select-none">
                                         <span>ID</span>
                                         <span class="inline-flex items-center justify-center w-5 h-5 rounded-md transition"
-                                              :class="psychotestBookingSortCol === 'id' ? 'bg-purple-100 text-purple-deep font-bold' : 'text-slate-400 group-hover:text-white/90'">
+                                              :class="psychotestBookingSortCol === 'id' ? 'bg-purple-deep/10 text-purple-deep font-bold' : 'text-slate-400 group-hover:text-purple-deep'">
                                             <template x-if="psychotestBookingSortCol === 'id' && psychotestBookingSortDir === 'asc'">
                                                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
                                             </template>
@@ -3005,10 +3005,10 @@ function clientProfileDetail() {
                                 </th>
                                 <th class="py-3 px-4 font-semibold">
                                     <button type="button" @click="togglePsychotestBookingSort('service_package_name')"
-                                            class="inline-flex items-center gap-1.5 hover:text-white/90 group transition cursor-pointer select-none">
+                                            class="inline-flex items-center gap-1.5 hover:text-purple-deep group transition cursor-pointer select-none">
                                         <span>Paket Layanan</span>
                                         <span class="inline-flex items-center justify-center w-5 h-5 rounded-md transition"
-                                              :class="psychotestBookingSortCol === 'service_package_name' ? 'bg-purple-100 text-purple-deep font-bold' : 'text-slate-400 group-hover:text-white/90'">
+                                              :class="psychotestBookingSortCol === 'service_package_name' ? 'bg-purple-deep/10 text-purple-deep font-bold' : 'text-slate-400 group-hover:text-purple-deep'">
                                             <template x-if="psychotestBookingSortCol === 'service_package_name' && psychotestBookingSortDir === 'asc'">
                                                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
                                             </template>
@@ -3023,10 +3023,10 @@ function clientProfileDetail() {
                                 </th>
                                 <th class="py-3 px-4 font-semibold">
                                     <button type="button" @click="togglePsychotestBookingSort('schedule')"
-                                            class="inline-flex items-center gap-1.5 hover:text-white/90 group transition cursor-pointer select-none">
+                                            class="inline-flex items-center gap-1.5 hover:text-purple-deep group transition cursor-pointer select-none">
                                         <span>Jadwal Psikotes</span>
                                         <span class="inline-flex items-center justify-center w-5 h-5 rounded-md transition"
-                                              :class="psychotestBookingSortCol === 'schedule' ? 'bg-purple-100 text-purple-deep font-bold' : 'text-slate-400 group-hover:text-white/90'">
+                                              :class="psychotestBookingSortCol === 'schedule' ? 'bg-purple-deep/10 text-purple-deep font-bold' : 'text-slate-400 group-hover:text-purple-deep'">
                                             <template x-if="psychotestBookingSortCol === 'schedule' && psychotestBookingSortDir === 'asc'">
                                                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
                                             </template>
@@ -3041,10 +3041,10 @@ function clientProfileDetail() {
                                 </th>
                                 <th class="py-3 px-4 font-semibold">
                                     <button type="button" @click="togglePsychotestBookingSort('staff_penguji_name')"
-                                            class="inline-flex items-center gap-1.5 hover:text-white/90 group transition cursor-pointer select-none">
+                                            class="inline-flex items-center gap-1.5 hover:text-purple-deep group transition cursor-pointer select-none">
                                         <span>Staff Penguji</span>
                                         <span class="inline-flex items-center justify-center w-5 h-5 rounded-md transition"
-                                              :class="psychotestBookingSortCol === 'staff_penguji_name' ? 'bg-purple-100 text-purple-deep font-bold' : 'text-slate-400 group-hover:text-white/90'">
+                                              :class="psychotestBookingSortCol === 'staff_penguji_name' ? 'bg-purple-deep/10 text-purple-deep font-bold' : 'text-slate-400 group-hover:text-purple-deep'">
                                             <template x-if="psychotestBookingSortCol === 'staff_penguji_name' && psychotestBookingSortDir === 'asc'">
                                                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
                                             </template>
@@ -3059,10 +3059,10 @@ function clientProfileDetail() {
                                 </th>
                                 <th class="py-3 px-4 font-semibold">
                                     <button type="button" @click="togglePsychotestBookingSort('metode_lokasi')"
-                                            class="inline-flex items-center gap-1.5 hover:text-white/90 group transition cursor-pointer select-none">
+                                            class="inline-flex items-center gap-1.5 hover:text-purple-deep group transition cursor-pointer select-none">
                                         <span>Metode / Lokasi</span>
                                         <span class="inline-flex items-center justify-center w-5 h-5 rounded-md transition"
-                                              :class="psychotestBookingSortCol === 'metode_lokasi' ? 'bg-purple-100 text-purple-deep font-bold' : 'text-slate-400 group-hover:text-white/90'">
+                                              :class="psychotestBookingSortCol === 'metode_lokasi' ? 'bg-purple-deep/10 text-purple-deep font-bold' : 'text-slate-400 group-hover:text-purple-deep'">
                                             <template x-if="psychotestBookingSortCol === 'metode_lokasi' && psychotestBookingSortDir === 'asc'">
                                                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
                                             </template>
@@ -3077,10 +3077,10 @@ function clientProfileDetail() {
                                 </th>
                                 <th class="py-3 px-4 font-semibold">
                                     <button type="button" @click="togglePsychotestBookingSort('status_label')"
-                                            class="inline-flex items-center gap-1.5 hover:text-white/90 group transition cursor-pointer select-none">
+                                            class="inline-flex items-center gap-1.5 hover:text-purple-deep group transition cursor-pointer select-none">
                                         <span>Status Layanan</span>
                                         <span class="inline-flex items-center justify-center w-5 h-5 rounded-md transition"
-                                              :class="psychotestBookingSortCol === 'status_label' ? 'bg-purple-100 text-purple-deep font-bold' : 'text-slate-400 group-hover:text-white/90'">
+                                              :class="psychotestBookingSortCol === 'status_label' ? 'bg-purple-deep/10 text-purple-deep font-bold' : 'text-slate-400 group-hover:text-purple-deep'">
                                             <template x-if="psychotestBookingSortCol === 'status_label' && psychotestBookingSortDir === 'asc'">
                                                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
                                             </template>
@@ -3192,13 +3192,13 @@ function clientProfileDetail() {
                      }
                  }">
                 <div class="bg-white rounded-2xl border border-[#EDE1FA] shadow-xs overflow-hidden">
-                    <div class="px-6 py-4 bg-white border-b border-[#EDE1FA] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div class="px-6 py-4 bg-purple-deep/95 text-white border-b border-purple-900/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <div>
-                            <h3 class="font-semibold text-purple-deep text-base">Riwayat Layanan Klien</h3>
-                            <p class="text-xs font-medium text-slate-500 mt-0.5">Daftar rekam jejak transaksi seluruh layanan (Konseling & Psikotes) yang pernah terdaftar.</p>
+                            <h3 class="font-semibold text-white text-base">Riwayat Layanan Klien</h3>
+                            <p class="text-xs font-medium text-white/80 mt-0.5">Daftar rekam jejak transaksi seluruh layanan (Konseling & Psikotes) yang pernah terdaftar.</p>
                         </div>
                         <div class="flex items-center gap-2">
-                            <select x-model="filterKategori" class="px-3.5 py-1.5 rounded-lg bg-white text-black text-xs font-medium border border-[#D9C2F0] focus:outline-none cursor-pointer shadow-xs">
+                            <select x-model="filterKategori" class="px-3.5 py-1.5 rounded-lg bg-white text-black text-xs font-medium border border-white/25 focus:outline-none cursor-pointer shadow-xs">
                                 <option value="semua">Semua Layanan</option>
                                 <option value="konseling">Konseling</option>
                                 <option value="psikotes">Psikotes</option>
@@ -3209,14 +3209,14 @@ function clientProfileDetail() {
                     <div class="overflow-x-auto">
                         <table class="w-full text-left text-sm font-medium">
                             <thead class="text-xs select-none">
-                                <tr class="bg-purple-deep/95 text-white font-semibold border-b border-purple-900/30">
+                                <tr class="bg-slate-100 text-slate-700 font-semibold border-b border-slate-200">
                                     {{-- Kolom Layanan --}}
                                     <th class="py-3 px-4 font-semibold">
                                         <button type="button" @click="toggleHistorySort('kategori_label')"
-                                                class="inline-flex items-center gap-1.5 hover:text-white/90 group transition cursor-pointer select-none">
+                                                class="inline-flex items-center gap-1.5 hover:text-purple-deep group transition cursor-pointer select-none">
                                             <span>Layanan</span>
                                             <span class="inline-flex items-center justify-center w-5 h-5 rounded-md transition"
-                                                  :class="historySortCol === 'kategori_label' ? 'bg-purple-100 text-purple-deep font-bold' : 'text-slate-400 group-hover:text-white/90'">
+                                                  :class="historySortCol === 'kategori_label' ? 'bg-purple-deep/10 text-purple-deep font-bold' : 'text-slate-400 group-hover:text-purple-deep'">
                                                 <template x-if="historySortCol === 'kategori_label' && historySortDir === 'asc'">
                                                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
                                                 </template>
@@ -3233,10 +3233,10 @@ function clientProfileDetail() {
                                     {{-- Kolom Paket / Sesi --}}
                                     <th class="py-3 px-4 font-semibold">
                                         <button type="button" @click="toggleHistorySort('package_name')"
-                                                class="inline-flex items-center gap-1.5 hover:text-white/90 group transition cursor-pointer select-none">
+                                                class="inline-flex items-center gap-1.5 hover:text-purple-deep group transition cursor-pointer select-none">
                                             <span>Paket / Sesi</span>
                                             <span class="inline-flex items-center justify-center w-5 h-5 rounded-md transition"
-                                                  :class="historySortCol === 'package_name' ? 'bg-purple-100 text-purple-deep font-bold' : 'text-slate-400 group-hover:text-white/90'">
+                                                  :class="historySortCol === 'package_name' ? 'bg-purple-deep/10 text-purple-deep font-bold' : 'text-slate-400 group-hover:text-purple-deep'">
                                                 <template x-if="historySortCol === 'package_name' && historySortDir === 'asc'">
                                                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
                                                 </template>
@@ -3253,10 +3253,10 @@ function clientProfileDetail() {
                                     {{-- Kolom Metode --}}
                                     <th class="py-3 px-4 font-semibold">
                                         <button type="button" @click="toggleHistorySort('session_type')"
-                                                class="inline-flex items-center gap-1.5 hover:text-white/90 group transition cursor-pointer select-none">
+                                                class="inline-flex items-center gap-1.5 hover:text-purple-deep group transition cursor-pointer select-none">
                                             <span>Metode</span>
                                             <span class="inline-flex items-center justify-center w-5 h-5 rounded-md transition"
-                                                  :class="historySortCol === 'session_type' ? 'bg-purple-100 text-purple-deep font-bold' : 'text-slate-400 group-hover:text-white/90'">
+                                                  :class="historySortCol === 'session_type' ? 'bg-purple-deep/10 text-purple-deep font-bold' : 'text-slate-400 group-hover:text-purple-deep'">
                                                 <template x-if="historySortCol === 'session_type' && historySortDir === 'asc'">
                                                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
                                                 </template>
@@ -3273,10 +3273,10 @@ function clientProfileDetail() {
                                     {{-- Kolom Konselor / Penguji --}}
                                     <th class="py-3 px-4 font-semibold">
                                         <button type="button" @click="toggleHistorySort('counselor_name')"
-                                                class="inline-flex items-center gap-1.5 hover:text-white/90 group transition cursor-pointer select-none">
+                                                class="inline-flex items-center gap-1.5 hover:text-purple-deep group transition cursor-pointer select-none">
                                             <span>Konselor / Penguji</span>
                                             <span class="inline-flex items-center justify-center w-5 h-5 rounded-md transition"
-                                                  :class="historySortCol === 'counselor_name' ? 'bg-purple-100 text-purple-deep font-bold' : 'text-slate-400 group-hover:text-white/90'">
+                                                  :class="historySortCol === 'counselor_name' ? 'bg-purple-deep/10 text-purple-deep font-bold' : 'text-slate-400 group-hover:text-purple-deep'">
                                                 <template x-if="historySortCol === 'counselor_name' && historySortDir === 'asc'">
                                                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
                                                 </template>
@@ -3293,10 +3293,10 @@ function clientProfileDetail() {
                                     {{-- Kolom Tgl Booking --}}
                                     <th class="py-3 px-4 font-semibold">
                                         <button type="button" @click="toggleHistorySort('booking_date')"
-                                                class="inline-flex items-center gap-1.5 hover:text-white/90 group transition cursor-pointer select-none">
+                                                class="inline-flex items-center gap-1.5 hover:text-purple-deep group transition cursor-pointer select-none">
                                             <span>Tgl Booking</span>
                                             <span class="inline-flex items-center justify-center w-5 h-5 rounded-md transition"
-                                                  :class="historySortCol === 'booking_date' ? 'bg-purple-100 text-purple-deep font-bold' : 'text-slate-400 group-hover:text-white/90'">
+                                                  :class="historySortCol === 'booking_date' ? 'bg-purple-deep/10 text-purple-deep font-bold' : 'text-slate-400 group-hover:text-purple-deep'">
                                                 <template x-if="historySortCol === 'booking_date' && historySortDir === 'asc'">
                                                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
                                                 </template>
@@ -3313,10 +3313,10 @@ function clientProfileDetail() {
                                     {{-- Kolom Jadwal Sesi --}}
                                     <th class="py-3 px-4 font-semibold">
                                         <button type="button" @click="toggleHistorySort('scheduled_date')"
-                                                class="inline-flex items-center gap-1.5 hover:text-white/90 group transition cursor-pointer select-none">
+                                                class="inline-flex items-center gap-1.5 hover:text-purple-deep group transition cursor-pointer select-none">
                                             <span>Jadwal Sesi</span>
                                             <span class="inline-flex items-center justify-center w-5 h-5 rounded-md transition"
-                                                  :class="historySortCol === 'scheduled_date' ? 'bg-purple-100 text-purple-deep font-bold' : 'text-slate-400 group-hover:text-white/90'">
+                                                  :class="historySortCol === 'scheduled_date' ? 'bg-purple-deep/10 text-purple-deep font-bold' : 'text-slate-400 group-hover:text-purple-deep'">
                                                 <template x-if="historySortCol === 'scheduled_date' && historySortDir === 'asc'">
                                                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
                                                 </template>
@@ -3333,10 +3333,10 @@ function clientProfileDetail() {
                                     {{-- Kolom Status --}}
                                     <th class="py-3 px-4 font-semibold">
                                         <button type="button" @click="toggleHistorySort('status_label')"
-                                                class="inline-flex items-center gap-1.5 hover:text-white/90 group transition cursor-pointer select-none">
+                                                class="inline-flex items-center gap-1.5 hover:text-purple-deep group transition cursor-pointer select-none">
                                             <span>Status Layanan</span>
                                             <span class="inline-flex items-center justify-center w-5 h-5 rounded-md transition"
-                                                  :class="historySortCol === 'status_label' ? 'bg-purple-100 text-purple-deep font-bold' : 'text-slate-400 group-hover:text-white/90'">
+                                                  :class="historySortCol === 'status_label' ? 'bg-purple-deep/10 text-purple-deep font-bold' : 'text-slate-400 group-hover:text-purple-deep'">
                                                 <template x-if="historySortCol === 'status_label' && historySortDir === 'asc'">
                                                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
                                                 </template>
@@ -3353,10 +3353,10 @@ function clientProfileDetail() {
                                     {{-- Kolom Biaya / Tarif --}}
                                     <th class="py-3 px-4 font-semibold">
                                         <button type="button" @click="toggleHistorySort('price')"
-                                                class="inline-flex items-center gap-1.5 hover:text-white/90 group transition cursor-pointer select-none">
+                                                class="inline-flex items-center gap-1.5 hover:text-purple-deep group transition cursor-pointer select-none">
                                             <span>Biaya / Tarif</span>
                                             <span class="inline-flex items-center justify-center w-5 h-5 rounded-md transition"
-                                                  :class="historySortCol === 'price' ? 'bg-purple-100 text-purple-deep font-bold' : 'text-slate-400 group-hover:text-white/90'">
+                                                  :class="historySortCol === 'price' ? 'bg-purple-deep/10 text-purple-deep font-bold' : 'text-slate-400 group-hover:text-purple-deep'">
                                                 <template x-if="historySortCol === 'price' && historySortDir === 'asc'">
                                                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
                                                 </template>

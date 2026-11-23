@@ -541,7 +541,7 @@
                   @input="refreshUserInputState()"
                   @input.debounce.300ms="saveDraft()" 
                   @change="refreshUserInputState(); saveDraft()"
-                  @submit="if(!validateCurrentPage()){ $event.preventDefault(); } else { clearDraftOnSubmit(); }">
+                  @submit="if(formSubmitted || !validateCurrentPage()){ $event.preventDefault(); } else { clearDraftOnSubmit(); }">
                 @csrf
                 <div class="hidden" aria-hidden="true">
                     <input type="text" name="website_url" tabindex="-1" autocomplete="off" value="">
@@ -1621,8 +1621,8 @@
                         <button type="button" @click="prevPage()" class="px-5 py-3 rounded-lg border border-[#EDE1FA] bg-white hover:bg-purple-50 text-purple-deep font-semibold text-sm transition">
                             Kembali
                         </button>
-                        <button type="submit" class="px-5 py-3 rounded-lg bg-purple-deep hover:bg-[#3D1D66] text-white font-semibold text-sm shadow-md shadow-purple-deep/20 transition flex items-center gap-2">
-                            <span>Kirim Formulir Pendaftaran</span>
+                        <button type="submit" :disabled="formSubmitted" :class="formSubmitted ? 'opacity-65 cursor-not-allowed' : 'cursor-pointer'" class="px-5 py-3 rounded-lg bg-purple-deep hover:bg-purple-deep/90 text-white font-semibold text-sm shadow-md shadow-purple-deep/20 transition flex items-center gap-2">
+                            <span x-text="formSubmitted ? 'Mengirim...' : 'Kirim Formulir Pendaftaran'">Kirim Formulir Pendaftaran</span>
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
                         </button>
                     </div>

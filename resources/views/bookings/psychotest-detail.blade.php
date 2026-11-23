@@ -174,10 +174,10 @@
         )->count();
     @endphp
     <div class="glass-card rounded-2xl overflow-hidden">
-        <div class="px-6 py-4 bg-white border-b border-[#EDE1FA] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="px-6 py-4 bg-purple-deep/95 text-white border-b border-purple-900/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-                <h3 class="text-base font-bold text-purple-deep">Pelacakan Progres Per-Kandidat</h3>
-                <span class="text-xs text-slate-500 font-medium block mt-0.5">
+                <h3 class="text-base font-bold text-white">Pelacakan Progres Per-Kandidat</h3>
+                <span class="text-xs text-white/80 font-medium block mt-0.5">
                     Peserta Ditagih: {{ $billableCandidatesCount }}/{{ $totalCandidatesCount }} hadir{{ $absentCandidatesCount > 0 ? ' (' . $absentCandidatesCount . ' absen tidak ditagih)' : '' }} ·
                     Skema: {{ $booking->billing_scheme_label }} · Kirim: {{ $booking->delivery_mode_label }} ·
                     Surat Keluar: {{ $booking->requires_outgoing_letter ? 'Wajib' : 'Tidak Perlu' }}
@@ -186,7 +186,7 @@
             @if($isAdmin && in_array($booking->delivery_mode, ['hardcopy', 'both'], true) && $booking->status !== 'batal')
                 <button type="button"
                     @click="openResiModal('{{ route('psychotest-bookings.deliver-batch', $booking) }}', 'Seluruh Kandidat Siap Kirim ({{ $readyBatchDeliveryCount }} org — 1 Resi Batch)', '', '')"
-                    class="px-4 py-2 rounded-lg bg-purple-deep hover:bg-purple-deep/90 text-white text-xs font-semibold shadow-xs cursor-pointer whitespace-nowrap shrink-0">
+                    class="px-4 py-2 rounded-lg bg-white hover:bg-purple-50 text-purple-deep border border-white/25 text-xs font-semibold shadow-xs cursor-pointer whitespace-nowrap shrink-0">
                     Kirim Batch + Resi ({{ $readyBatchDeliveryCount }} siap)
                 </button>
             @endif
@@ -195,7 +195,7 @@
         <div class="overflow-x-auto custom-scrollbar">
             <table class="w-full text-sm font-medium">
                 <thead>
-                    <tr class="bg-purple-deep/95 text-white font-semibold select-none border-b border-purple-900/30">
+                    <tr class="bg-slate-100 text-slate-700 font-semibold select-none border-b border-slate-200">
                         <th class="px-4 py-3.5 text-left font-semibold whitespace-nowrap">Kandidat</th>
                         <th class="px-4 py-3.5 text-left font-semibold whitespace-nowrap">Kehadiran</th>
                         <th class="px-4 py-3.5 text-left font-semibold whitespace-nowrap">Psikolog &amp; SLA</th>

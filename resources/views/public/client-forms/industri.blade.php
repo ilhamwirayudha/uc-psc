@@ -548,7 +548,7 @@
                   @input="refreshUserInputState()"
                   @input.debounce.300ms="saveDraft()" 
                   @change="refreshUserInputState(); saveDraft()"
-                  @submit="if(!validateCurrentPage()){ $event.preventDefault(); } else { clearDraftOnSubmit(); }">
+                  @submit="if(formSubmitted || !validateCurrentPage()){ $event.preventDefault(); } else { clearDraftOnSubmit(); }">
                 @csrf
                 <div class="hidden" aria-hidden="true">
                     <input type="text" name="website_url" tabindex="-1" autocomplete="off" value="">
@@ -1315,9 +1315,9 @@
                     {{-- Navigasi Terakhir / Submit --}}
                     <div class="flex items-center justify-between pt-3">
                         <button type="button" @click="prevPage()" class="px-5 py-3 rounded-lg border border-[#D9C2F0] bg-white hover:bg-purple-50 text-purple-deep font-semibold text-sm transition cursor-pointer">Kembali</button>
-                        <button type="submit" class="px-6 py-3 rounded-lg bg-purple-deep hover:bg-[#3D1D66] text-white font-bold text-sm shadow-md transition flex items-center gap-2 cursor-pointer">
+                        <button type="submit" :disabled="formSubmitted" :class="formSubmitted ? 'opacity-65 cursor-not-allowed' : 'cursor-pointer'" class="px-6 py-3 rounded-lg bg-purple-deep hover:bg-purple-deep/90 text-white font-semibold text-sm shadow-md transition flex items-center gap-2">
                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
-                            <span>Kirim Formulir Pendaftaran</span>
+                            <span x-text="formSubmitted ? 'Mengirim...' : 'Kirim Formulir Pendaftaran'">Kirim Formulir Pendaftaran</span>
                         </button>
                     </div>
                 </div>

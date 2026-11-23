@@ -90,18 +90,16 @@
         address: '',
         nib: '',
         npwp: '',
-        notes: '',
         pic_name: '',
         pic_phone: '',
         pic_email: '',
-        pic_notes: '',
     },
     initialQuickCompanyForm: null,
 
     emptyQuickCompany() {
         return {
             name: '', category: 'umum', email: '', phone: '', address: '',
-            nib: '', npwp: '', notes: '', pic_name: '', pic_phone: '', pic_email: '', pic_notes: '',
+            nib: '', npwp: '', pic_name: '', pic_phone: '', pic_email: '',
         };
     },
 
@@ -239,8 +237,8 @@
     get filteredForms() {
         const q = this.formSearch.toLowerCase().trim();
         return this.unbookedForms.filter(f => {
-            if (this.mode === 'industri' && f.form_type !== 'industri') return false;
-            if (this.mode === 'non_industri' && f.form_type !== 'non_industri') return false;
+            if (this.mode === 'industri' && !['industri', 'biography_en'].includes(f.form_type)) return false;
+            if (this.mode === 'non_industri' && !['non_industri', 'biography_en'].includes(f.form_type)) return false;
             if (!q) return true;
             return (f.client_name || '').toLowerCase().includes(q)
                 || (f.company_name || '').toLowerCase().includes(q)
@@ -616,18 +614,18 @@
                     <div>
                         <label class="text-xs font-medium text-slate-500 mb-1 block">Skema Penagihan (Invoice) *</label>
                         <select name="billing_scheme" x-model="billingScheme" required class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] bg-white text-sm font-medium text-black min-h-[42px]">
-                            <option value="v">Reguler / Per-Order (v) — Wajib lunas sebelum kirim</option>
-                            <option value="I">Rekap Internal UCS (I) — Tagih akhir bulan</option>
-                            <option value="R">Rekap Perusahaan (R) — Tagih akhir bulan</option>
+                            <option value="v">Reguler / Per-Order (v)</option>
+                            <option value="I">Rekap Internal UCS (I)</option>
+                            <option value="R">Rekap Perusahaan (R)</option>
                             <option value="-">Gratis / Deal Khusus (-)</option>
                         </select>
                     </div>
                     <div>
                         <label class="text-xs font-medium text-slate-500 mb-1 block">Metode Pengiriman Hasil *</label>
                         <select name="delivery_mode" x-model="deliveryMode" required class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] bg-white text-sm font-medium text-black min-h-[42px]">
-                            <option value="softcopy">Softcopy (Tanpa Cetak &amp; Resi)</option>
-                            <option value="hardcopy">Hardcopy (Wajib Cetak &amp; Resi)</option>
-                            <option value="both">Keduanya (Softcopy &amp; Hardcopy)</option>
+                            <option value="softcopy">Softcopy (Tanpa Cetak)</option>
+                            <option value="hardcopy">Hardcopy (Cetak &amp; Resi)</option>
+                            <option value="both">Softcopy &amp; Hardcopy</option>
                         </select>
                     </div>
                     <div class="flex items-end">
@@ -883,12 +881,6 @@
                                     <textarea x-model="quickCompanyForm.address" required rows="2" placeholder="Alamat lengkap kantor perusahaan..."
                                         class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] bg-white focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black shadow-xs"></textarea>
                                 </div>
-
-                                <div>
-                                    <label class="text-xs font-medium text-slate-500 mb-1 block">Catatan Perusahaan <span class="text-slate-400">(Opsional)</span></label>
-                                    <textarea x-model="quickCompanyForm.notes" rows="2" placeholder="Catatan administrasi / ketentuan invoice perusahaan..."
-                                        class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] bg-white focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black shadow-xs"></textarea>
-                                </div>
                             </div>
 
                             {{-- Section: Data PIC Perusahaan --}}
@@ -904,8 +896,8 @@
                                             class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] bg-white focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs">
                                     </div>
                                     <div>
-                                        <label class="text-xs font-medium text-slate-500 mb-1 block">No. Telepon PIC <span class="text-red-500">*</span></label>
-                                        <input type="text" x-model="quickCompanyForm.pic_phone" required placeholder="0812xxxxxxxx"
+                                        <label class="text-xs font-medium text-slate-500 mb-1 block">No. Telepon / WA PIC <span class="text-slate-400">(Opsional)</span></label>
+                                        <input type="text" x-model="quickCompanyForm.pic_phone" placeholder="Opsional — 0812xxxxxxxx"
                                             class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] bg-white focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs">
                                     </div>
                                     <div class="md:col-span-2">
@@ -913,12 +905,6 @@
                                         <input type="email" x-model="quickCompanyForm.pic_email" required placeholder="pic@perusahaan.co.id"
                                             class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] bg-white focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs">
                                     </div>
-                                </div>
-
-                                <div>
-                                    <label class="text-xs font-medium text-slate-500 mb-1 block">Catatan PIC <span class="text-slate-400">(Opsional)</span></label>
-                                    <textarea x-model="quickCompanyForm.pic_notes" rows="2" placeholder="Preferensi komunikasi / catatan khusus PIC..."
-                                        class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] bg-white focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black shadow-xs"></textarea>
                                 </div>
                             </div>
                         </div>
