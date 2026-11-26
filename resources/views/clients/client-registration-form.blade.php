@@ -1,8 +1,8 @@
 @extends('layouts.dashboard')
 
-@section('title', !empty($existingClient) ? 'Buat Layanan Baru — ' . $existingClient->name . ' — UC PSC' : 'Tambah Klien Baru — UC PSC')
-@section('page-title', !empty($existingClient) ? 'Buat Layanan Baru' : 'Tambah Klien Baru')
-@section('page-subtitle', !empty($existingClient) ? 'Pendaftaran formulir layanan baru untuk klien terdaftar: ' . $existingClient->name : 'Pendaftaran data klien berdasarkan jenis formulir layanan UC Psychological Service Center')
+@section('title', !empty($existingClient) ? 'Isi Formulir Baru — ' . $existingClient->name . ' — UC PSC' : 'Tambah Klien Baru — UC PSC')
+@section('page-title', !empty($existingClient) ? 'Isi Formulir Baru' : 'Tambah Klien Baru')
+@section('page-subtitle', !empty($existingClient) ? 'Pengisian formulir baru untuk klien terdaftar: ' . $existingClient->name : 'Pendaftaran data klien berdasarkan jenis formulir layanan UC Psychological Service Center')
 
 @if(!empty($existingClient))
 @section('breadcrumbs')
@@ -16,7 +16,7 @@
         ['label' => 'Detail Klien', 'url' => route('clients.show', $existingClient)],
         ['label' => $existingClient->name, 'url' => route('clients.show', $existingClient)],
         ['label' => $breadcrumbTabLabel, 'url' => route('clients.show', ['client' => $existingClient->id, 'tab' => $breadcrumbTabKey])],
-        ['label' => 'Buat Layanan Baru'],
+        ['label' => 'Isi Formulir Baru'],
     ]" />
 @endsection
 @endif
@@ -67,12 +67,12 @@ function clientRegistrationForm() {
                 opt.textContent = '-- Pilih Tipe Pemohon Terlebih Dahulu --';
                 select.appendChild(opt);
                 select.disabled = true;
-                select.className = "w-full px-4 py-2.5 rounded-xl border border-[#D9C2F0] bg-slate-50 text-sm font-medium text-gray-400 cursor-not-allowed transition";
+                select.className = "w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] bg-slate-50 text-sm font-medium text-gray-400 min-h-[42px] cursor-not-allowed transition";
                 return;
             }
 
             select.disabled = false;
-            select.className = "w-full px-4 py-2.5 rounded-xl border border-[#D9C2F0] bg-white text-sm font-medium text-black focus:outline-none focus:ring-2 focus:ring-purple-deep cursor-pointer transition";
+            select.className = "w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] bg-white text-sm font-medium text-black min-h-[42px] focus:outline-none focus:ring-2 focus:ring-purple-deep cursor-pointer transition";
 
             const defaultOpt = document.createElement('option');
             defaultOpt.value = '';
@@ -328,11 +328,13 @@ document.addEventListener('DOMContentLoaded', function() {
 
             // Tempat Lahir
             'tempat_lahir': clientData.birth_place,
+            'birth_place': clientData.birth_place,
             'asal_kota': clientData.birth_place,
             'city_of_origin': clientData.birth_place,
 
             // Tanggal Lahir (YYYY-MM-DD)
             'tanggal_lahir': clientData.dob ? clientData.dob.substring(0, 10) : '',
+            'birth_date': clientData.dob ? clientData.dob.substring(0, 10) : '',
 
             // Tempat, Tanggal Lahir (Format gabungan untuk form tertentu)
             'tempat_tanggal_lahir': (clientData.birth_place || '') + (clientData.dob ? ', ' + clientData.dob.substring(0, 10) : ''),

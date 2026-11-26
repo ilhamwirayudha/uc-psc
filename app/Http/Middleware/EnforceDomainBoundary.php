@@ -71,6 +71,22 @@ class EnforceDomainBoundary
     }
 
     /**
+     * Menghasilkan URL portal operasional internal menggunakan APP_DOMAIN jika dikonfigurasi
+     * (misal untuk tautan CTA di dalam email notifikasi yang dipicu dari domain formulir publik).
+     */
+    public static function buildAppUrl(string $routeName, array $parameters = []): string
+    {
+        $url = route($routeName, $parameters);
+        $appEntries = self::parseEntries(config('app.domain'));
+
+        if (empty($appEntries)) {
+            return $url;
+        }
+
+        return self::rewriteTarget($url, $appEntries[0]);
+    }
+
+    /**
      * @return list<array{host: string, port: ?int}>
      */
     public static function parseEntries(mixed $raw): array

@@ -416,20 +416,25 @@
                             </thead>
                             <tbody class="divide-y divide-[#F3EAFB] bg-white">
                                 @foreach($candidates as $cand)
-                                <tr @if($cand->client_id) onclick="window.location='{{ route('clients.show', $cand->client_id) }}'" class="table-row-clickable hover:bg-slate-100 active:bg-slate-200 transition-colors duration-150 cursor-pointer" @endif>
-                                    <td class="text-center px-3 py-3 text-black text-xs font-medium whitespace-nowrap">{{ $loop->iteration }}</td>
-                                    <td class="text-left px-4 py-3 text-black text-xs font-medium whitespace-nowrap">{{ $cand->candidate_name ?: ($cand->client?->name ?? '-') }}</td>
-                                    <td class="text-left px-4 py-3 text-black text-xs font-medium whitespace-nowrap">{{ $cand->target_position ?: '-' }}</td>
-                                    <td class="text-left px-4 py-3 text-black text-xs font-medium whitespace-nowrap">{{ $cand->job_level ?: '-' }}</td>
-                                    <td class="text-left px-4 py-3 text-black text-xs font-medium whitespace-nowrap">
-                                        {{ $cand->booking?->tanggal_dijadwalkan ? \Carbon\Carbon::parse($cand->booking->tanggal_dijadwalkan)->format('d/m/Y H:i') : '-' }}
-                                    </td>
-                                    <td class="text-left px-4 py-3 text-black text-xs font-medium whitespace-nowrap">
-                                        {{ $cand->attendance_status === 'tidak_hadir' ? 'Tidak Hadir' : 'Hadir' }}
-                                    </td>
-                                    <td class="text-left px-4 py-3 text-black text-xs font-medium whitespace-nowrap">
-                                        {{ $cand->softcopy_sent ? 'Softcopy Terkirim' : 'Dalam Proses' }}
-                                    </td>
+                                @php $candUrl = $cand->client_id ? route('clients.show', $cand->client_id) : null; @endphp
+                                <tr @if($candUrl) class="table-row-clickable hover:bg-slate-100 active:bg-slate-200 transition-colors duration-150 cursor-pointer" @endif>
+                                    @if($candUrl)
+                                        <td class="p-0 text-center"><a href="{{ $candUrl }}" class="block w-full h-full px-3 py-3 text-black text-xs font-medium whitespace-nowrap">{{ $loop->iteration }}</a></td>
+                                        <td class="p-0 text-left"><a href="{{ $candUrl }}" class="block w-full h-full px-4 py-3 text-black text-xs font-medium whitespace-nowrap">{{ $cand->candidate_name ?: ($cand->client?->name ?? '-') }}</a></td>
+                                        <td class="p-0 text-left"><a href="{{ $candUrl }}" class="block w-full h-full px-4 py-3 text-black text-xs font-medium whitespace-nowrap">{{ $cand->target_position ?: '-' }}</a></td>
+                                        <td class="p-0 text-left"><a href="{{ $candUrl }}" class="block w-full h-full px-4 py-3 text-black text-xs font-medium whitespace-nowrap">{{ $cand->job_level ?: '-' }}</a></td>
+                                        <td class="p-0 text-left"><a href="{{ $candUrl }}" class="block w-full h-full px-4 py-3 text-black text-xs font-medium whitespace-nowrap">{{ $cand->booking?->tanggal_dijadwalkan ? \Carbon\Carbon::parse($cand->booking->tanggal_dijadwalkan)->format('d/m/Y H:i') : '-' }}</a></td>
+                                        <td class="p-0 text-left"><a href="{{ $candUrl }}" class="block w-full h-full px-4 py-3 text-black text-xs font-medium whitespace-nowrap">{{ $cand->attendance_status === 'tidak_hadir' ? 'Tidak Hadir' : 'Hadir' }}</a></td>
+                                        <td class="p-0 text-left"><a href="{{ $candUrl }}" class="block w-full h-full px-4 py-3 text-black text-xs font-medium whitespace-nowrap">{{ $cand->softcopy_sent ? 'Softcopy Terkirim' : 'Dalam Proses' }}</a></td>
+                                    @else
+                                        <td class="text-center px-3 py-3 text-black text-xs font-medium whitespace-nowrap">{{ $loop->iteration }}</td>
+                                        <td class="text-left px-4 py-3 text-black text-xs font-medium whitespace-nowrap">{{ $cand->candidate_name ?: ($cand->client?->name ?? '-') }}</td>
+                                        <td class="text-left px-4 py-3 text-black text-xs font-medium whitespace-nowrap">{{ $cand->target_position ?: '-' }}</td>
+                                        <td class="text-left px-4 py-3 text-black text-xs font-medium whitespace-nowrap">{{ $cand->job_level ?: '-' }}</td>
+                                        <td class="text-left px-4 py-3 text-black text-xs font-medium whitespace-nowrap">{{ $cand->booking?->tanggal_dijadwalkan ? \Carbon\Carbon::parse($cand->booking->tanggal_dijadwalkan)->format('d/m/Y H:i') : '-' }}</td>
+                                        <td class="text-left px-4 py-3 text-black text-xs font-medium whitespace-nowrap">{{ $cand->attendance_status === 'tidak_hadir' ? 'Tidak Hadir' : 'Hadir' }}</td>
+                                        <td class="text-left px-4 py-3 text-black text-xs font-medium whitespace-nowrap">{{ $cand->softcopy_sent ? 'Softcopy Terkirim' : 'Dalam Proses' }}</td>
+                                    @endif
                                 </tr>
                                 @endforeach
                             </tbody>
@@ -476,17 +481,15 @@
                             </thead>
                             <tbody class="divide-y divide-[#F3EAFB] bg-white">
                                 @foreach($bookings as $bk)
-                                <tr onclick="window.location='{{ route('psychotest-bookings.show', $bk) }}'"
-                                    class="table-row-clickable hover:bg-slate-100 active:bg-slate-200 transition-colors duration-150 cursor-pointer">
-                                    <td class="text-center px-3 py-3 text-black text-xs font-medium whitespace-nowrap">{{ $loop->iteration }}</td>
-                                    <td class="text-left px-4 py-3 text-black text-xs font-medium whitespace-nowrap">
-                                        {{ $bk->tanggal_dijadwalkan ? \Carbon\Carbon::parse($bk->tanggal_dijadwalkan)->format('d/m/Y H:i') : '-' }}
-                                    </td>
-                                    <td class="text-left px-4 py-3 text-black text-xs font-medium whitespace-nowrap">{{ $bk->pic_name ?: ($company->pic_name ?: '-') }}</td>
-                                    <td class="text-center px-4 py-3 text-black text-xs font-medium whitespace-nowrap">{{ $bk->candidates->count() }}</td>
-                                    <td class="text-left px-4 py-3 text-black text-xs font-medium whitespace-nowrap">{{ ucfirst((string) ($bk->delivery_mode ?? 'softcopy')) }}</td>
-                                    <td class="text-left px-4 py-3 text-black text-xs font-medium whitespace-nowrap">{{ ucwords(str_replace('_', ' ', (string) ($bk->status ?? '-'))) }}</td>
-                                    <td class="text-left px-4 py-3 text-black text-xs font-medium whitespace-nowrap">{{ ucwords(str_replace('_', ' ', (string) ($bk->payment_status ?? '-'))) }}</td>
+                                @php $bkUrl = route('psychotest-bookings.show', $bk); @endphp
+                                <tr class="table-row-clickable hover:bg-slate-100 active:bg-slate-200 transition-colors duration-150 cursor-pointer">
+                                    <td class="p-0 text-center"><a href="{{ $bkUrl }}" class="block w-full h-full px-3 py-3 text-black text-xs font-medium whitespace-nowrap">{{ $loop->iteration }}</a></td>
+                                    <td class="p-0 text-left"><a href="{{ $bkUrl }}" class="block w-full h-full px-4 py-3 text-black text-xs font-medium whitespace-nowrap">{{ $bk->tanggal_dijadwalkan ? \Carbon\Carbon::parse($bk->tanggal_dijadwalkan)->format('d/m/Y H:i') : '-' }}</a></td>
+                                    <td class="p-0 text-left"><a href="{{ $bkUrl }}" class="block w-full h-full px-4 py-3 text-black text-xs font-medium whitespace-nowrap">{{ $bk->pic_name ?: ($company->pic_name ?: '-') }}</a></td>
+                                    <td class="p-0 text-center"><a href="{{ $bkUrl }}" class="block w-full h-full px-4 py-3 text-black text-xs font-medium whitespace-nowrap">{{ $bk->candidates->count() }}</a></td>
+                                    <td class="p-0 text-left"><a href="{{ $bkUrl }}" class="block w-full h-full px-4 py-3 text-black text-xs font-medium whitespace-nowrap">{{ ucfirst((string) ($bk->delivery_mode ?? 'softcopy')) }}</a></td>
+                                    <td class="p-0 text-left"><a href="{{ $bkUrl }}" class="block w-full h-full px-4 py-3 text-black text-xs font-medium whitespace-nowrap">{{ ucwords(str_replace('_', ' ', (string) ($bk->status ?? '-'))) }}</a></td>
+                                    <td class="p-0 text-left"><a href="{{ $bkUrl }}" class="block w-full h-full px-4 py-3 text-black text-xs font-medium whitespace-nowrap">{{ ucwords(str_replace('_', ' ', (string) ($bk->payment_status ?? '-'))) }}</a></td>
                                 </tr>
                                 @endforeach
                             </tbody>
@@ -597,23 +600,29 @@
                         <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
                     </div>
                     <h3 class="text-xl font-extrabold text-purple-deep tracking-tight mb-2">Hapus Perusahaan?</h3>
-                    <p class="text-xs sm:text-sm text-[#6B5B85] leading-relaxed max-w-xs mx-auto mb-7">
-                        Data perusahaan <span class="text-black font-medium">{{ $company->name }}</span> akan dihapus permanen dari Daftar Perusahaan.
+                    <p class="text-xs sm:text-sm text-[#6B5B85] leading-relaxed max-w-xs mx-auto mb-5">
+                        Data perusahaan <span class="text-black font-medium">{{ $company->name }}</span> akan dihapus dari daftar aktif dan tercatat di log audit.
                     </p>
-                    <div class="grid grid-cols-2 gap-3.5">
-                        <button type="button" @click="showDeleteModal = false"
-                            class="w-full py-3 rounded-lg text-xs sm:text-sm font-semibold text-purple-deep bg-white hover:bg-purple-50 border border-[#D9C2F0] shadow-xs transition cursor-pointer">
-                            Batal
-                        </button>
-                        <form method="POST" action="{{ route('companies.destroy', $company) }}">
-                            @csrf
-                            @method('DELETE')
-                            <button type="submit"
-                                class="w-full py-3 bg-red-500 hover:bg-red-600 text-white rounded-lg text-xs sm:text-sm font-semibold transition shadow-xs cursor-pointer">
-                                Ya, Hapus
+                    <form method="POST" action="{{ route('companies.destroy', $company) }}" class="space-y-4 text-left">
+                        @csrf
+                        @method('DELETE')
+                        <div>
+                            <label class="text-xs font-medium text-slate-500 mb-1 block">Alasan Penghapusan (Wajib untuk Audit) *</label>
+                            <textarea name="audit_reason" rows="2" required minlength="5" placeholder="Tulis alasan penghapusan perusahaan ini (minimal 5 karakter)..."
+                                class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] bg-white text-sm font-medium text-black focus:ring-2 focus:ring-purple-deep focus:outline-none"></textarea>
+                        </div>
+                        <div class="grid grid-cols-2 gap-3.5">
+                            <button type="button" @click="showDeleteModal = false"
+                                class="w-full py-3 rounded-lg text-xs sm:text-sm font-semibold text-purple-deep bg-white hover:bg-purple-50 border border-[#D9C2F0] shadow-xs transition cursor-pointer">
+                                Batal
                             </button>
-                        </form>
-                    </div>
+                            <button type="submit"
+                                class="w-full py-3 bg-red-500 hover:bg-red-600 text-white rounded-lg text-xs sm:text-sm font-semibold transition shadow-xs cursor-pointer inline-flex items-center justify-center gap-1.5">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                                <span>Ya, Hapus</span>
+                            </button>
+                        </div>
+                    </form>
                 </div>
             </div>
         </div>

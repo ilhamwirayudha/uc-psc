@@ -904,11 +904,52 @@ function clientProfileDetail() {
             const seconds = String(d.getSeconds()).padStart(2, '0');
             return `${day}/${month}/${year} ${hours}:${minutes}:${seconds}`;
         },
-                // State Edit Form Dossier Modal
+        // State Edit Form Dossier Modal
         editingFormCard: null,
         editFormAnswers: {},
         initialEditFormAnswers: null,
         isSavingFormCard: false,
+        sumberInfoSelections: [],
+        sumberInfoOtherText: '',
+
+        initSumberInfoState(rawVal) {
+            const predefined = @js(config('form_options.id.info_source'));
+            const selections = [];
+            const customParts = [];
+            const rawStr = typeof rawVal === 'string' ? rawVal.trim() : '';
+            if (rawStr) {
+                rawStr.split(',').map(s => s.trim()).filter(Boolean).forEach(part => {
+                    if (predefined.includes(part)) {
+                        if (!selections.includes(part)) selections.push(part);
+                    } else if (/^Yang lain\s*:/i.test(part)) {
+                        if (!selections.includes('Yang lain')) selections.push('Yang lain');
+                        const rest = part.replace(/^Yang lain\s*:\s*/i, '').trim();
+                        if (rest) customParts.push(rest);
+                    } else if (part === 'Yang lain' || part === 'Lainnya') {
+                        if (!selections.includes('Yang lain')) selections.push('Yang lain');
+                    } else {
+                        if (!selections.includes('Yang lain')) selections.push('Yang lain');
+                        customParts.push(part);
+                    }
+                });
+            }
+            this.sumberInfoSelections = selections;
+            this.sumberInfoOtherText = customParts.join(', ');
+        },
+
+        syncSumberInfoAnswer() {
+            const predefined = @js(config('form_options.id.info_source'));
+            const selectedSet = new Set(this.sumberInfoSelections || []);
+            const items = [];
+            predefined.forEach(opt => {
+                if (selectedSet.has(opt)) items.push(opt);
+            });
+            const otherText = (this.sumberInfoOtherText || '').trim();
+            if (selectedSet.has('Yang lain')) {
+                items.push(otherText ? ('Yang lain: ' + otherText) : 'Yang lain');
+            }
+            this.editFormAnswers.sumber_info = items.join(', ');
+        },
 
         isFormCardDirty() {
             if (!this.editingFormCard || !this.initialEditFormAnswers) return false;
@@ -1008,6 +1049,17 @@ function clientProfileDetail() {
                 this.editFormAnswers.previous_counselor = this.editFormAnswers.prior_test_date;
             }
 
+            // Normalisasi skor PSS-10 ke string agar radio button (value="0".."4") aktif sinkron
+            for (let i = 1; i <= 10; i++) {
+                const pssKey = `pss_${i}`;
+                if (this.editFormAnswers[pssKey] !== undefined && this.editFormAnswers[pssKey] !== null && this.editFormAnswers[pssKey] !== '') {
+                    this.editFormAnswers[pssKey] = String(this.editFormAnswers[pssKey]);
+                }
+            }
+
+            // Inisialisasi state checkbox Sumber Informasi UC PSC tanpa memicu dirty state
+            this.initSumberInfoState(this.editFormAnswers.sumber_info);
+
             // Simpan snapshot awal setelah seluruh normalisasi agar perubahan 1 karakter pun terdeteksi
             this.initialEditFormAnswers = JSON.parse(JSON.stringify(this.editFormAnswers));
         },
@@ -1022,6 +1074,8 @@ function clientProfileDetail() {
             this.editingFormCard = null;
             this.editFormAnswers = {};
             this.initialEditFormAnswers = null;
+            this.sumberInfoSelections = [];
+            this.sumberInfoOtherText = '';
         },
 
         closeDossierModal(force = false) {
@@ -2421,7 +2475,7 @@ function clientProfileDetail() {
                 <a href="{{ route('clients.create', ['client_id' => $client->id, 'jenis' => 'individu', 'form_type' => 'dewasa']) }}"
                    class="px-4 py-2 rounded-lg bg-orange hover:bg-orange/90 text-white font-semibold text-sm transition flex items-center gap-1.5 shadow-xs cursor-pointer">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-                    <span>Buat Layanan Baru</span>
+                    <span>Isi Formulir Baru</span>
                 </a>
                 @endcan
             </div>
@@ -2843,7 +2897,7 @@ function clientProfileDetail() {
                 <a href="{{ route('clients.create', ['client_id' => $client->id, 'jenis' => $isIndustri ? 'industri' : 'individu', 'form_type' => $isIndustri ? 'industri' : 'non_industri']) }}"
                    class="px-4 py-2 rounded-lg bg-orange hover:bg-orange/90 text-white font-semibold text-sm transition flex items-center gap-1.5 shadow-xs cursor-pointer">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-                    <span>Buat Layanan Baru</span>
+                    <span>Isi Formulir Baru</span>
                 </a>
                 @endcan
             </div>
@@ -3481,7 +3535,7 @@ function clientProfileDetail() {
                      x-transition:leave="ease-in duration-200"
                      x-transition:leave-start="opacity-100 scale-100"
                      x-transition:leave-end="opacity-0 scale-95"
-                     class="relative bg-white rounded-2xl w-full max-w-4xl max-h-[calc(92vh/0.85)] flex flex-col shadow-[0_30px_70px_rgba(74,35,128,0.2)] overflow-hidden">
+                     class="relative bg-white rounded-2xl w-full max-w-4xl max-h-[calc(92vh/0.765)] flex flex-col shadow-[0_30px_70px_rgba(74,35,128,0.2)] overflow-hidden">
 
                     {{-- Modal Header (Nama Formulir yang Diisi) --}}
                     <div class="px-7 py-5 bg-purple-deep text-white flex items-center justify-between shrink-0">
@@ -3678,7 +3732,7 @@ function clientProfileDetail() {
                                                             <span class="text-black text-sm font-medium block whitespace-pre-wrap break-words" x-text="selectedForm.answers.phone || selectedForm.client_phone || '-'"></span>
                                                         </div>
                                                         <div x-show="editingFormCard === 'industri_datadiri'" x-cloak>
-                                                            <input type="text" x-model="editFormAnswers.phone" inputmode="numeric" pattern="[0-9]*" title="Hanya boleh diisi angka (0-9)" @input="editFormAnswers.phone = $el.value.replace(/[^0-9]/g, ''); $el.value = editFormAnswers.phone" @keydown="if (!/[0-9]/.test($event.key) && !['Backspace', 'Delete', 'ArrowLeft', 'ArrowRight', 'Tab', 'Home', 'End', 'Enter'].includes($event.key) && !$event.ctrlKey && !$event.metaKey) $event.preventDefault()" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white">
+                                                            <input type="tel" x-model="editFormAnswers.phone" inputmode="numeric" pattern="[0-9]*" title="Hanya boleh diisi angka (0-9)" @input="editFormAnswers.phone = $el.value.replace(/[^0-9]/g, ''); $el.value = editFormAnswers.phone" @keydown="if (!/[0-9]/.test($event.key) && !['Backspace', 'Delete', 'ArrowLeft', 'ArrowRight', 'Tab', 'Home', 'End', 'Enter'].includes($event.key) && !$event.ctrlKey && !$event.metaKey) $event.preventDefault()" class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white">
                                                         </div>
                                                     </div>
                                                     <div>
@@ -3687,7 +3741,7 @@ function clientProfileDetail() {
                                                             <span class="text-black text-sm font-medium block whitespace-pre-wrap break-words" x-text="selectedForm.answers.email || '-'"></span>
                                                         </div>
                                                         <div x-show="editingFormCard === 'industri_datadiri'" x-cloak>
-                                                            <textarea x-model="editFormAnswers.email" rows="2" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white"></textarea>
+                                                            <input type="email" x-model="editFormAnswers.email" class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white">
                                                         </div>
                                                     </div>
                                                     <div>
@@ -3842,14 +3896,18 @@ function clientProfileDetail() {
                                                           x-text="selectedForm.answers.pss_{{ $pssNum }} !== undefined && selectedForm.answers.pss_{{ $pssNum }} !== null && selectedForm.answers.pss_{{ $pssNum }} !== '' ? selectedForm.answers.pss_{{ $pssNum }} : '-'"></span>
                                                     </div>
                                                         <div x-show="editingFormCard === 'industri_pss10'" x-cloak>
-                                                            <select x-model="editFormAnswers['pss_{{ $pssNum }}']" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white">
-                                                            <option value="">-- Pilih Skor (0 - 4) --</option>
-                                                            <option value="0">0 - Tidak Pernah</option>
-                                                            <option value="1">1 - Hampir Tidak Pernah</option>
-                                                            <option value="2">2 - Kadang-Kadang</option>
-                                                            <option value="3">3 - Cukup Sering</option>
-                                                            <option value="4">4 - Sangat Sering</option>
-                                                        </select>
+                                                            @include('clients.partials.dossier-edit-radio', [
+                                                                'model' => "editFormAnswers['pss_" . $pssNum . "']",
+                                                                'name' => 'dossier_industri_pss_' . $pssNum,
+                                                                'gridClass' => 'grid-cols-2 sm:grid-cols-5',
+                                                                'options' => [
+                                                                    ['value' => '0', 'label' => '0', 'sub' => 'Tidak Pernah'],
+                                                                    ['value' => '1', 'label' => '1', 'sub' => 'Hampir Tidak Pernah'],
+                                                                    ['value' => '2', 'label' => '2', 'sub' => 'Kadang-kadang'],
+                                                                    ['value' => '3', 'label' => '3', 'sub' => 'Cukup Sering'],
+                                                                    ['value' => '4', 'label' => '4', 'sub' => 'Sangat Sering'],
+                                                                ],
+                                                            ])
                                                         </div>
                                                 </div>
                                                 @endforeach
@@ -4496,7 +4554,7 @@ function clientProfileDetail() {
                                                             <span class="text-black text-sm font-medium block whitespace-pre-wrap break-words" x-text="selectedForm.answers.ekspektasi_gaji_tunjangan"></span>
                                                         </div>
                                                         <div x-show="editingFormCard === 'industri_pekerjaan'" x-cloak>
-                                                            <input type="text" x-model="editFormAnswers.ekspektasi_gaji_tunjangan" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white">
+                                                            <textarea x-model="editFormAnswers.ekspektasi_gaji_tunjangan" rows="2" class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white"></textarea>
                                                         </div>
                                                     </div>
                                                 </template>
@@ -4726,7 +4784,7 @@ function clientProfileDetail() {
                                                         <p class="text-black text-sm font-medium block leading-relaxed whitespace-pre-wrap" x-text="selectedForm.answers.prestasi || '-'"></p>
                                                     </div>
                                                         <div x-show="editingFormCard === 'industri_prestasi'" x-cloak>
-                                                            <input type="text" x-model="editFormAnswers.prestasi" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white">
+                                                            <textarea x-model="editFormAnswers.prestasi" rows="2" class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white"></textarea>
                                                         </div>
                                                 </div>
                                             <div x-show="editingFormCard === 'industri_prestasi'" x-cloak class="pt-4 border-t border-slate-100 flex items-center justify-end gap-2.5">
@@ -4805,7 +4863,7 @@ function clientProfileDetail() {
                                                         <span class="text-black text-sm font-medium block whitespace-pre-wrap break-words" x-text="selectedForm.answers.konsultasi_psikolog || '-'"></span>
                                                     </div>
                                                         <div x-show="editingFormCard === 'industri_deskripsi'" x-cloak>
-                                                            <input type="text" x-model="editFormAnswers.konsultasi_psikolog" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white">
+                                                            <textarea x-model="editFormAnswers.konsultasi_psikolog" rows="2" class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white"></textarea>
                                                         </div>
                                                 </div>
                                                 <div>
@@ -4992,7 +5050,7 @@ function clientProfileDetail() {
                                                             <span class="text-black text-sm font-medium block whitespace-pre-wrap break-words" x-text="selectedForm.answers.phone || selectedForm.client_phone || '-'"></span>
                                                         </div>
                                                         <div x-show="editingFormCard === 'pra_nikah_pendaftar'" x-cloak>
-                                                            <input type="text" x-model="editFormAnswers.phone" inputmode="numeric" pattern="[0-9]*" title="Hanya boleh diisi angka (0-9)" @input="editFormAnswers.phone = $el.value.replace(/[^0-9]/g, ''); $el.value = editFormAnswers.phone" @keydown="if (!/[0-9]/.test($event.key) && !['Backspace', 'Delete', 'ArrowLeft', 'ArrowRight', 'Tab', 'Home', 'End', 'Enter'].includes($event.key) && !$event.ctrlKey && !$event.metaKey) $event.preventDefault()" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white">
+                                                            <input type="tel" x-model="editFormAnswers.phone" inputmode="numeric" pattern="[0-9]*" title="Hanya boleh diisi angka (0-9)" @input="editFormAnswers.phone = $el.value.replace(/[^0-9]/g, ''); $el.value = editFormAnswers.phone" @keydown="if (!/[0-9]/.test($event.key) && !['Backspace', 'Delete', 'ArrowLeft', 'ArrowRight', 'Tab', 'Home', 'End', 'Enter'].includes($event.key) && !$event.ctrlKey && !$event.metaKey) $event.preventDefault()" class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white">
                                                         </div>
                                                     </div>
                                                     <div>
@@ -5001,7 +5059,7 @@ function clientProfileDetail() {
                                                             <span class="text-black text-sm font-medium block whitespace-pre-wrap break-words" x-text="selectedForm.answers.email || '-'"></span>
                                                         </div>
                                                         <div x-show="editingFormCard === 'pra_nikah_pendaftar'" x-cloak>
-                                                            <textarea x-model="editFormAnswers.email" rows="2" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white"></textarea>
+                                                            <input type="email" x-model="editFormAnswers.email" class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white">
                                                         </div>
                                                     </div>
                                                     <div>
@@ -5010,16 +5068,15 @@ function clientProfileDetail() {
                                                             <span class="text-black text-sm font-medium block whitespace-pre-wrap break-words" x-text="selectedForm.answers.agama || '-'"></span>
                                                         </div>
                                                         <div x-show="editingFormCard === 'pra_nikah_pendaftar'" x-cloak>
-                                                            <select x-model="editFormAnswers.agama" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white">
-    <option value="">-- Pilih Agama --</option>
-    <option value="Islam">Islam</option>
-    <option value="Kristen">Kristen</option>
-    <option value="Katolik">Katolik</option>
-    <option value="Hindu">Hindu</option>
-    <option value="Buddha">Buddha</option>
-    <option value="Konghucu">Konghucu</option>
-    <option value="Lainnya">Lainnya</option>
-</select>
+                                                            <select x-model="editFormAnswers.agama" class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white">
+                                                                <option value="">-- Pilih Agama --</option>
+                                                                @foreach(config('form_options.id.religion') as $opt)
+                                                                    <option value="{{ $opt }}">{{ $opt }}</option>
+                                                                @endforeach
+                                                                <template x-if="editFormAnswers.agama && !@js(config('form_options.id.religion')).includes(editFormAnswers.agama)">
+                                                                    <option :value="editFormAnswers.agama" x-text="editFormAnswers.agama"></option>
+                                                                </template>
+                                                            </select>
                                                         </div>
                                                     </div>
                                                     <div>
@@ -5028,7 +5085,7 @@ function clientProfileDetail() {
                                                             <span class="text-black text-sm font-medium block whitespace-pre-wrap break-words" x-text="selectedForm.answers.suku_bangsa || '-'"></span>
                                                         </div>
                                                         <div x-show="editingFormCard === 'pra_nikah_pendaftar'" x-cloak>
-                                                            <input type="text" x-model="editFormAnswers.suku_bangsa" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white">
+                                                            <input type="text" x-model="editFormAnswers.suku_bangsa" class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white">
                                                         </div>
                                                     </div>
                                                     <div>
@@ -5037,18 +5094,15 @@ function clientProfileDetail() {
                                                             <span class="text-black text-sm font-medium block whitespace-pre-wrap break-words" x-text="selectedForm.answers.pendidikan_terakhir || '-'"></span>
                                                         </div>
                                                         <div x-show="editingFormCard === 'pra_nikah_pendaftar'" x-cloak>
-                                                            <select x-model="editFormAnswers.pendidikan_terakhir" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white">
-    <option value="">-- Pilih Pendidikan --</option>
-    <option value="TK">TK</option>
-    <option value="SD">SD</option>
-    <option value="SMP">SMP</option>
-    <option value="SMA / SMK">SMA / SMK</option>
-    <option value="Diploma (D3/D4)">Diploma (D3/D4)</option>
-    <option value="Sarjana (S1)">Sarjana (S1)</option>
-    <option value="Magister (S2)">Magister (S2)</option>
-    <option value="Doktor (S3)">Doktor (S3)</option>
-    <option value="Lainnya">Lainnya</option>
-</select>
+                                                            <select x-model="editFormAnswers.pendidikan_terakhir" class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white">
+                                                                <option value="">-- Pilih Pendidikan --</option>
+                                                                @foreach(config('form_options.id.education_adult') as $opt)
+                                                                    <option value="{{ $opt }}">{{ $opt }}</option>
+                                                                @endforeach
+                                                                <template x-if="editFormAnswers.pendidikan_terakhir && !@js(config('form_options.id.education_adult')).includes(editFormAnswers.pendidikan_terakhir)">
+                                                                    <option :value="editFormAnswers.pendidikan_terakhir" x-text="editFormAnswers.pendidikan_terakhir"></option>
+                                                                </template>
+                                                            </select>
                                                         </div>
                                                     </div>
                                                     <div>
@@ -5196,7 +5250,7 @@ function clientProfileDetail() {
                                                             <span class="text-black text-sm font-medium block whitespace-pre-wrap break-words" x-text="selectedForm.answers.phone_pasangan || '-'"></span>
                                                         </div>
                                                         <div x-show="editingFormCard === 'pra_nikah_pasangan'" x-cloak>
-                                                            <input type="text" x-model="editFormAnswers.phone_pasangan" inputmode="numeric" pattern="[0-9]*" title="Hanya boleh diisi angka (0-9)" @input="editFormAnswers.phone_pasangan = $el.value.replace(/[^0-9]/g, ''); $el.value = editFormAnswers.phone_pasangan" @keydown="if (!/[0-9]/.test($event.key) && !['Backspace', 'Delete', 'ArrowLeft', 'ArrowRight', 'Tab', 'Home', 'End', 'Enter'].includes($event.key) && !$event.ctrlKey && !$event.metaKey) $event.preventDefault()" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white">
+                                                            <input type="tel" x-model="editFormAnswers.phone_pasangan" inputmode="numeric" pattern="[0-9]*" title="Hanya boleh diisi angka (0-9)" @input="editFormAnswers.phone_pasangan = $el.value.replace(/[^0-9]/g, ''); $el.value = editFormAnswers.phone_pasangan" @keydown="if (!/[0-9]/.test($event.key) && !['Backspace', 'Delete', 'ArrowLeft', 'ArrowRight', 'Tab', 'Home', 'End', 'Enter'].includes($event.key) && !$event.ctrlKey && !$event.metaKey) $event.preventDefault()" class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white">
                                                         </div>
                                                     </div>
                                                     <div>
@@ -5205,7 +5259,7 @@ function clientProfileDetail() {
                                                             <span class="text-black text-sm font-medium block whitespace-pre-wrap break-words" x-text="selectedForm.answers.email_pasangan || '-'"></span>
                                                         </div>
                                                         <div x-show="editingFormCard === 'pra_nikah_pasangan'" x-cloak>
-                                                            <textarea x-model="editFormAnswers.email_pasangan" rows="2" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white"></textarea>
+                                                            <input type="email" x-model="editFormAnswers.email_pasangan" class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white">
                                                         </div>
                                                     </div>
                                                     <div>
@@ -5214,16 +5268,15 @@ function clientProfileDetail() {
                                                             <span class="text-black text-sm font-medium block whitespace-pre-wrap break-words" x-text="selectedForm.answers.agama_pasangan || '-'"></span>
                                                         </div>
                                                         <div x-show="editingFormCard === 'pra_nikah_pasangan'" x-cloak>
-                                                            <select x-model="editFormAnswers.agama_pasangan" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white">
-    <option value="">-- Pilih Agama --</option>
-    <option value="Islam">Islam</option>
-    <option value="Kristen">Kristen</option>
-    <option value="Katolik">Katolik</option>
-    <option value="Hindu">Hindu</option>
-    <option value="Buddha">Buddha</option>
-    <option value="Konghucu">Konghucu</option>
-    <option value="Lainnya">Lainnya</option>
-</select>
+                                                            <select x-model="editFormAnswers.agama_pasangan" class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white">
+                                                                <option value="">-- Pilih Agama --</option>
+                                                                @foreach(config('form_options.id.religion') as $opt)
+                                                                    <option value="{{ $opt }}">{{ $opt }}</option>
+                                                                @endforeach
+                                                                <template x-if="editFormAnswers.agama_pasangan && !@js(config('form_options.id.religion')).includes(editFormAnswers.agama_pasangan)">
+                                                                    <option :value="editFormAnswers.agama_pasangan" x-text="editFormAnswers.agama_pasangan"></option>
+                                                                </template>
+                                                            </select>
                                                         </div>
                                                     </div>
                                                     <div>
@@ -5232,7 +5285,7 @@ function clientProfileDetail() {
                                                             <span class="text-black text-sm font-medium block whitespace-pre-wrap break-words" x-text="selectedForm.answers.suku_bangsa_pasangan || '-'"></span>
                                                         </div>
                                                         <div x-show="editingFormCard === 'pra_nikah_pasangan'" x-cloak>
-                                                            <input type="text" x-model="editFormAnswers.suku_bangsa_pasangan" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white">
+                                                            <input type="text" x-model="editFormAnswers.suku_bangsa_pasangan" class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white">
                                                         </div>
                                                     </div>
                                                     <div>
@@ -5241,18 +5294,15 @@ function clientProfileDetail() {
                                                             <span class="text-black text-sm font-medium block whitespace-pre-wrap break-words" x-text="selectedForm.answers.pendidikan_terakhir_pasangan || '-'"></span>
                                                         </div>
                                                         <div x-show="editingFormCard === 'pra_nikah_pasangan'" x-cloak>
-                                                            <select x-model="editFormAnswers.pendidikan_terakhir_pasangan" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white">
-    <option value="">-- Pilih Pendidikan --</option>
-    <option value="TK">TK</option>
-    <option value="SD">SD</option>
-    <option value="SMP">SMP</option>
-    <option value="SMA / SMK">SMA / SMK</option>
-    <option value="Diploma (D3/D4)">Diploma (D3/D4)</option>
-    <option value="Sarjana (S1)">Sarjana (S1)</option>
-    <option value="Magister (S2)">Magister (S2)</option>
-    <option value="Doktor (S3)">Doktor (S3)</option>
-    <option value="Lainnya">Lainnya</option>
-</select>
+                                                            <select x-model="editFormAnswers.pendidikan_terakhir_pasangan" class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white">
+                                                                <option value="">-- Pilih Pendidikan --</option>
+                                                                @foreach(config('form_options.id.education_adult') as $opt)
+                                                                    <option value="{{ $opt }}">{{ $opt }}</option>
+                                                                @endforeach
+                                                                <template x-if="editFormAnswers.pendidikan_terakhir_pasangan && !@js(config('form_options.id.education_adult')).includes(editFormAnswers.pendidikan_terakhir_pasangan)">
+                                                                    <option :value="editFormAnswers.pendidikan_terakhir_pasangan" x-text="editFormAnswers.pendidikan_terakhir_pasangan"></option>
+                                                                </template>
+                                                            </select>
                                                         </div>
                                                     </div>
                                                     <div>
@@ -5375,7 +5425,7 @@ function clientProfileDetail() {
                                                             <p class="text-black text-sm font-medium block leading-relaxed whitespace-pre-wrap" x-text="selectedForm.answers.hal_ingin_ditingkatkan || '-'"></p>
                                                         </div>
                                                         <div x-show="editingFormCard === 'pra_nikah_rencana'" x-cloak>
-                                                            <input type="text" x-model="editFormAnswers.hal_ingin_ditingkatkan" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white">
+                                                            <textarea x-model="editFormAnswers.hal_ingin_ditingkatkan" rows="2" class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white"></textarea>
                                                         </div>
                                                     </div>
                                                     <div>
@@ -5480,10 +5530,11 @@ function clientProfileDetail() {
                                                             <span class="text-black text-sm font-medium block whitespace-pre-wrap break-words" x-text="selectedForm.answers.pernah_konseling || '-'"></span>
                                                         </div>
                                                         <div x-show="editingFormCard === 'pra_nikah_lain'" x-cloak>
-                                                            <select x-model="editFormAnswers.pernah_konseling" class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white">
-                                                                <option value="Tidak">Tidak</option>
-                                                                <option value="Ya">Ya</option>
-                                                            </select>
+                                                            @include('clients.partials.dossier-edit-radio', [
+                                                                'model' => 'editFormAnswers.pernah_konseling',
+                                                                'name' => 'dossier_pra_nikah_pernah_konseling',
+                                                                'options' => ['Ya', 'Tidak'],
+                                                            ])
                                                         </div>
                                                     </div>
                                                     <div>
@@ -5492,7 +5543,7 @@ function clientProfileDetail() {
                                                             <span class="text-black text-sm font-medium block whitespace-pre-wrap break-words" x-text="selectedForm.answers.nama_konselor || selectedForm.answers.nama_konselor_lama || '-'"></span>
                                                         </div>
                                                         <div x-show="editingFormCard === 'pra_nikah_lain'" x-cloak>
-                                                            <input type="text" x-model="editFormAnswers.nama_konselor" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white">
+                                                            <input type="text" x-model="editFormAnswers.nama_konselor" class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white">
                                                         </div>
                                                     </div>
                                                     <div>
@@ -5501,7 +5552,7 @@ function clientProfileDetail() {
                                                             <span class="text-black text-sm font-medium block whitespace-pre-wrap break-words" x-text="selectedForm.answers.kontak_darurat || '-'"></span>
                                                         </div>
                                                         <div x-show="editingFormCard === 'pra_nikah_lain'" x-cloak>
-                                                            <input type="text" x-model="editFormAnswers.kontak_darurat" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white">
+                                                            <textarea x-model="editFormAnswers.kontak_darurat" rows="2" class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white"></textarea>
                                                         </div>
                                                     </div>
                                                     <div>
@@ -5510,7 +5561,7 @@ function clientProfileDetail() {
                                                             <span class="text-black text-sm font-medium block whitespace-pre-wrap break-words" x-text="selectedForm.answers.sumber_info || '-'"></span>
                                                         </div>
                                                         <div x-show="editingFormCard === 'pra_nikah_lain'" x-cloak>
-                                                            <input type="text" x-model="editFormAnswers.sumber_info" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white">
+                                                            @include('clients.partials.dossier-edit-sumber-info')
                                                         </div>
                                                     </div>
                                                     <div>
@@ -5519,10 +5570,11 @@ function clientProfileDetail() {
                                                             <span class="text-black text-sm font-medium block whitespace-pre-wrap break-words" x-text="selectedForm.answers.preferensi_konseling || '-'"></span>
                                                         </div>
                                                         <div x-show="editingFormCard === 'pra_nikah_lain'" x-cloak>
-                                                            <select x-model="editFormAnswers.preferensi_konseling" class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white">
-                                                                <option value="Online melalui Zoom">Online melalui Zoom</option>
-                                                                <option value="Offline di UCPSC">Offline di UCPSC</option>
-                                                            </select>
+                                                            @include('clients.partials.dossier-edit-radio', [
+                                                                'model' => 'editFormAnswers.preferensi_konseling',
+                                                                'name' => 'dossier_pra_nikah_preferensi_konseling',
+                                                                'options' => ['Online melalui Zoom', 'Offline di UCPSC'],
+                                                            ])
                                                         </div>
                                                     </div>
                                             <div x-show="editingFormCard === 'pra_nikah_lain'" x-cloak class="pt-4 border-t border-slate-100 flex items-center justify-end gap-2.5">
@@ -5669,7 +5721,7 @@ function clientProfileDetail() {
                                                             <span class="text-black text-sm font-medium block whitespace-pre-wrap break-words" x-text="selectedForm.answers.phone || selectedForm.client_phone || '-'"></span>
                                                         </div>
                                                         <div x-show="editingFormCard === 'dewasa_identitas'" x-cloak>
-                                                            <input type="text" x-model="editFormAnswers.phone" inputmode="numeric" pattern="[0-9]*" title="Hanya boleh diisi angka (0-9)" @input="editFormAnswers.phone = $el.value.replace(/[^0-9]/g, ''); $el.value = editFormAnswers.phone" @keydown="if (!/[0-9]/.test($event.key) && !['Backspace', 'Delete', 'ArrowLeft', 'ArrowRight', 'Tab', 'Home', 'End', 'Enter'].includes($event.key) && !$event.ctrlKey && !$event.metaKey) $event.preventDefault()" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white">
+                                                            <input type="tel" x-model="editFormAnswers.phone" inputmode="numeric" pattern="[0-9]*" title="Hanya boleh diisi angka (0-9)" @input="editFormAnswers.phone = $el.value.replace(/[^0-9]/g, ''); $el.value = editFormAnswers.phone" @keydown="if (!/[0-9]/.test($event.key) && !['Backspace', 'Delete', 'ArrowLeft', 'ArrowRight', 'Tab', 'Home', 'End', 'Enter'].includes($event.key) && !$event.ctrlKey && !$event.metaKey) $event.preventDefault()" class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white">
                                                         </div>
                                                     </div>
                                                     <div>
@@ -5678,7 +5730,7 @@ function clientProfileDetail() {
                                                             <span class="text-black text-sm font-medium block whitespace-pre-wrap break-words" x-text="selectedForm.answers.email || '-'"></span>
                                                         </div>
                                                         <div x-show="editingFormCard === 'dewasa_identitas'" x-cloak>
-                                                            <textarea x-model="editFormAnswers.email" rows="2" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white"></textarea>
+                                                            <input type="email" x-model="editFormAnswers.email" class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white">
                                                         </div>
                                                     </div>
                                                     <div>
@@ -5687,16 +5739,15 @@ function clientProfileDetail() {
                                                             <span class="text-black text-sm font-medium block whitespace-pre-wrap break-words" x-text="selectedForm.answers.agama || '-'"></span>
                                                         </div>
                                                         <div x-show="editingFormCard === 'dewasa_identitas'" x-cloak>
-                                                            <select x-model="editFormAnswers.agama" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white">
-    <option value="">-- Pilih Agama --</option>
-    <option value="Islam">Islam</option>
-    <option value="Kristen">Kristen</option>
-    <option value="Katolik">Katolik</option>
-    <option value="Hindu">Hindu</option>
-    <option value="Buddha">Buddha</option>
-    <option value="Konghucu">Konghucu</option>
-    <option value="Lainnya">Lainnya</option>
-</select>
+                                                            <select x-model="editFormAnswers.agama" class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white">
+                                                                <option value="">-- Pilih Agama --</option>
+                                                                @foreach(config('form_options.id.religion') as $opt)
+                                                                    <option value="{{ $opt }}">{{ $opt }}</option>
+                                                                @endforeach
+                                                                <template x-if="editFormAnswers.agama && !@js(config('form_options.id.religion')).includes(editFormAnswers.agama)">
+                                                                    <option :value="editFormAnswers.agama" x-text="editFormAnswers.agama"></option>
+                                                                </template>
+                                                            </select>
                                                         </div>
                                                     </div>
                                                     <div>
@@ -5705,7 +5756,7 @@ function clientProfileDetail() {
                                                             <span class="text-black text-sm font-medium block whitespace-pre-wrap break-words" x-text="selectedForm.answers.suku_bangsa || '-'"></span>
                                                         </div>
                                                         <div x-show="editingFormCard === 'dewasa_identitas'" x-cloak>
-                                                            <input type="text" x-model="editFormAnswers.suku_bangsa" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white">
+                                                            <input type="text" x-model="editFormAnswers.suku_bangsa" class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white">
                                                         </div>
                                                     </div>
                                                     <div>
@@ -5714,18 +5765,15 @@ function clientProfileDetail() {
                                                             <span class="text-black text-sm font-medium block whitespace-pre-wrap break-words" x-text="selectedForm.answers.pendidikan_terakhir || '-'"></span>
                                                         </div>
                                                         <div x-show="editingFormCard === 'dewasa_identitas'" x-cloak>
-                                                            <select x-model="editFormAnswers.pendidikan_terakhir" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white">
-    <option value="">-- Pilih Pendidikan --</option>
-    <option value="TK">TK</option>
-    <option value="SD">SD</option>
-    <option value="SMP">SMP</option>
-    <option value="SMA / SMK">SMA / SMK</option>
-    <option value="Diploma (D3/D4)">Diploma (D3/D4)</option>
-    <option value="Sarjana (S1)">Sarjana (S1)</option>
-    <option value="Magister (S2)">Magister (S2)</option>
-    <option value="Doktor (S3)">Doktor (S3)</option>
-    <option value="Lainnya">Lainnya</option>
-</select>
+                                                            <select x-model="editFormAnswers.pendidikan_terakhir" class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white">
+                                                                <option value="">-- Pilih Pendidikan --</option>
+                                                                @foreach(config('form_options.id.education_adult') as $opt)
+                                                                    <option value="{{ $opt }}">{{ $opt }}</option>
+                                                                @endforeach
+                                                                <template x-if="editFormAnswers.pendidikan_terakhir && !@js(config('form_options.id.education_adult')).includes(editFormAnswers.pendidikan_terakhir)">
+                                                                    <option :value="editFormAnswers.pendidikan_terakhir" x-text="editFormAnswers.pendidikan_terakhir"></option>
+                                                                </template>
+                                                            </select>
                                                         </div>
                                                     </div>
                                                     <div>
@@ -5734,7 +5782,7 @@ function clientProfileDetail() {
                                                             <span class="text-black text-sm font-medium block whitespace-pre-wrap break-words" x-text="selectedForm.answers.pekerjaan || '-'"></span>
                                                         </div>
                                                         <div x-show="editingFormCard === 'dewasa_identitas'" x-cloak>
-                                                            <input type="text" x-model="editFormAnswers.pekerjaan" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white">
+                                                            <input type="text" x-model="editFormAnswers.pekerjaan" class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white">
                                                         </div>
                                                     </div>
                                                     <div>
@@ -5743,7 +5791,7 @@ function clientProfileDetail() {
                                                             <span class="text-black text-sm font-medium block whitespace-pre-wrap break-words" x-text="selectedForm.answers.hobi || '-'"></span>
                                                         </div>
                                                         <div x-show="editingFormCard === 'dewasa_identitas'" x-cloak>
-                                                            <input type="text" x-model="editFormAnswers.hobi" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white">
+                                                            <textarea x-model="editFormAnswers.hobi" rows="2" class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white"></textarea>
                                                         </div>
                                                     </div>
                                             <div x-show="editingFormCard === 'dewasa_identitas'" x-cloak class="pt-4 border-t border-slate-100 flex items-center justify-end gap-2.5">
@@ -5986,7 +6034,7 @@ function clientProfileDetail() {
                                                             <p class="text-black text-sm font-medium block leading-relaxed whitespace-pre-wrap" x-text="selectedForm.answers.relasi_ayah || '-'"></p>
                                                         </div>
                                                         <div x-show="editingFormCard === 'dewasa_relasi'" x-cloak>
-                                                            <input type="text" x-model="editFormAnswers.relasi_ayah" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white">
+                                                            <textarea x-model="editFormAnswers.relasi_ayah" rows="2" class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white"></textarea>
                                                         </div>
                                                     </div>
                                                     <div>
@@ -5995,7 +6043,7 @@ function clientProfileDetail() {
                                                             <p class="text-black text-sm font-medium block leading-relaxed whitespace-pre-wrap" x-text="selectedForm.answers.relasi_ibu || '-'"></p>
                                                         </div>
                                                         <div x-show="editingFormCard === 'dewasa_relasi'" x-cloak>
-                                                            <input type="text" x-model="editFormAnswers.relasi_ibu" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white">
+                                                            <textarea x-model="editFormAnswers.relasi_ibu" rows="2" class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white"></textarea>
                                                         </div>
                                                     </div>
                                                     <div>
@@ -6004,7 +6052,7 @@ function clientProfileDetail() {
                                                             <p class="text-black text-sm font-medium block leading-relaxed whitespace-pre-wrap" x-text="selectedForm.answers.relasi_saudara || '-'"></p>
                                                         </div>
                                                         <div x-show="editingFormCard === 'dewasa_relasi'" x-cloak>
-                                                            <input type="text" x-model="editFormAnswers.relasi_saudara" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white">
+                                                            <textarea x-model="editFormAnswers.relasi_saudara" rows="2" class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white"></textarea>
                                                         </div>
                                                     </div>
                                                     <div>
@@ -6013,7 +6061,7 @@ function clientProfileDetail() {
                                                             <p class="text-black text-sm font-medium block leading-relaxed whitespace-pre-wrap" x-text="selectedForm.answers.relasi_pasangan || '-'"></p>
                                                         </div>
                                                         <div x-show="editingFormCard === 'dewasa_relasi'" x-cloak>
-                                                            <input type="text" x-model="editFormAnswers.relasi_pasangan" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white">
+                                                            <textarea x-model="editFormAnswers.relasi_pasangan" rows="2" class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white"></textarea>
                                                         </div>
                                                     </div>
                                                     <div>
@@ -6022,7 +6070,7 @@ function clientProfileDetail() {
                                                             <p class="text-black text-sm font-medium block leading-relaxed whitespace-pre-wrap" x-text="selectedForm.answers.relasi_anak || '-'"></p>
                                                         </div>
                                                         <div x-show="editingFormCard === 'dewasa_relasi'" x-cloak>
-                                                            <input type="text" x-model="editFormAnswers.relasi_anak" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white">
+                                                            <textarea x-model="editFormAnswers.relasi_anak" rows="2" class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white"></textarea>
                                                         </div>
                                                     </div>
                                             <div x-show="editingFormCard === 'dewasa_relasi'" x-cloak class="pt-4 border-t border-slate-100 flex items-center justify-end gap-2.5">
@@ -6082,10 +6130,11 @@ function clientProfileDetail() {
                                                             <span class="text-black text-sm font-medium block whitespace-pre-wrap break-words" x-text="selectedForm.answers.pernah_konseling || '-'"></span>
                                                         </div>
                                                         <div x-show="editingFormCard === 'dewasa_lain'" x-cloak>
-                                                            <select x-model="editFormAnswers.pernah_konseling" class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white">
-                                                                <option value="Tidak">Tidak</option>
-                                                                <option value="Ya">Ya</option>
-                                                            </select>
+                                                            @include('clients.partials.dossier-edit-radio', [
+                                                                'model' => 'editFormAnswers.pernah_konseling',
+                                                                'name' => 'dossier_dewasa_pernah_konseling',
+                                                                'options' => ['Ya', 'Tidak'],
+                                                            ])
                                                         </div>
                                                     </div>
                                                     <div>
@@ -6103,7 +6152,7 @@ function clientProfileDetail() {
                                                             <span class="text-black text-sm font-medium block whitespace-pre-wrap break-words" x-text="selectedForm.answers.kontak_darurat || '-'"></span>
                                                         </div>
                                                         <div x-show="editingFormCard === 'dewasa_lain'" x-cloak>
-                                                            <input type="text" x-model="editFormAnswers.kontak_darurat" class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white">
+                                                            <textarea x-model="editFormAnswers.kontak_darurat" rows="2" class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white"></textarea>
                                                         </div>
                                                     </div>
                                                     <div>
@@ -6112,7 +6161,7 @@ function clientProfileDetail() {
                                                             <span class="text-black text-sm font-medium block whitespace-pre-wrap break-words" x-text="selectedForm.answers.sumber_info || '-'"></span>
                                                         </div>
                                                         <div x-show="editingFormCard === 'dewasa_lain'" x-cloak>
-                                                            <input type="text" x-model="editFormAnswers.sumber_info" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white">
+                                                            @include('clients.partials.dossier-edit-sumber-info')
                                                         </div>
                                                     </div>
                                                     <div>
@@ -6121,10 +6170,11 @@ function clientProfileDetail() {
                                                             <span class="text-black text-sm font-medium block whitespace-pre-wrap break-words" x-text="selectedForm.answers.preferensi_konseling || '-'"></span>
                                                         </div>
                                                         <div x-show="editingFormCard === 'dewasa_lain'" x-cloak>
-                                                            <select x-model="editFormAnswers.preferensi_konseling" class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white">
-                                                                <option value="Online melalui Zoom">Online melalui Zoom</option>
-                                                                <option value="Offline di UCPSC">Offline di UCPSC</option>
-                                                            </select>
+                                                            @include('clients.partials.dossier-edit-radio', [
+                                                                'model' => 'editFormAnswers.preferensi_konseling',
+                                                                'name' => 'dossier_dewasa_preferensi_konseling',
+                                                                'options' => ['Online melalui Zoom', 'Offline di UCPSC'],
+                                                            ])
                                                         </div>
                                                     </div>
                                             <div x-show="editingFormCard === 'dewasa_lain'" x-cloak class="pt-4 border-t border-slate-100 flex items-center justify-end gap-2.5">
@@ -6271,7 +6321,7 @@ function clientProfileDetail() {
                                                             <span class="text-black text-sm font-medium block whitespace-pre-wrap break-words" x-text="selectedForm.answers.phone || selectedForm.client_phone || '-'"></span>
                                                         </div>
                                                         <div x-show="editingFormCard === 'pernikahan_pendaftar'" x-cloak>
-                                                            <input type="text" x-model="editFormAnswers.phone" inputmode="numeric" pattern="[0-9]*" title="Hanya boleh diisi angka (0-9)" @input="editFormAnswers.phone = $el.value.replace(/[^0-9]/g, ''); $el.value = editFormAnswers.phone" @keydown="if (!/[0-9]/.test($event.key) && !['Backspace', 'Delete', 'ArrowLeft', 'ArrowRight', 'Tab', 'Home', 'End', 'Enter'].includes($event.key) && !$event.ctrlKey && !$event.metaKey) $event.preventDefault()" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white">
+                                                            <input type="tel" x-model="editFormAnswers.phone" inputmode="numeric" pattern="[0-9]*" title="Hanya boleh diisi angka (0-9)" @input="editFormAnswers.phone = $el.value.replace(/[^0-9]/g, ''); $el.value = editFormAnswers.phone" @keydown="if (!/[0-9]/.test($event.key) && !['Backspace', 'Delete', 'ArrowLeft', 'ArrowRight', 'Tab', 'Home', 'End', 'Enter'].includes($event.key) && !$event.ctrlKey && !$event.metaKey) $event.preventDefault()" class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white">
                                                         </div>
                                                     </div>
                                                     <div>
@@ -6280,7 +6330,7 @@ function clientProfileDetail() {
                                                             <span class="text-black text-sm font-medium block whitespace-pre-wrap break-words" x-text="selectedForm.answers.email || '-'"></span>
                                                         </div>
                                                         <div x-show="editingFormCard === 'pernikahan_pendaftar'" x-cloak>
-                                                            <textarea x-model="editFormAnswers.email" rows="2" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white"></textarea>
+                                                            <input type="email" x-model="editFormAnswers.email" class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white">
                                                         </div>
                                                     </div>
                                                     <div>
@@ -6289,16 +6339,15 @@ function clientProfileDetail() {
                                                             <span class="text-black text-sm font-medium block whitespace-pre-wrap break-words" x-text="selectedForm.answers.agama || '-'"></span>
                                                         </div>
                                                         <div x-show="editingFormCard === 'pernikahan_pendaftar'" x-cloak>
-                                                            <select x-model="editFormAnswers.agama" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white">
-    <option value="">-- Pilih Agama --</option>
-    <option value="Islam">Islam</option>
-    <option value="Kristen">Kristen</option>
-    <option value="Katolik">Katolik</option>
-    <option value="Hindu">Hindu</option>
-    <option value="Buddha">Buddha</option>
-    <option value="Konghucu">Konghucu</option>
-    <option value="Lainnya">Lainnya</option>
-</select>
+                                                            <select x-model="editFormAnswers.agama" class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white">
+                                                                <option value="">-- Pilih Agama --</option>
+                                                                @foreach(config('form_options.id.religion') as $opt)
+                                                                    <option value="{{ $opt }}">{{ $opt }}</option>
+                                                                @endforeach
+                                                                <template x-if="editFormAnswers.agama && !@js(config('form_options.id.religion')).includes(editFormAnswers.agama)">
+                                                                    <option :value="editFormAnswers.agama" x-text="editFormAnswers.agama"></option>
+                                                                </template>
+                                                            </select>
                                                         </div>
                                                     </div>
                                                     <div>
@@ -6307,7 +6356,7 @@ function clientProfileDetail() {
                                                             <span class="text-black text-sm font-medium block whitespace-pre-wrap break-words" x-text="selectedForm.answers.suku_bangsa || '-'"></span>
                                                         </div>
                                                         <div x-show="editingFormCard === 'pernikahan_pendaftar'" x-cloak>
-                                                            <input type="text" x-model="editFormAnswers.suku_bangsa" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white">
+                                                            <input type="text" x-model="editFormAnswers.suku_bangsa" class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white">
                                                         </div>
                                                     </div>
                                                     <div>
@@ -6316,18 +6365,15 @@ function clientProfileDetail() {
                                                             <span class="text-black text-sm font-medium block whitespace-pre-wrap break-words" x-text="selectedForm.answers.pendidikan_terakhir || '-'"></span>
                                                         </div>
                                                         <div x-show="editingFormCard === 'pernikahan_pendaftar'" x-cloak>
-                                                            <select x-model="editFormAnswers.pendidikan_terakhir" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white">
-    <option value="">-- Pilih Pendidikan --</option>
-    <option value="TK">TK</option>
-    <option value="SD">SD</option>
-    <option value="SMP">SMP</option>
-    <option value="SMA / SMK">SMA / SMK</option>
-    <option value="Diploma (D3/D4)">Diploma (D3/D4)</option>
-    <option value="Sarjana (S1)">Sarjana (S1)</option>
-    <option value="Magister (S2)">Magister (S2)</option>
-    <option value="Doktor (S3)">Doktor (S3)</option>
-    <option value="Lainnya">Lainnya</option>
-</select>
+                                                            <select x-model="editFormAnswers.pendidikan_terakhir" class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white">
+                                                                <option value="">-- Pilih Pendidikan --</option>
+                                                                @foreach(config('form_options.id.education_adult') as $opt)
+                                                                    <option value="{{ $opt }}">{{ $opt }}</option>
+                                                                @endforeach
+                                                                <template x-if="editFormAnswers.pendidikan_terakhir && !@js(config('form_options.id.education_adult')).includes(editFormAnswers.pendidikan_terakhir)">
+                                                                    <option :value="editFormAnswers.pendidikan_terakhir" x-text="editFormAnswers.pendidikan_terakhir"></option>
+                                                                </template>
+                                                            </select>
                                                         </div>
                                                     </div>
                                                     <div>
@@ -6475,7 +6521,7 @@ function clientProfileDetail() {
                                                             <span class="text-black text-sm font-medium block whitespace-pre-wrap break-words" x-text="selectedForm.answers.phone_pasangan || '-'"></span>
                                                         </div>
                                                         <div x-show="editingFormCard === 'pernikahan_pasangan'" x-cloak>
-                                                            <input type="text" x-model="editFormAnswers.phone_pasangan" inputmode="numeric" pattern="[0-9]*" title="Hanya boleh diisi angka (0-9)" @input="editFormAnswers.phone_pasangan = $el.value.replace(/[^0-9]/g, ''); $el.value = editFormAnswers.phone_pasangan" @keydown="if (!/[0-9]/.test($event.key) && !['Backspace', 'Delete', 'ArrowLeft', 'ArrowRight', 'Tab', 'Home', 'End', 'Enter'].includes($event.key) && !$event.ctrlKey && !$event.metaKey) $event.preventDefault()" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white">
+                                                            <input type="tel" x-model="editFormAnswers.phone_pasangan" inputmode="numeric" pattern="[0-9]*" title="Hanya boleh diisi angka (0-9)" @input="editFormAnswers.phone_pasangan = $el.value.replace(/[^0-9]/g, ''); $el.value = editFormAnswers.phone_pasangan" @keydown="if (!/[0-9]/.test($event.key) && !['Backspace', 'Delete', 'ArrowLeft', 'ArrowRight', 'Tab', 'Home', 'End', 'Enter'].includes($event.key) && !$event.ctrlKey && !$event.metaKey) $event.preventDefault()" class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white">
                                                         </div>
                                                     </div>
                                                     <div>
@@ -6484,7 +6530,7 @@ function clientProfileDetail() {
                                                             <span class="text-black text-sm font-medium block whitespace-pre-wrap break-words" x-text="selectedForm.answers.email_pasangan || '-'"></span>
                                                         </div>
                                                         <div x-show="editingFormCard === 'pernikahan_pasangan'" x-cloak>
-                                                            <textarea x-model="editFormAnswers.email_pasangan" rows="2" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white"></textarea>
+                                                            <input type="email" x-model="editFormAnswers.email_pasangan" class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white">
                                                         </div>
                                                     </div>
                                                     <div>
@@ -6493,16 +6539,15 @@ function clientProfileDetail() {
                                                             <span class="text-black text-sm font-medium block whitespace-pre-wrap break-words" x-text="selectedForm.answers.agama_pasangan || '-'"></span>
                                                         </div>
                                                         <div x-show="editingFormCard === 'pernikahan_pasangan'" x-cloak>
-                                                            <select x-model="editFormAnswers.agama_pasangan" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white">
-    <option value="">-- Pilih Agama --</option>
-    <option value="Islam">Islam</option>
-    <option value="Kristen">Kristen</option>
-    <option value="Katolik">Katolik</option>
-    <option value="Hindu">Hindu</option>
-    <option value="Buddha">Buddha</option>
-    <option value="Konghucu">Konghucu</option>
-    <option value="Lainnya">Lainnya</option>
-</select>
+                                                            <select x-model="editFormAnswers.agama_pasangan" class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white">
+                                                                <option value="">-- Pilih Agama --</option>
+                                                                @foreach(config('form_options.id.religion') as $opt)
+                                                                    <option value="{{ $opt }}">{{ $opt }}</option>
+                                                                @endforeach
+                                                                <template x-if="editFormAnswers.agama_pasangan && !@js(config('form_options.id.religion')).includes(editFormAnswers.agama_pasangan)">
+                                                                    <option :value="editFormAnswers.agama_pasangan" x-text="editFormAnswers.agama_pasangan"></option>
+                                                                </template>
+                                                            </select>
                                                         </div>
                                                     </div>
                                                     <div>
@@ -6511,7 +6556,7 @@ function clientProfileDetail() {
                                                             <span class="text-black text-sm font-medium block whitespace-pre-wrap break-words" x-text="selectedForm.answers.suku_bangsa_pasangan || '-'"></span>
                                                         </div>
                                                         <div x-show="editingFormCard === 'pernikahan_pasangan'" x-cloak>
-                                                            <input type="text" x-model="editFormAnswers.suku_bangsa_pasangan" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white">
+                                                            <input type="text" x-model="editFormAnswers.suku_bangsa_pasangan" class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white">
                                                         </div>
                                                     </div>
                                                     <div>
@@ -6520,18 +6565,15 @@ function clientProfileDetail() {
                                                             <span class="text-black text-sm font-medium block whitespace-pre-wrap break-words" x-text="selectedForm.answers.pendidikan_terakhir_pasangan || '-'"></span>
                                                         </div>
                                                         <div x-show="editingFormCard === 'pernikahan_pasangan'" x-cloak>
-                                                            <select x-model="editFormAnswers.pendidikan_terakhir_pasangan" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white">
-    <option value="">-- Pilih Pendidikan --</option>
-    <option value="TK">TK</option>
-    <option value="SD">SD</option>
-    <option value="SMP">SMP</option>
-    <option value="SMA / SMK">SMA / SMK</option>
-    <option value="Diploma (D3/D4)">Diploma (D3/D4)</option>
-    <option value="Sarjana (S1)">Sarjana (S1)</option>
-    <option value="Magister (S2)">Magister (S2)</option>
-    <option value="Doktor (S3)">Doktor (S3)</option>
-    <option value="Lainnya">Lainnya</option>
-</select>
+                                                            <select x-model="editFormAnswers.pendidikan_terakhir_pasangan" class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white">
+                                                                <option value="">-- Pilih Pendidikan --</option>
+                                                                @foreach(config('form_options.id.education_adult') as $opt)
+                                                                    <option value="{{ $opt }}">{{ $opt }}</option>
+                                                                @endforeach
+                                                                <template x-if="editFormAnswers.pendidikan_terakhir_pasangan && !@js(config('form_options.id.education_adult')).includes(editFormAnswers.pendidikan_terakhir_pasangan)">
+                                                                    <option :value="editFormAnswers.pendidikan_terakhir_pasangan" x-text="editFormAnswers.pendidikan_terakhir_pasangan"></option>
+                                                                </template>
+                                                            </select>
                                                         </div>
                                                     </div>
                                                     <div>
@@ -6854,10 +6896,11 @@ function clientProfileDetail() {
                                                             <span class="text-black text-sm font-medium block whitespace-pre-wrap break-words" x-text="selectedForm.answers.pernah_konseling || '-'"></span>
                                                         </div>
                                                         <div x-show="editingFormCard === 'pernikahan_lain'" x-cloak>
-                                                            <select x-model="editFormAnswers.pernah_konseling" class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white">
-                                                                <option value="Tidak">Tidak</option>
-                                                                <option value="Ya">Ya</option>
-                                                            </select>
+                                                            @include('clients.partials.dossier-edit-radio', [
+                                                                'model' => 'editFormAnswers.pernah_konseling',
+                                                                'name' => 'dossier_pernikahan_pernah_konseling',
+                                                                'options' => ['Ya', 'Tidak'],
+                                                            ])
                                                         </div>
                                                     </div>
                                                     <div>
@@ -6875,7 +6918,7 @@ function clientProfileDetail() {
                                                             <span class="text-black text-sm font-medium block whitespace-pre-wrap break-words" x-text="selectedForm.answers.kontak_darurat || '-'"></span>
                                                         </div>
                                                         <div x-show="editingFormCard === 'pernikahan_lain'" x-cloak>
-                                                            <input type="text" x-model="editFormAnswers.kontak_darurat" class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white">
+                                                            <textarea x-model="editFormAnswers.kontak_darurat" rows="2" class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white"></textarea>
                                                         </div>
                                                     </div>
                                                     <div>
@@ -6884,7 +6927,7 @@ function clientProfileDetail() {
                                                             <span class="text-black text-sm font-medium block whitespace-pre-wrap break-words" x-text="selectedForm.answers.sumber_info || '-'"></span>
                                                         </div>
                                                         <div x-show="editingFormCard === 'pernikahan_lain'" x-cloak>
-                                                            <input type="text" x-model="editFormAnswers.sumber_info" class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white">
+                                                            @include('clients.partials.dossier-edit-sumber-info')
                                                         </div>
                                                     </div>
                                                     <div>
@@ -6893,10 +6936,11 @@ function clientProfileDetail() {
                                                             <span class="text-black text-sm font-medium block whitespace-pre-wrap break-words" x-text="selectedForm.answers.preferensi_konseling || '-'"></span>
                                                         </div>
                                                         <div x-show="editingFormCard === 'pernikahan_lain'" x-cloak>
-                                                            <select x-model="editFormAnswers.preferensi_konseling" class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white">
-                                                                <option value="Online melalui Zoom">Online melalui Zoom</option>
-                                                                <option value="Offline di UCPSC">Offline di UCPSC</option>
-                                                            </select>
+                                                            @include('clients.partials.dossier-edit-radio', [
+                                                                'model' => 'editFormAnswers.preferensi_konseling',
+                                                                'name' => 'dossier_pernikahan_preferensi_konseling',
+                                                                'options' => ['Online melalui Zoom', 'Offline di UCPSC'],
+                                                            ])
                                                         </div>
                                                     </div>
                                             <div x-show="editingFormCard === 'pernikahan_lain'" x-cloak class="pt-4 border-t border-slate-100 flex items-center justify-end gap-2.5">
@@ -7043,7 +7087,7 @@ function clientProfileDetail() {
                                                             <span class="text-black text-sm font-medium block whitespace-pre-wrap break-words" x-text="selectedForm.answers.phone || selectedForm.client_phone || '-'"></span>
                                                         </div>
                                                         <div x-show="editingFormCard === 'anak_datadiri'" x-cloak>
-                                                            <input type="text" x-model="editFormAnswers.phone" inputmode="numeric" pattern="[0-9]*" title="Hanya boleh diisi angka (0-9)" @input="editFormAnswers.phone = $el.value.replace(/[^0-9]/g, ''); $el.value = editFormAnswers.phone" @keydown="if (!/[0-9]/.test($event.key) && !['Backspace', 'Delete', 'ArrowLeft', 'ArrowRight', 'Tab', 'Home', 'End', 'Enter'].includes($event.key) && !$event.ctrlKey && !$event.metaKey) $event.preventDefault()" class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white">
+                                                            <input type="tel" x-model="editFormAnswers.phone" inputmode="numeric" pattern="[0-9]*" title="Hanya boleh diisi angka (0-9)" @input="editFormAnswers.phone = $el.value.replace(/[^0-9]/g, ''); $el.value = editFormAnswers.phone" @keydown="if (!/[0-9]/.test($event.key) && !['Backspace', 'Delete', 'ArrowLeft', 'ArrowRight', 'Tab', 'Home', 'End', 'Enter'].includes($event.key) && !$event.ctrlKey && !$event.metaKey) $event.preventDefault()" class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white">
                                                         </div>
                                                     </div>
                                                     <div>
@@ -7238,7 +7282,7 @@ function clientProfileDetail() {
                                                             <label class="block text-xs font-medium text-slate-500 mb-1">No. Telp/HP {{ $pl }}</label>
                                                             <div x-show="editingFormCard !== 'anak_orangtua'" class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers['phone_{{ $pr }}'] || '-'"></div>
                                                             <div x-show="editingFormCard === 'anak_orangtua'" x-cloak>
-                                                                <input type="text" x-model="editFormAnswers['phone_{{ $pr }}']" inputmode="numeric" pattern="[0-9]*" title="Hanya boleh diisi angka (0-9)" @input="editFormAnswers['phone_{{ $pr }}'] = $el.value.replace(/[^0-9]/g, ''); $el.value = editFormAnswers['phone_{{ $pr }}']" class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white">
+                                                                <input type="tel" x-model="editFormAnswers['phone_{{ $pr }}']" inputmode="numeric" pattern="[0-9]*" title="Hanya boleh diisi angka (0-9)" @input="editFormAnswers['phone_{{ $pr }}'] = $el.value.replace(/[^0-9]/g, ''); $el.value = editFormAnswers['phone_{{ $pr }}']" class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white">
                                                             </div>
                                                         </div>
                                                         <div>
@@ -7454,7 +7498,7 @@ function clientProfileDetail() {
                                                             <p class="text-black text-sm font-medium block leading-relaxed whitespace-pre-wrap" x-text="selectedForm.answers.relasi_ayah || selectedForm.answers.relasi_dengan_ayah || '-'"></p>
                                                         </div>
                                                         <div x-show="editingFormCard === 'anak_relasi'" x-cloak>
-                                                            <input type="text" x-model="editFormAnswers.relasi_ayah" class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white">
+                                                            <textarea x-model="editFormAnswers.relasi_ayah" rows="2" class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white"></textarea>
                                                         </div>
                                                     </div>
                                                     <div>
@@ -7463,7 +7507,7 @@ function clientProfileDetail() {
                                                             <p class="text-black text-sm font-medium block leading-relaxed whitespace-pre-wrap" x-text="selectedForm.answers.relasi_ibu || selectedForm.answers.relasi_dengan_ibu || '-'"></p>
                                                         </div>
                                                         <div x-show="editingFormCard === 'anak_relasi'" x-cloak>
-                                                            <input type="text" x-model="editFormAnswers.relasi_ibu" class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white">
+                                                            <textarea x-model="editFormAnswers.relasi_ibu" rows="2" class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white"></textarea>
                                                         </div>
                                                     </div>
                                                     <div>
@@ -7472,7 +7516,7 @@ function clientProfileDetail() {
                                                             <p class="text-black text-sm font-medium block leading-relaxed whitespace-pre-wrap" x-text="selectedForm.answers.relasi_saudara || selectedForm.answers.relasi_dengan_saudara || '-'"></p>
                                                         </div>
                                                         <div x-show="editingFormCard === 'anak_relasi'" x-cloak>
-                                                            <input type="text" x-model="editFormAnswers.relasi_saudara" class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white">
+                                                            <textarea x-model="editFormAnswers.relasi_saudara" rows="2" class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white"></textarea>
                                                         </div>
                                                     </div>
                                                     <div>
@@ -7481,7 +7525,7 @@ function clientProfileDetail() {
                                                             <p class="text-black text-sm font-medium block leading-relaxed whitespace-pre-wrap" x-text="selectedForm.answers.relasi_teman || selectedForm.answers.relasi_dengan_teman || '-'"></p>
                                                         </div>
                                                         <div x-show="editingFormCard === 'anak_relasi'" x-cloak>
-                                                            <input type="text" x-model="editFormAnswers.relasi_teman" class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white">
+                                                            <textarea x-model="editFormAnswers.relasi_teman" rows="2" class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white"></textarea>
                                                         </div>
                                                     </div>
                                             <div x-show="editingFormCard === 'anak_relasi'" x-cloak class="pt-4 border-t border-slate-100 flex items-center justify-end gap-2.5">
@@ -7541,10 +7585,11 @@ function clientProfileDetail() {
                                                             <span class="text-black text-sm font-medium block whitespace-pre-wrap break-words" x-text="selectedForm.answers.pernah_konseling || '-'"></span>
                                                         </div>
                                                         <div x-show="editingFormCard === 'anak_lain'" x-cloak>
-                                                            <select x-model="editFormAnswers.pernah_konseling" class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white">
-                                                                <option value="Tidak">Tidak</option>
-                                                                <option value="Ya">Ya</option>
-                                                            </select>
+                                                            @include('clients.partials.dossier-edit-radio', [
+                                                                'model' => 'editFormAnswers.pernah_konseling',
+                                                                'name' => 'dossier_anak_pernah_konseling',
+                                                                'options' => ['Ya', 'Tidak'],
+                                                            ])
                                                         </div>
                                                     </div>
                                                     <div>
@@ -7562,7 +7607,7 @@ function clientProfileDetail() {
                                                             <span class="text-black text-sm font-medium block whitespace-pre-wrap break-words" x-text="selectedForm.answers.kontak_darurat || '-'"></span>
                                                         </div>
                                                         <div x-show="editingFormCard === 'anak_lain'" x-cloak>
-                                                            <input type="text" x-model="editFormAnswers.kontak_darurat" class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white">
+                                                            <textarea x-model="editFormAnswers.kontak_darurat" rows="2" class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white"></textarea>
                                                         </div>
                                                     </div>
                                                     <div>
@@ -7571,7 +7616,7 @@ function clientProfileDetail() {
                                                             <span class="text-black text-sm font-medium block whitespace-pre-wrap break-words" x-text="selectedForm.answers.sumber_info || '-'"></span>
                                                         </div>
                                                         <div x-show="editingFormCard === 'anak_lain'" x-cloak>
-                                                            <input type="text" x-model="editFormAnswers.sumber_info" class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white">
+                                                            @include('clients.partials.dossier-edit-sumber-info')
                                                         </div>
                                                     </div>
                                                     <div>
@@ -7580,10 +7625,11 @@ function clientProfileDetail() {
                                                             <span class="text-black text-sm font-medium block whitespace-pre-wrap break-words" x-text="selectedForm.answers.preferensi_konseling || '-'"></span>
                                                         </div>
                                                         <div x-show="editingFormCard === 'anak_lain'" x-cloak>
-                                                            <select x-model="editFormAnswers.preferensi_konseling" class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white">
-                                                                <option value="Online melalui Zoom">Online melalui Zoom</option>
-                                                                <option value="Offline di UCPSC">Offline di UCPSC</option>
-                                                            </select>
+                                                            @include('clients.partials.dossier-edit-radio', [
+                                                                'model' => 'editFormAnswers.preferensi_konseling',
+                                                                'name' => 'dossier_anak_preferensi_konseling',
+                                                                'options' => ['Online melalui Zoom', 'Offline di UCPSC'],
+                                                            ])
                                                         </div>
                                                     </div>
                                             <div x-show="editingFormCard === 'anak_lain'" x-cloak class="pt-4 border-t border-slate-100 flex items-center justify-end gap-2.5">
@@ -7739,7 +7785,7 @@ function clientProfileDetail() {
                                                             <span class="text-black text-sm font-medium block whitespace-pre-wrap break-words" x-text="selectedForm.answers.phone || selectedForm.client_phone || '-'"></span>
                                                         </div>
                                                         <div x-show="editingFormCard === 'non_industri_identitas'" x-cloak>
-                                                            <input type="text" x-model="editFormAnswers.phone" inputmode="numeric" pattern="[0-9]*" title="Hanya boleh diisi angka (0-9)" @input="editFormAnswers.phone = $el.value.replace(/[^0-9]/g, ''); $el.value = editFormAnswers.phone" @keydown="if (!/[0-9]/.test($event.key) && !['Backspace', 'Delete', 'ArrowLeft', 'ArrowRight', 'Tab', 'Home', 'End', 'Enter'].includes($event.key) && !$event.ctrlKey && !$event.metaKey) $event.preventDefault()" class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white">
+                                                            <input type="tel" x-model="editFormAnswers.phone" inputmode="numeric" pattern="[0-9]*" title="Hanya boleh diisi angka (0-9)" @input="editFormAnswers.phone = $el.value.replace(/[^0-9]/g, ''); $el.value = editFormAnswers.phone" @keydown="if (!/[0-9]/.test($event.key) && !['Backspace', 'Delete', 'ArrowLeft', 'ArrowRight', 'Tab', 'Home', 'End', 'Enter'].includes($event.key) && !$event.ctrlKey && !$event.metaKey) $event.preventDefault()" class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white">
                                                         </div>
                                                     </div>
                                                     <div>
@@ -7921,7 +7967,15 @@ function clientProfileDetail() {
                                                                 <label class="block text-xs font-medium text-slate-500 mb-1">Pendidikan</label>
                                                                 <div x-show="editingFormCard !== 'non_industri_keluarga'" class="px-3.5 py-2.5 bg-white rounded-lg border border-slate-200 min-h-[42px] flex items-center text-sm font-medium text-black whitespace-pre-wrap break-words" x-text="selectedForm.answers['saudara_{{ $sdrNum }}_pendidikan'] || '-'"></div>
                                                                 <div x-show="editingFormCard === 'non_industri_keluarga'" x-cloak>
-                                                                    <input type="text" x-model="editFormAnswers['saudara_{{ $sdrNum }}_pendidikan']" class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] text-sm font-medium text-black min-h-[42px] bg-white">
+                                                                    <select x-model="editFormAnswers['saudara_{{ $sdrNum }}_pendidikan']" class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white">
+                                                                        <option value="">-- Pilih Pendidikan --</option>
+                                                                        @foreach(config('form_options.id.education_child') as $opt)
+                                                                            <option value="{{ $opt }}">{{ $opt }}</option>
+                                                                        @endforeach
+                                                                        <template x-if="editFormAnswers['saudara_{{ $sdrNum }}_pendidikan'] && !@js(config('form_options.id.education_child')).includes(editFormAnswers['saudara_{{ $sdrNum }}_pendidikan'])">
+                                                                            <option :value="editFormAnswers['saudara_{{ $sdrNum }}_pendidikan']" x-text="editFormAnswers['saudara_{{ $sdrNum }}_pendidikan']"></option>
+                                                                        </template>
+                                                                    </select>
                                                                 </div>
                                                             </div>
                                                             <div>
@@ -8260,7 +8314,15 @@ function clientProfileDetail() {
                                                             <span class="text-black text-sm font-medium block whitespace-pre-wrap break-words" x-text="selectedForm.answers.gender || '-'"></span>
                                                         </div>
                                                         <div x-show="editingFormCard === 'biography_en_personal'" x-cloak>
-                                                            <input type="text" x-model="editFormAnswers.gender" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white">
+                                                            <select x-model="editFormAnswers.gender" class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white">
+                                                                <option value="">-- Select Gender --</option>
+                                                                @foreach(config('form_options.en.gender') as $opt)
+                                                                    <option value="{{ $opt }}">{{ $opt }}</option>
+                                                                @endforeach
+                                                                <template x-if="editFormAnswers.gender && !@js(config('form_options.en.gender')).includes(editFormAnswers.gender)">
+                                                                    <option :value="editFormAnswers.gender" x-text="editFormAnswers.gender"></option>
+                                                                </template>
+                                                            </select>
                                                         </div>
                                                     </div>
                                                     <div>
@@ -8297,7 +8359,7 @@ function clientProfileDetail() {
                                                             <p class="text-black text-sm font-medium block leading-relaxed whitespace-pre-wrap" x-text="selectedForm.answers.current_address || selectedForm.answers.alamat || '-'"></p>
                                                         </div>
                                                         <div x-show="editingFormCard === 'biography_en_personal'" x-cloak>
-                                                            <input type="text" x-model="editFormAnswers.current_address" class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white">
+                                                            <textarea x-model="editFormAnswers.current_address" rows="2" class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white"></textarea>
                                                         </div>
                                                     </div>
                                                     <div>
@@ -8306,7 +8368,7 @@ function clientProfileDetail() {
                                                             <span class="text-black text-sm font-medium block whitespace-pre-wrap break-words" x-text="selectedForm.answers.phone || selectedForm.client_phone || '-'"></span>
                                                         </div>
                                                         <div x-show="editingFormCard === 'biography_en_personal'" x-cloak>
-                                                            <input type="text" x-model="editFormAnswers.phone" inputmode="numeric" pattern="[0-9]*" title="Hanya boleh diisi angka (0-9)" @input="editFormAnswers.phone = $el.value.replace(/[^0-9]/g, ''); $el.value = editFormAnswers.phone" @keydown="if (!/[0-9]/.test($event.key) && !['Backspace', 'Delete', 'ArrowLeft', 'ArrowRight', 'Tab', 'Home', 'End', 'Enter'].includes($event.key) && !$event.ctrlKey && !$event.metaKey) $event.preventDefault()" class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white">
+                                                            <input type="tel" x-model="editFormAnswers.phone" inputmode="numeric" pattern="[0-9]*" title="Hanya boleh diisi angka (0-9)" @input="editFormAnswers.phone = $el.value.replace(/[^0-9]/g, ''); $el.value = editFormAnswers.phone" @keydown="if (!/[0-9]/.test($event.key) && !['Backspace', 'Delete', 'ArrowLeft', 'ArrowRight', 'Tab', 'Home', 'End', 'Enter'].includes($event.key) && !$event.ctrlKey && !$event.metaKey) $event.preventDefault()" class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs bg-white">
                                                         </div>
                                                     </div>
                                                     <div>
@@ -8824,11 +8886,20 @@ function clientProfileDetail() {
             <p class="text-xs font-medium text-slate-500 leading-relaxed">
                 Apakah Anda yakin ingin menghapus data klien <span class="text-black font-medium">{{ $client->name }}</span> beserta seluruh riwayat formulir dan reservasi terkait? Tindakan ini permanen.
             </p>
-            <form action="{{ route('clients.destroy', $client) }}" method="POST" class="flex items-center justify-end gap-2 pt-2">
+            <form action="{{ route('clients.destroy', $client) }}" method="POST" class="space-y-4">
                 @csrf
                 @method('DELETE')
-                <button type="button" @click="deleteModalOpen = false" class="px-4 py-2 rounded-lg text-xs font-semibold bg-white hover:bg-purple-50 text-purple-deep border border-[#D9C2F0] shadow-xs cursor-pointer">Batal</button>
-                <button type="submit" class="px-4 py-2 rounded-lg text-xs font-semibold bg-red-500 hover:bg-red-600 text-white shadow-xs cursor-pointer">Ya, Hapus Klien</button>
+                <div>
+                    <label class="text-xs font-medium text-slate-500 mb-1 block">Alasan Penghapusan (Wajib untuk Audit) *</label>
+                    <textarea name="audit_reason" rows="2" required minlength="5" placeholder="Tulis alasan penghapusan data klien ini (minimal 5 karakter)..." class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] bg-white text-sm font-medium text-black focus:ring-2 focus:ring-purple-deep focus:outline-none"></textarea>
+                </div>
+                <div class="flex items-center justify-end gap-2 pt-1">
+                    <button type="button" @click="deleteModalOpen = false" class="px-4 py-2 rounded-lg text-xs font-semibold bg-white hover:bg-purple-50 text-purple-deep border border-[#D9C2F0] shadow-xs cursor-pointer">Batal</button>
+                    <button type="submit" class="px-4 py-2 rounded-lg text-xs font-semibold bg-red-500 hover:bg-red-600 text-white shadow-xs cursor-pointer inline-flex items-center gap-1.5">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                        <span>Ya, Hapus Klien</span>
+                    </button>
+                </div>
             </form>
         </div>
     </div>

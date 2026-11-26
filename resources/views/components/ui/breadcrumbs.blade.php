@@ -48,6 +48,10 @@
                 ['label' => 'Formulir Klien', 'url' => route('client-forms.index')],
                 ['label' => 'Detail Formulir'],
             ],
+            'incoming-forms.index' => [
+                ['label' => 'Klien & Psikolog'],
+                ['label' => 'Log Formulir Masuk'],
+            ],
             'counselors.index' => [
                 ['label' => 'Klien & Psikolog'],
                 ['label' => 'Psikolog'],
@@ -110,6 +114,10 @@
             'assignments.index' => [
                 ['label' => 'Administrasi'],
                 ['label' => 'Kelola Penugasan'],
+            ],
+            'activity-logs.index' => [
+                ['label' => 'Administrasi'],
+                ['label' => 'Log Aktivitas Users'],
             ],
             'staff-management.index' => [
                 ['label' => 'Administrasi'],

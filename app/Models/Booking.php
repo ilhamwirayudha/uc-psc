@@ -6,9 +6,11 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Booking extends Model
 {
+    use SoftDeletes;
 
     protected $fillable = [
         'client_id',
@@ -374,6 +376,84 @@ class Booking extends Model
     {
         return in_array($this->payment_workflow_status, ['lunas', 'lunas_overtime'], true)
             || !is_null($this->paid_at);
+    }
+
+    /**
+     * Kunci perubahan finansial/penghapusan untuk transaksi Lunas bagi non-Admin.
+     */
+    public function isFinancialLockedFor(?User $user): bool
+    {
+        return $this->isPaid() && (! $user || ! $user->isAdmin());
+    }
+
+    /**
+     * Deteksi apakah payload update menurunkan tarif/nominal atau mengubah skema menjadi Gratis (-).
+     *
+     * @param  array<string, mixed>  $validated
+     */
+    public function isLoweringPrice(array $validated): bool
+    {
+        if (array_key_exists('final_price', $validated) && $validated['final_price'] !== null && $validated['final_price'] !== '') {
+            $newFinal = (float) $validated['final_price'];
+            if ($this->final_price !== null && $newFinal < (float) $this->final_price) {
+                return true;
+            }
+            if ($this->final_price === null && $this->price !== null && $newFinal < (float) $this->price) {
+                return true;
+            }
+        }
+
+        if (array_key_exists('price', $validated) && $validated['price'] !== null && $validated['price'] !== '') {
+            $newPrice = (float) $validated['price'];
+            if ($this->price !== null && $newPrice < (float) $this->price) {
+                return true;
+            }
+        }
+
+        if (array_key_exists('overtime_final_price', $validated) && $validated['overtime_final_price'] !== null && $validated['overtime_final_price'] !== '') {
+            $newOtFinal = (float) $validated['overtime_final_price'];
+            if ($this->overtime_final_price !== null && $newOtFinal < (float) $this->overtime_final_price) {
+                return true;
+            }
+        }
+
+        if (isset($validated['billing_scheme']) && $validated['billing_scheme'] === '-' && $this->billing_scheme !== '-') {
+            return true;
+        }
+
+        return false;
+    }
+
+    /**
+     * Deteksi apakah payload update mengubah data finansial pada booking yang sudah berstatus Lunas.
+     *
+     * @param  array<string, mixed>  $validated
+     */
+    public function isModifyingPaidFinancials(array $validated): bool
+    {
+        if (! $this->isPaid()) {
+            return false;
+        }
+
+        if (array_key_exists('final_price', $validated) && (float) ($validated['final_price'] ?? 0) !== (float) ($this->final_price ?? 0)) {
+            if ($validated['final_price'] !== null || $this->final_price !== null) {
+                return true;
+            }
+        }
+
+        if (array_key_exists('price', $validated) && $validated['price'] !== null && (float) $validated['price'] !== (float) ($this->price ?? 0)) {
+            return true;
+        }
+
+        if (isset($validated['billing_scheme']) && $validated['billing_scheme'] !== $this->billing_scheme) {
+            return true;
+        }
+
+        if (isset($validated['payment_workflow_status']) && $validated['payment_workflow_status'] !== $this->payment_workflow_status) {
+            return true;
+        }
+
+        return false;
     }
 
     public function allowsDeliveryBeforePayment(): bool

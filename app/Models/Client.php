@@ -6,9 +6,11 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Client extends Model
 {
+    use SoftDeletes;
 
 
     protected $fillable = [
@@ -41,7 +43,9 @@ class Client extends Model
     protected static function booted(): void
     {
         static::deleting(function (Client $client) {
-            $client->clientForms()->delete();
+            if ($client->isForceDeleting()) {
+                $client->clientForms()->delete();
+            }
         });
 
         static::updated(function (Client $client) {

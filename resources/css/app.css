@@ -32,7 +32,7 @@
 
 html {
     font-size: 100%;
-    zoom: 0.85;
+    zoom: 0.765;
     -webkit-text-size-adjust: 100%;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
@@ -55,7 +55,7 @@ h6 {
 
 @layer utilities {
     .min-h-screen {
-        min-height: calc(100vh / 0.85);
+        min-height: calc(100vh / 0.765);
     }
 
     .grad-purple {
@@ -354,4 +354,55 @@ select:not([multiple]):not([size]) {
 
 select:not([multiple]):not([size]):disabled {
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2394A3B8' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+}
+
+/* ==========================================================================
+   CALENDAR TARGET DATE BREATHING HIGHLIGHT (From Dashboard Agenda Terdekat)
+   ========================================================================== */
+@keyframes ucCalendarCellBreath {
+    0%, 100% {
+        background-color: rgba(241, 237, 247, 0.55);
+        box-shadow: inset 0 0 0 2px rgba(92, 62, 138, 0.55), 0 0 0 0 rgba(118, 79, 176, 0.08);
+    }
+    50% {
+        background-color: rgba(217, 206, 233, 0.58);
+        box-shadow: inset 0 0 0 2.5px rgba(92, 62, 138, 0.95), 0 0 18px 1px rgba(118, 79, 176, 0.28);
+    }
+}
+
+@keyframes ucCalendarChipBreath {
+    0%, 100% {
+        box-shadow: 0 0 0 0 rgba(92, 62, 138, 0.45);
+        transform: scale(1);
+    }
+    50% {
+        box-shadow: 0 0 0 4px rgba(118, 79, 176, 0.28);
+        transform: scale(1.015);
+    }
+}
+
+.calendar-day-breathing {
+    position: relative;
+    z-index: 5;
+    animation: ucCalendarCellBreath 1.8s ease-in-out infinite;
+}
+
+.calendar-event-breathing {
+    position: relative;
+    z-index: 6;
+    animation: ucCalendarChipBreath 1.8s ease-in-out infinite;
+}
+
+@keyframes ucBellRing {
+    0%, 100% { transform: rotate(0deg); }
+    15% { transform: rotate(14deg); }
+    30% { transform: rotate(-12deg); }
+    45% { transform: rotate(9deg); }
+    60% { transform: rotate(-6deg); }
+    75% { transform: rotate(3deg); }
+}
+
+.uc-bell-ringing {
+    transform-origin: top center;
+    animation: ucBellRing 0.85s ease-in-out;
 }

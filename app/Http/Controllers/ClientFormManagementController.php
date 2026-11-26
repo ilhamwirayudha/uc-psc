@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Middleware\EnforceDomainBoundary;
 use App\Models\ClientForm;
+use App\Services\ActivityLogger;
 use Illuminate\Http\Request;
 
 class ClientFormManagementController extends Controller
@@ -113,7 +114,7 @@ class ClientFormManagementController extends Controller
                 'badge' => 'Aktif & Siap Digunakan',
                 'status' => 'active',
                 'status_label' => 'Aktif',
-                'fields_count' => '32 Questions',
+                'fields_count' => '123 Questions',
                 'responses_count' => $counts['biography_en'] ?? 0,
                 'last_submission' => $latestSubmissions['biography_en'] ? $latestSubmissions['biography_en']->diffForHumans() : 'Belum ada respon',
                 'created_at' => '26 Sep 2026',
@@ -130,7 +131,7 @@ class ClientFormManagementController extends Controller
                 'badge' => 'Aktif & Siap Digunakan',
                 'status' => 'active',
                 'status_label' => 'Aktif',
-                'fields_count' => '35 Pertanyaan',
+                'fields_count' => '122 Pertanyaan',
                 'responses_count' => $counts['non_industri'] ?? 0,
                 'last_submission' => $latestSubmissions['non_industri'] ? $latestSubmissions['non_industri']->diffForHumans() : 'Belum ada respon',
                 'created_at' => '26 Sep 2026',
@@ -147,7 +148,7 @@ class ClientFormManagementController extends Controller
                 'badge' => 'Aktif & Siap Digunakan',
                 'status' => 'active',
                 'status_label' => 'Aktif',
-                'fields_count' => '42 Pertanyaan',
+                'fields_count' => '190 Pertanyaan',
                 'responses_count' => $counts['industri'] ?? 0,
                 'last_submission' => $latestSubmissions['industri'] ? $latestSubmissions['industri']->diffForHumans() : 'Belum ada respon',
                 'created_at' => '26 Sep 2026',
@@ -203,7 +204,7 @@ class ClientFormManagementController extends Controller
                 'badge_color' => 'bg-emerald-100 text-emerald-800 border-emerald-200',
                 'url' => EnforceDomainBoundary::buildFormUrl('public.client-form.dewasa'),
                 'icon' => '👤',
-                'fields_count' => '33 Pertanyaan',
+                'fields_count' => '36 Pertanyaan',
                 'is_ready' => true,
             ],
             'pra_nikah' => [
@@ -300,7 +301,9 @@ class ClientFormManagementController extends Controller
             $query->where(function ($q) use ($search) {
                 $q->where('client_name', 'like', "%{$search}%")
                   ->orWhere('client_phone', 'like', "%{$search}%")
-                  ->orWhere('ticket_number', 'like', "%{$search}%");
+                  ->orWhere('ticket_number', 'like', "%{$search}%")
+                  ->orWhere('company_name', 'like', "%{$search}%")
+                  ->orWhereHas('client', fn ($cq) => $cq->where('company_name', 'like', "%{$search}%"));
             });
         }
 
@@ -319,6 +322,19 @@ class ClientFormManagementController extends Controller
         }
 
         $clientForm->load(['client', 'booking']);
+
+        $clientLabel = $clientForm->client_name ?: ($clientForm->client?->name ?? 'Klien');
+        ActivityLogger::recordOnceWithinMinutes(
+            'privasi',
+            'client_form.viewed',
+            'Membuka Berkas Formulir Klien',
+            "Membuka berkas formulir {$clientForm->form_type_label} ({$clientForm->ticket_number}) milik {$clientLabel}.",
+            $clientForm->ticket_number,
+            [
+                'subject_type' => 'ClientForm',
+                'subject_id' => $clientForm->id,
+            ]
+        );
 
         if (request()->ajax() || request()->wantsJson()) {
             return response()->json([
@@ -340,6 +356,19 @@ class ClientFormManagementController extends Controller
         }
 
         $clientForm->load(['client', 'booking']);
+
+        $clientLabel = $clientForm->client_name ?: ($clientForm->client?->name ?? 'Klien');
+        ActivityLogger::recordForCurrentUser(
+            'privasi',
+            'client_form.exported_pdf',
+            'Mengunduh / Mencetak PDF Formulir Klien',
+            "Mencetak atau mengunduh PDF berkas formulir {$clientForm->form_type_label} ({$clientForm->ticket_number}) milik {$clientLabel}.",
+            $clientForm->ticket_number,
+            [
+                'subject_type' => 'ClientForm',
+                'subject_id' => $clientForm->id,
+            ]
+        );
 
         return view('client-forms.client-form-print-dossier', compact('clientForm'));
     }
@@ -534,6 +563,10 @@ class ClientFormManagementController extends Controller
      */
     public function latestSignature(Request $request)
     {
+        if ($request->hasSession()) {
+            $request->session()->reflash();
+        }
+
         return response()
             ->json(self::computeLatestSignature(auth()->user()))
             ->header('Cache-Control', 'no-store, no-cache, must-revalidate');

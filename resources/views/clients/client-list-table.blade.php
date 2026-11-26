@@ -97,26 +97,26 @@
     }
 }">
     {{-- Header --}}
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
-        <form @submit.prevent="fetchResults()" method="GET" class="flex flex-wrap items-center gap-3 flex-1 max-w-3xl">
-            <div class="relative flex-1 min-w-[220px] sm:min-w-[280px]">
-                <svg class="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#6B5B85]" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-5">
+        <form @submit.prevent="fetchResults()" method="GET" class="flex flex-wrap items-center gap-3 flex-1 max-w-md">
+            <div class="relative flex-1 min-w-[220px]">
+                <svg class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
                 <input type="text"
                     name="search"
                     x-model="search"
                     @input="onSearch()"
                     @keydown.enter.prevent="fetchResults()"
                     placeholder="Cari nama, no. telepon, atau email klien..."
-                    class="w-full pl-10 pr-10 py-2.5 rounded-xl glass-input text-sm focus:outline-none focus:ring-2 focus:ring-purple-deep focus:border-transparent">
+                    class="w-full h-[42px] pl-10 pr-10 rounded-lg glass-input text-sm font-medium text-black placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-purple-deep">
 
                 {{-- Clear button saat ada teks --}}
                 <button type="button"
                     x-show="search.length > 0 && !loading"
                     @click="clearSearch()"
                     x-cloak
-                    class="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#827299] hover:text-purple-deep transition p-0.5 rounded-md hover:bg-purple-deep/10"
+                    class="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-red-500 transition p-0.5 rounded-md cursor-pointer"
                     title="Hapus pencarian">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
                 </button>
 
                 {{-- Loading spinner saat pencarian --}}
@@ -129,7 +129,7 @@
         {{-- Tombol Tambah Klien Baru --}}
         @can('create', \App\Models\Client::class)
         <a href="{{ route('clients.create') }}"
-            class="px-4 py-2.5 bg-orange text-white text-sm font-semibold rounded-xl hover:bg-orange/90 transition shadow-xs flex-shrink-0 text-center cursor-pointer flex items-center justify-center gap-2">
+            class="h-[42px] px-4 bg-orange text-white text-sm font-semibold rounded-lg hover:bg-orange/90 transition shadow-xs flex-shrink-0 text-center cursor-pointer inline-flex items-center justify-center gap-2 whitespace-nowrap">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
             <span>Tambah Klien Baru</span>
         </a>
@@ -297,50 +297,43 @@
                     </thead>
                     <tbody class="divide-y divide-[#F3EAFB]">
                         @forelse($clients as $client)
-                        <tr class="transition-colors duration-150">
-                            <td class="text-center align-middle px-3 py-3.5 text-black font-medium">
-                                {{ $loop->iteration }}
+                        @php $clientUrl = route('clients.show', $client); @endphp
+                        <tr class="table-row-clickable hover:bg-slate-100 active:bg-slate-200 transition-colors duration-150 cursor-pointer">
+                            <td class="p-0 text-center align-middle">
+                                <a href="{{ $clientUrl }}" class="block w-full h-full px-3 py-3.5 text-black font-medium">{{ $loop->iteration }}</a>
                             </td>
-                            <td class="text-left align-middle px-6 py-3.5">
-                                <a href="{{ route('clients.show', $client) }}" class="font-medium text-black hover-orange hover:text-orange transition block cursor-pointer">{{ $client->name }}</a>
+                            <td class="p-0 text-left align-middle">
+                                <a href="{{ $clientUrl }}" class="block w-full h-full px-6 py-3.5 font-medium text-black hover-orange hover:text-orange transition cursor-pointer">{{ $client->name }}</a>
                             </td>
-                            <td class="text-left align-middle px-4 py-3.5 whitespace-nowrap">
-                                @if($client->company_name)
-                                    <span class="font-medium text-black block">
-                                        {{ $client->company_name }}
-                                    </span>
-                                @else
-                                    <span class="font-medium text-gray-400">-</span>
-                                @endif
+                            <td class="p-0 text-left align-middle whitespace-nowrap">
+                                <a href="{{ $clientUrl }}" class="block w-full h-full px-4 py-3.5 font-medium {{ $client->company_name ? 'text-black' : 'text-gray-400' }}">
+                                    {{ $client->company_name ?: '-' }}
+                                </a>
                             </td>
 
                             {{-- No. Telepon --}}
-                            <td class="text-left align-middle px-4 py-3.5 whitespace-nowrap">
-                                @if($client->phone)
-                                    <span class="font-medium text-black block">
-                                        {{ $client->phone }}
-                                    </span>
-                                @else
-                                    <span class="font-medium text-gray-400">-</span>
-                                @endif
+                            <td class="p-0 text-left align-middle whitespace-nowrap">
+                                <a href="{{ $clientUrl }}" class="block w-full h-full px-4 py-3.5 font-medium {{ $client->phone ? 'text-black' : 'text-gray-400' }}">
+                                    {{ $client->phone ?: '-' }}
+                                </a>
                             </td>
 
                             {{-- Email --}}
-                            <td class="text-left align-middle px-4 py-3.5 whitespace-nowrap">
-                                @if($client->email)
-                                    <span class="font-medium text-black block">
-                                        {{ $client->email }}
-                                    </span>
-                                @else
-                                    <span class="font-medium text-gray-400">-</span>
-                                @endif
+                            <td class="p-0 text-left align-middle whitespace-nowrap">
+                                <a href="{{ $clientUrl }}" class="block w-full h-full px-4 py-3.5 font-medium {{ $client->email ? 'text-black' : 'text-gray-400' }}">
+                                    {{ $client->email ?: '-' }}
+                                </a>
                             </td>
 
-                            <td class="text-center align-middle px-4 py-3.5 text-black font-medium whitespace-nowrap">
-                                {{ $client->created_at ? $client->created_at->locale('id')->translatedFormat('d F Y') : '-' }}
+                            <td class="p-0 text-center align-middle whitespace-nowrap">
+                                <a href="{{ $clientUrl }}" class="block w-full h-full px-4 py-3.5 text-black font-medium">
+                                    {{ $client->created_at ? $client->created_at->locale('id')->translatedFormat('d F Y') : '-' }}
+                                </a>
                             </td>
-                            <td class="text-center align-middle px-4 py-3.5 text-black font-medium whitespace-nowrap">
-                                {{ $client->created_at ? $client->created_at->format('H:i:s') : '-' }}
+                            <td class="p-0 text-center align-middle whitespace-nowrap">
+                                <a href="{{ $clientUrl }}" class="block w-full h-full px-4 py-3.5 text-black font-medium">
+                                    {{ $client->created_at ? $client->created_at->format('H:i:s') : '-' }}
+                                </a>
                             </td>
                         </tr>
                         @empty

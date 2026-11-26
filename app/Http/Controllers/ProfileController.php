@@ -492,7 +492,9 @@ class ProfileController extends Controller
             $data['password'] = Hash::make($validated['password']);
         }
 
-        $user->update($data);
+        ActivityLogger::withoutUserObserver(function () use ($user, $data) {
+            $user->update($data);
+        });
 
         if ($user->isPsikolog() && $user->counselor) {
             $user->counselor->update([
@@ -685,5 +687,64 @@ class ProfileController extends Controller
         }
 
         return $image;
+    }
+
+    /**
+     * Perbarui preferensi notifikasi email per kategori untuk akun Admin & Staff.
+     */
+    public function updateNotificationPreferences(Request $request)
+    {
+        $user = auth()->user();
+        if (!$user->isAdmin() && !$user->isStaff()) {
+            abort(403, 'Pengaturan notifikasi email hanya berlaku untuk akun Admin dan Staff.');
+        }
+
+        $categories = \App\Services\ActivityNotificationService::EMAIL_CATEGORIES;
+        $currentPrefs = $user->emailNotificationPreferences();
+        $newPrefs = [];
+
+        if ($request->has('preferences') || $request->boolean('preferences_submitted')) {
+            $inputPrefs = (array) $request->input('preferences', []);
+            foreach ($categories as $key => $meta) {
+                $newPrefs[$key] = filter_var($inputPrefs[$key] ?? false, FILTER_VALIDATE_BOOLEAN);
+            }
+            $incomingFormEnabled = $newPrefs['incoming_form'];
+        } else {
+            // Kompatibilitas mundur jika payload hanya mengirim notify_incoming_form_email
+            $validated = $request->validate([
+                'notify_incoming_form_email' => 'required|boolean',
+            ]);
+            $incomingFormEnabled = (bool) $validated['notify_incoming_form_email'];
+            $newPrefs = $currentPrefs;
+            $newPrefs['incoming_form'] = $incomingFormEnabled;
+        }
+
+        $user->update([
+            'notify_incoming_form_email' => $incomingFormEnabled,
+            'email_notification_preferences' => $newPrefs,
+        ]);
+
+        $activeLabels = [];
+        foreach ($categories as $key => $meta) {
+            if (!empty($newPrefs[$key])) {
+                $activeLabels[] = $meta['label'];
+            }
+        }
+
+        $summaryText = !empty($activeLabels)
+            ? 'Kategori email aktif: ' . implode(', ', $activeLabels) . '.'
+            : 'Seluruh notifikasi email dinonaktifkan (hanya lonceng di portal).';
+
+        ActivityLogger::recordForCurrentUser(
+            'akun',
+            'notifications.updated',
+            'Preferensi Notifikasi Email Diperbarui',
+            $summaryText,
+            count($activeLabels) . ' kategori aktif'
+        );
+
+        return redirect()
+            ->route('profile.edit', ['tab' => 'pengaturan'])
+            ->with('success', 'Preferensi notifikasi email berhasil disimpan (' . count($activeLabels) . ' dari ' . count($categories) . ' kategori aktif).');
     }
 }

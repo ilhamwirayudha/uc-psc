@@ -177,7 +177,7 @@ class StaffManagementController extends Controller
         return view('staff-management.staff-workload-detail', compact('staff', 'batchAssignments', 'editorCandidates'));
     }
 
-    public function destroy(User $staff)
+    public function destroy(Request $request, User $staff)
     {
         if ($staff->isAdmin()) {
             return redirect()->route('staff-management.index')->with('error', 'Tidak bisa menghapus akun Admin.');
@@ -189,14 +189,23 @@ class StaffManagementController extends Controller
                 return redirect()->route('staff-management.index')
                     ->with('error', "Akun Psikolog {$staff->name} masih memiliki {$activeTasks} tugas aktif. Alihkan tugas di Kelola Penugasan terlebih dahulu sebelum menghapus akun.");
             }
-
-            Counselor::where('id', $staff->counselor_id)->update(['status' => 'inactive']);
         } elseif ($staff->isStaff()) {
             $activeStaffTasks = $this->countActiveStaffTasks($staff);
             if ($activeStaffTasks > 0) {
                 return redirect()->route('staff-management.index')
                     ->with('error', "Akun Staff {$staff->name} masih memiliki {$activeStaffTasks} tugas aktif pada batch psikotes. Alihkan tugas di Kelola Penugasan terlebih dahulu sebelum menghapus akun.");
             }
+        }
+
+        $request->validate([
+            'audit_reason' => 'required|string|min:5|max:500',
+        ], [
+            'audit_reason.required' => 'Alasan penghapusan akun wajib diisi minimal 5 karakter untuk pencatatan audit.',
+            'audit_reason.min' => 'Alasan penghapusan akun minimal 5 karakter.',
+        ]);
+
+        if ($staff->isPsikolog() && $staff->counselor_id) {
+            Counselor::where('id', $staff->counselor_id)->update(['status' => 'inactive']);
         }
 
         BookingAssignee::where('user_id', $staff->id)->delete();

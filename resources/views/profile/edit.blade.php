@@ -1043,6 +1043,47 @@ function userProfileHero() {
                     </div>
 
                     <div class="pt-4 border-t border-slate-100 space-y-4">
+                        @if($user->isAdmin() || $user->isStaff())
+                        @php
+                            $emailCategories = \App\Services\ActivityNotificationService::EMAIL_CATEGORIES;
+                            $userEmailPrefs = $user->emailNotificationPreferences();
+                        @endphp
+                        <div>
+                            <span class="text-xs font-medium text-slate-500 mb-1.5 block">Preferensi Notifikasi Email ({{ $user->email }})</span>
+                            <form method="POST" action="{{ route('profile.notifications.update') }}" class="bg-slate-50 rounded-lg border border-slate-100 overflow-hidden">
+                                @csrf
+                                @method('PUT')
+                                <input type="hidden" name="preferences_submitted" value="1">
+                                <div class="divide-y divide-slate-200/70">
+                                    @foreach($emailCategories as $catKey => $catMeta)
+                                        @php $isChecked = !empty($userEmailPrefs[$catKey]); @endphp
+                                        <label class="flex items-start justify-between gap-3 px-3.5 py-2.5 cursor-pointer hover:bg-slate-100/70 transition">
+                                            <div class="min-w-0">
+                                                <span class="block text-sm font-medium text-black">{{ $catMeta['label'] }}</span>
+                                                <span class="block text-xs font-medium text-slate-500 mt-0.5 leading-snug">{{ $catMeta['description'] }}</span>
+                                            </div>
+                                            <div class="pt-0.5 shrink-0">
+                                                <input type="checkbox"
+                                                       name="preferences[{{ $catKey }}]"
+                                                       value="1"
+                                                       @checked($isChecked)
+                                                       class="w-4 h-4 rounded border-slate-300 text-purple-deep accent-purple-deep focus:ring-purple-deep cursor-pointer">
+                                            </div>
+                                        </label>
+                                    @endforeach
+                                </div>
+                                <div class="px-3.5 py-2.5 bg-slate-50 border-t border-slate-200/70 flex flex-wrap items-center justify-between gap-2">
+                                    <span class="text-xs font-medium text-slate-500">Aksi yang Anda lakukan sendiri tidak dikirim ulang ke email Anda.</span>
+                                    <button type="submit"
+                                            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-purple-deep hover:bg-purple-deep/90 text-white text-xs font-semibold shadow-xs transition cursor-pointer">
+                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+                                        <span>Simpan Preferensi</span>
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                        @endif
+
                         <div>
                             <span class="text-xs font-medium text-slate-500 mb-1.5 block">Integrasi Google Calendar Pribadi (OAuth)</span>
                             <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex flex-wrap items-center justify-between gap-2 text-sm font-medium text-black">

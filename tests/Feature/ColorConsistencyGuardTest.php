@@ -92,14 +92,22 @@ class ColorConsistencyGuardTest extends TestCase
                 $isGrayThead = preg_match('/<tr\b[^>]*class="[^"]*bg-slate-100[^"]*text-slate-700[^"]*"/i', $theadInner)
                     || preg_match('/<tr\b[^>]*class="[^"]*text-slate-700[^"]*bg-slate-100[^"]*"/i', $theadInner);
 
-                // Cek konteks sebelum <thead> (maksimal 3500 karakter sebelum <thead>, setelah </table> sebelumnya jika ada)
-                $lookbackStart = max(0, $offset - 3500);
+                // Cek konteks sebelum <thead> (maksimal 8000 karakter untuk 2-head bertoolbar, 2500 karakter untuk guard 1-head)
+                $lookbackStart = max(0, $offset - 8000);
                 $preceding = substr($content, $lookbackStart, $offset - $lookbackStart);
                 $lastTableClose = strripos($preceding, '</table>');
                 if ($lastTableClose !== false) {
                     $preceding = substr($preceding, $lastTableClose + 8);
                 }
                 $hasPurpleCardHeader = (bool) preg_match('/<div\b[^>]*class="[^"]*bg-purple-deep\/95[^"]*text-white[^"]*"/i', $preceding);
+
+                $nearLookbackStart = max(0, $offset - 2500);
+                $nearPreceding = substr($content, $nearLookbackStart, $offset - $nearLookbackStart);
+                $nearLastTableClose = strripos($nearPreceding, '</table>');
+                if ($nearLastTableClose !== false) {
+                    $nearPreceding = substr($nearPreceding, $nearLastTableClose + 8);
+                }
+                $hasNearPurpleCardHeader = (bool) preg_match('/<div\b[^>]*class="[^"]*bg-purple-deep\/95[^"]*text-white[^"]*"/i', $nearPreceding);
 
                 // 1. Validasi skema warna 1-Head (Ungu -> Putih) vs 2-Head (Ungu -> Abu-abu -> Putih)
                 if ($isGrayThead) {
@@ -109,7 +117,7 @@ class ColorConsistencyGuardTest extends TestCase
                     }
                 } elseif ($isPurpleThead) {
                     $oneHeadTables++;
-                    if ($hasPurpleCardHeader && ! str_contains($preceding, 'handleTabClick(')) {
+                    if ($hasNearPurpleCardHeader && ! str_contains($nearPreceding, 'handleTabClick(')) {
                         $violations[] = "{$relative}:{$line} — Tabel 2-head dengan card title bar ungu wajib memakai <thead> abu-abu (`bg-slate-100 text-slate-700`), bukan ungu ganda.";
                     }
                 } else {

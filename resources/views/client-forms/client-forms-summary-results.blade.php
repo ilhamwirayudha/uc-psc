@@ -92,9 +92,30 @@
         return `${d.getDate()} ${months[d.getMonth()]} ${d.getFullYear()}, ${hh}:${mm}`;
     },
     copyToClipboard(url, key) {
-        navigator.clipboard.writeText(url);
+        try {
+            if (navigator.clipboard && window.isSecureContext) {
+                navigator.clipboard.writeText(url).catch(() => this.fallbackCopy(url));
+            } else {
+                this.fallbackCopy(url);
+            }
+        } catch (e) {
+            this.fallbackCopy(url);
+        }
         this.copiedKey = key;
         setTimeout(() => this.copiedKey = null, 2500);
+    },
+    fallbackCopy(text) {
+        try {
+            const el = document.createElement('textarea');
+            el.value = text;
+            el.setAttribute('readonly', '');
+            el.style.position = 'fixed';
+            el.style.top = '-9999px';
+            document.body.appendChild(el);
+            el.select();
+            document.execCommand('copy');
+            document.body.removeChild(el);
+        } catch (e) {}
     },
 
     openDossier(form) {
@@ -184,6 +205,33 @@
 
     switchCategory(catKey) {
         window.location.href = '{{ route('client-forms.results') }}?category=' + catKey;
+    },
+
+    exportToCSV() {
+        const table = document.getElementById('sheetsResponseTable');
+        if (!table) return;
+        const q = String.fromCharCode(34);
+        const rows = table.querySelectorAll('tr');
+        const csv = [];
+        for (let i = 0; i < rows.length; i++) {
+            const row = [];
+            const cols = rows[i].querySelectorAll('th, td');
+            for (let j = 0; j < cols.length; j++) {
+                if (cols[j].classList.contains('no-export')) continue;
+                let data = cols[j].innerText.replace(/(\r\n|\n|\r)/gm, ' ').replace(/(\s\s+)/gm, ' ');
+                data = data.split(q).join(q + q);
+                row.push(q + data.trim() + q);
+            }
+            csv.push(row.join(','));
+        }
+        const csvFile = new Blob([csv.join('\n')], { type: 'text/csv;charset=utf-8;' });
+        const downloadLink = document.createElement('a');
+        downloadLink.download = 'Respon_{{ $activeKey }}_' + new Date().toISOString().slice(0, 10) + '.csv';
+        downloadLink.href = window.URL.createObjectURL(csvFile);
+        downloadLink.style.display = 'none';
+        document.body.appendChild(downloadLink);
+        downloadLink.click();
+        document.body.removeChild(downloadLink);
     }
 }">
 
@@ -191,33 +239,7 @@
     {{-- ============================================================== --}}
     {{-- SPREADSHEET RESPON MASUK (GOOGLE SHEETS STYLE)                 --}}
     {{-- ============================================================== --}}
-    <div class="bg-white rounded-2xl border border-[#EDE1FA] shadow-xs overflow-hidden" 
-         x-data="{
-             exportToCSV() {
-                 let table = document.getElementById('sheetsResponseTable');
-                 if (!table) return;
-                 let rows = table.querySelectorAll('tr');
-                 let csv = [];
-                 for (let i = 0; i < rows.length; i++) {
-                     let row = [], cols = rows[i].querySelectorAll('th, td');
-                     for (let j = 0; j < cols.length; j++) {
-                         if (cols[j].classList.contains('no-export')) continue;
-                         let data = cols[j].innerText.replace(/(\r\n|\n|\r)/gm, ' ').replace(/(\s\s+)/gm, ' ');
-                         data = data.replace(/\"/g, '\"\"');
-                         row.push('\"' + data.trim() + '\"');
-                     }
-                     csv.push(row.join(','));
-                 }
-                 let csvFile = new Blob([csv.join('\n')], { type: 'text/csv;charset=utf-8;' });
-                 let downloadLink = document.createElement('a');
-                 downloadLink.download = 'Respon_{{ $activeKey }}_' + new Date().toISOString().slice(0, 10) + '.csv';
-                 downloadLink.href = window.URL.createObjectURL(csvFile);
-                 downloadLink.style.display = 'none';
-                 document.body.appendChild(downloadLink);
-                 downloadLink.click();
-                 document.body.removeChild(downloadLink);
-             }
-         }">
+    <div class="bg-white rounded-2xl border border-[#EDE1FA] shadow-xs overflow-hidden">
 
         {{-- Google Sheets Toolbar Header --}}
         <div class="px-5 sm:px-6 py-4 bg-purple-deep/95 text-white border-b border-purple-900/30 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
@@ -233,16 +255,42 @@
                 </div>
             </div>
 
-            {{-- Action Tools: Search & Export --}}
+            {{-- Action Tools: Category Switcher, Search & Export --}}
             <div class="flex flex-wrap items-center gap-2.5">
+                <a href="{{ route('client-forms.index') }}"
+                   class="h-[36px] px-3.5 rounded-lg bg-white/15 hover:bg-white/25 text-white border border-white/25 font-semibold text-xs transition inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+                   title="Kembali ke Daftar Formulir Klien">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="15 18 9 12 15 6"/></svg>
+                    <span>Daftar Formulir</span>
+                </a>
+
+                <select @change="switchCategory($event.target.value)"
+                        aria-label="Pilih Jenis Formulir"
+                        class="h-[36px] px-3.5 rounded-lg border border-white/25 text-xs font-medium text-black bg-white focus:border-purple-deep focus:ring-2 focus:ring-purple-deep/20 cursor-pointer">
+                    @foreach($categories as $catKey => $catMeta)
+                        <option value="{{ $catKey }}" {{ $activeKey === $catKey ? 'selected' : '' }}>
+                            {{ $catMeta['short_title'] }} ({{ $catMeta['responses_count'] }})
+                        </option>
+                    @endforeach
+                </select>
+
                 <form method="GET" action="{{ route('client-forms.results') }}" class="flex items-center gap-1.5">
                     <input type="hidden" name="category" value="{{ $activeKey }}">
-                    <input type="text" name="search" value="{{ request('search') }}" placeholder="Cari di spreadsheet..." 
-                           class="px-3.5 py-2 rounded-lg border border-white/25 text-xs text-black placeholder:text-slate-400 focus:border-purple-deep focus:ring-2 focus:ring-purple-deep/20 w-44 sm:w-56 bg-white">
+                    <div class="relative">
+                        <input type="text" name="search" value="{{ request('search') }}" placeholder="Cari di spreadsheet..." 
+                               class="h-[36px] px-3.5 {{ request('search') ? 'pr-8' : '' }} rounded-lg border border-white/25 text-xs font-medium text-black placeholder:text-slate-400 focus:border-purple-deep focus:ring-2 focus:ring-purple-deep/20 w-44 sm:w-52 bg-white">
+                        @if(request('search'))
+                            <a href="{{ route('client-forms.results', ['category' => $activeKey]) }}"
+                               class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-red-500 transition cursor-pointer"
+                               title="Hapus pencarian">
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                            </a>
+                        @endif
+                    </div>
                 </form>
 
                 <button type="button" @click="exportToCSV()" 
-                        class="px-4 py-2 rounded-lg bg-white hover:bg-purple-50 text-purple-deep border border-white/25 font-semibold text-xs transition flex items-center gap-1.5 shadow-xs cursor-pointer"
+                        class="h-[36px] px-4 rounded-lg bg-white hover:bg-purple-50 text-purple-deep border border-white/25 font-semibold text-xs transition inline-flex items-center justify-center gap-1.5 shadow-xs whitespace-nowrap cursor-pointer"
                         title="Unduh seluruh respon dalam format CSV">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
                     <span>Download CSV</span>
@@ -624,7 +672,7 @@
     {{-- ============================================================== --}}
     <div x-show="showDossierModal" x-cloak 
          class="fixed inset-0 z-50 overflow-y-auto bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
-        <div class="bg-white rounded-2xl w-full max-w-4xl max-h-[calc(92vh/0.85)] flex flex-col shadow-[0_30px_70px_rgba(74,35,128,0.2)] overflow-hidden animate-scale-up">
+        <div class="bg-white rounded-2xl w-full max-w-4xl max-h-[calc(92vh/0.765)] flex flex-col shadow-[0_30px_70px_rgba(74,35,128,0.2)] overflow-hidden animate-scale-up">
             
             {{-- Modal Header --}}
             <div class="p-6 bg-purple-deep text-white flex items-center justify-between">

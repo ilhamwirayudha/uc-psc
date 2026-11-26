@@ -14,6 +14,7 @@ use App\Models\Company;
 use App\Models\User;
 use App\Models\Pairing;
 use App\Services\GoogleCalendarService;
+use App\Services\IncomingFormNotificationService;
 use App\Services\PsychotestSlaService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -336,6 +337,7 @@ class BookingController extends Controller
 
         $validated = $request->validate([
             'client_id' => 'required|exists:clients,id',
+            'client_form_id' => 'nullable|exists:client_forms,id',
             'company_id' => 'nullable|exists:companies,id',
             'pic_name' => 'nullable|string|max:255',
             'kategori' => 'required|in:konseling,psikotes',
@@ -443,6 +445,26 @@ class BookingController extends Controller
         }
 
         $booking = Booking::create($validated);
+
+        // Tautkan formulir klien yang belum terbooking (jika dipilih atau milik klien ini) agar berpindah dari antrean Belum Dibooking
+        $linkedForm = null;
+        if (!empty($validated['client_form_id'])) {
+            $linkedForm = ClientForm::find($validated['client_form_id']);
+        } elseif ($validated['kategori'] === 'konseling') {
+            $linkedForm = ClientForm::where('client_id', $validated['client_id'])
+                ->whereIn('form_type', ['anak', 'dewasa', 'pra_nikah', 'pernikahan', 'biography_en'])
+                ->where(fn ($q) => $q->where('booking_status', 'belum_dibooking')->orWhereNull('booking_id'))
+                ->latest()
+                ->first();
+        }
+        if ($linkedForm) {
+            $booking->update(['client_form_id' => $linkedForm->id]);
+            $linkedForm->update([
+                'booking_id' => $booking->id,
+                'booking_status' => 'sudah_dibooking',
+            ]);
+            app(IncomingFormNotificationService::class)->syncBookedFromBooking($booking, auth()->id());
+        }
 
         // Simpan peserta jika ada
         foreach ($cleanParticipants as $nama) {
@@ -713,7 +735,27 @@ class BookingController extends Controller
             'overtime_va_number' => 'nullable|string|max:50',
             'overtime_final_price' => 'nullable|numeric|min:0',
             'rescheduled_by' => 'nullable|in:client,psychologist',
+            'audit_reason' => 'nullable|string|max:500',
         ]);
+
+        // Kunci perubahan finansial pada transaksi Lunas untuk non-Admin
+        $isModifyingPaid = $booking->isModifyingPaidFinancials($validated);
+        if ($booking->isFinancialLockedFor(auth()->user()) && $isModifyingPaid) {
+            abort(403, 'Transaksi yang sudah berstatus Lunas tidak dapat diubah nominal atau status pembayarannya oleh non-Admin.');
+        }
+
+        // Wajib isi alasan audit untuk aksi kritis: pembatalan, penurunan tarif/diskon/gratis, atau perubahan transaksi Lunas
+        $isCancelling = isset($validated['status']) && $validated['status'] === 'batal' && $booking->status !== 'batal';
+        $isLoweringTariff = $booking->isLoweringPrice($validated);
+        if ($isCancelling || $isLoweringTariff || $isModifyingPaid) {
+            $request->validate([
+                'audit_reason' => 'required|string|min:5|max:500',
+            ], [
+                'audit_reason.required' => 'Alasan audit wajib diisi minimal 5 karakter untuk pembatalan booking, penurunan tarif/diskon, atau perubahan transaksi Lunas.',
+                'audit_reason.min' => 'Alasan audit minimal 5 karakter agar dapat dipertanggungjawabkan.',
+            ]);
+        }
+        unset($validated['audit_reason']);
 
         $validated['tanggal_booking_dibuat'] = $validated['tanggal_booking_dibuat'] ?? $booking->tanggal_booking_dibuat ?? now()->toDateString();
         $validated['status'] = $validated['status'] ?? $booking->status ?? 'data_masuk';
@@ -892,6 +934,7 @@ class BookingController extends Controller
                 ClientForm::where('booking_id', $booking->id)->update([
                     'booking_id' => null,
                     'booking_status' => 'belum_dibooking',
+                    'followup_status' => ClientForm::FOLLOWUP_KONFIRMASI_JADWAL,
                 ]);
             }
 
@@ -902,6 +945,17 @@ class BookingController extends Controller
                     $oldDateStr ? Carbon::parse($oldDateStr) : null
                 );
             }
+        }
+
+        // Sinkronisasi otomatis followup_status formulir menjadi sudah_dibooking saat sesi dijadwalkan/aktif
+        if ($booking->status !== 'batal' && (
+            !empty($booking->tanggal_dijadwalkan)
+            || !in_array($booking->status, ['data_masuk', 'belum_assign'], true)
+            || ($wasPending && $booking->kategori === 'psikotes')
+        )) {
+            app(IncomingFormNotificationService::class)->syncBookedFromBooking($booking, auth()->id());
+        } elseif ($booking->status === 'batal' && $booking->kategori !== 'psikotes') {
+            app(IncomingFormNotificationService::class)->revertBookedForBooking($booking->id);
         }
 
         // Sinkronisasi Google Calendar jika Konseling memasuki status terkonfirmasi atau di-reschedule/batal
@@ -963,9 +1017,20 @@ class BookingController extends Controller
     /**
      * Hapus booking beserta pembersihan event GCal, relasi form, dan antrean SLA terkait.
      */
-    public function destroy(Booking $booking)
+    public function destroy(Request $request, Booking $booking)
     {
         $this->authorize('delete', $booking);
+
+        if ($booking->isFinancialLockedFor(auth()->user())) {
+            abort(403, 'Booking yang sudah berstatus Lunas tidak dapat dihapus oleh non-Admin.');
+        }
+
+        $request->validate([
+            'audit_reason' => 'required|string|min:5|max:500',
+        ], [
+            'audit_reason.required' => 'Alasan penghapusan booking wajib diisi minimal 5 karakter untuk pencatatan audit.',
+            'audit_reason.min' => 'Alasan penghapusan booking minimal 5 karakter.',
+        ]);
 
         $kategori = $booking->kategori;
         $oldDate = $booking->tanggal_dijadwalkan ? Carbon::parse($booking->tanggal_dijadwalkan) : null;
@@ -978,6 +1043,7 @@ class BookingController extends Controller
         ClientForm::where('booking_id', $booking->id)->update([
             'booking_id' => null,
             'booking_status' => 'belum_dibooking',
+            'followup_status' => ClientForm::FOLLOWUP_KONFIRMASI_JADWAL,
         ]);
 
         $booking->delete();
@@ -1243,7 +1309,14 @@ class BookingController extends Controller
 
         $clientForm->booking_id = $booking->id;
         $clientForm->booking_status = 'sudah_dibooking';
+        $clientForm->followup_status = ClientForm::FOLLOWUP_SUDAH_DIBOOKING;
+        $clientForm->followed_up_by = auth()->id();
+        $clientForm->followed_up_at = now();
         $clientForm->save();
+
+        if (auth()->user()) {
+            app(IncomingFormNotificationService::class)->markReadForUser(auth()->user(), $clientForm->id);
+        }
 
         if ($booking->client) {
             $clientUpdates = ['service_type' => $kategori];

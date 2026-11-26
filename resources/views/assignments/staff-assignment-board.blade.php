@@ -29,15 +29,15 @@
 }" class="space-y-6">
 
     {{-- Tab Selector --}}
-    <div class="flex flex-wrap items-center gap-2">
+    <div class="flex flex-wrap items-center gap-3">
         <button type="button" @click="activeTab = 'psikolog'"
-            :class="activeTab === 'psikolog' ? 'bg-purple-deep text-white' : 'bg-white border border-[#D9C2F0] text-black hover:text-purple-deep'"
-            class="px-5 py-2.5 rounded-lg text-sm font-semibold shadow-xs transition cursor-pointer">
+            :class="activeTab === 'psikolog' ? 'bg-purple-deep text-white border-purple-deep' : 'bg-white border-[#D9C2F0] text-black hover:text-purple-deep hover:bg-purple-50'"
+            class="h-[42px] px-4 rounded-lg border text-sm font-semibold shadow-xs transition inline-flex items-center justify-center whitespace-nowrap cursor-pointer">
             Beban Tugas Psikolog ({{ $psychologistWorkloads->count() }})
         </button>
         <button type="button" @click="activeTab = 'staff'"
-            :class="activeTab === 'staff' ? 'bg-purple-deep text-white' : 'bg-white border border-[#D9C2F0] text-black hover:text-purple-deep'"
-            class="px-5 py-2.5 rounded-lg text-sm font-semibold shadow-xs transition cursor-pointer">
+            :class="activeTab === 'staff' ? 'bg-purple-deep text-white border-purple-deep' : 'bg-white border-[#D9C2F0] text-black hover:text-purple-deep hover:bg-purple-50'"
+            class="h-[42px] px-4 rounded-lg border text-sm font-semibold shadow-xs transition inline-flex items-center justify-center whitespace-nowrap cursor-pointer">
             Beban Tugas Staff ({{ $staffWorkloads->count() }})
         </button>
     </div>

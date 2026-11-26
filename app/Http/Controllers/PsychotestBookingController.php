@@ -12,7 +12,9 @@ use App\Models\ClientForm;
 use App\Models\Company;
 use App\Models\Counselor;
 use App\Models\User;
+use App\Services\ActivityLogger;
 use App\Services\GoogleCalendarService;
+use App\Services\IncomingFormNotificationService;
 use App\Services\PsychotestSlaService;
 use App\Services\PsychotestWorkflowService;
 use Carbon\Carbon;
@@ -314,11 +316,18 @@ class PsychotestBookingController extends Controller
                     $formUpdates = [
                         'booking_id' => $booking->id,
                         'booking_status' => 'sudah_dibooking',
+                        'followup_status' => ClientForm::FOLLOWUP_SUDAH_DIBOOKING,
+                        'followed_up_by' => auth()->id(),
+                        'followed_up_at' => now(),
                     ];
                     if ($company && empty(trim((string) $form->company_name))) {
                         $formUpdates['company_name'] = $company->name;
                     }
                     $form->update($formUpdates);
+
+                    if (auth()->user()) {
+                        app(IncomingFormNotificationService::class)->markReadForUser(auth()->user(), $form->id);
+                    }
 
                     if ($company && $form->client && empty(trim((string) $form->client->company_name))) {
                         $form->client->update(['company_name' => $company->name]);
@@ -418,7 +427,23 @@ class PsychotestBookingController extends Controller
                 'finance_invoice_number' => 'nullable|string|max:100',
                 'va_number' => 'nullable|string|max:50',
                 'payment_proof_notes' => 'nullable|string|max:2000',
+                'audit_reason' => 'nullable|string|max:500',
             ]);
+
+            $isModifyingPaid = $booking->isModifyingPaidFinancials($validated);
+            if ($booking->isFinancialLockedFor(auth()->user()) && $isModifyingPaid) {
+                abort(403, 'Transaksi yang sudah berstatus Lunas tidak dapat diubah oleh non-Admin.');
+            }
+
+            if ($booking->isLoweringPrice($validated) || $isModifyingPaid) {
+                $request->validate([
+                    'audit_reason' => 'required|string|min:5|max:500',
+                ], [
+                    'audit_reason.required' => 'Alasan audit wajib diisi minimal 5 karakter saat menurunkan tarif/diskon, memilih Gratis, atau mengubah transaksi yang sudah Lunas.',
+                    'audit_reason.min' => 'Alasan audit minimal 5 karakter.',
+                ]);
+            }
+            unset($validated['audit_reason']);
 
             if (in_array($validated['payment_workflow_status'], ['lunas', 'lunas_overtime'], true) && !$booking->paid_at) {
                 $validated['paid_at'] = now();
@@ -441,7 +466,18 @@ class PsychotestBookingController extends Controller
                 'delivery_mode' => 'required|in:softcopy,hardcopy,both',
                 'status' => 'nullable|in:baru,selesai,batal',
                 'notes' => 'nullable|string',
+                'audit_reason' => 'nullable|string|max:500',
             ]);
+
+            if (($validated['status'] ?? null) === 'batal' && $booking->status !== 'batal') {
+                $request->validate([
+                    'audit_reason' => 'required|string|min:5|max:500',
+                ], [
+                    'audit_reason.required' => 'Alasan pembatalan booking psikotes wajib diisi minimal 5 karakter untuk pencatatan audit.',
+                    'audit_reason.min' => 'Alasan pembatalan minimal 5 karakter.',
+                ]);
+            }
+            unset($validated['audit_reason']);
             $validated['requires_outgoing_letter'] = $request->boolean('requires_outgoing_letter');
 
             $booking->loadMissing('candidates');
@@ -491,6 +527,7 @@ class PsychotestBookingController extends Controller
                     ClientForm::where('booking_id', $booking->id)->update([
                         'booking_id' => null,
                         'booking_status' => 'belum_dibooking',
+                        'followup_status' => ClientForm::FOLLOWUP_KONFIRMASI_JADWAL,
                     ]);
                 }
             });
@@ -829,6 +866,14 @@ class PsychotestBookingController extends Controller
         $xlsxBinary = app(\App\Services\SimpleXlsxExporter::class)->generate($sheetLabel, $headers, $rows);
         $suffix = in_array($scheme, ['I', 'R'], true) ? "_{$scheme}" : '_I_R';
         $filename = "rekap_bulanan_ucpsc_{$month}{$suffix}.xlsx";
+
+        ActivityLogger::recordForCurrentUser(
+            'keuangan',
+            'recap.exported_xlsx',
+            'Mengekspor Rekap Bulanan (XLSX)',
+            "Mengekspor file {$filename} berisi " . count($rows) . " baris data periode {$month}" . ($scheme ? " (skema {$scheme})" : '') . '.',
+            $filename
+        );
 
         return response($xlsxBinary, 200, [
             'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',

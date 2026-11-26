@@ -115,4 +115,15 @@ return [
         'name' => env('MAIL_FROM_NAME', env('APP_NAME', 'Laravel')),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | UC PSC Incoming Client Form Email Switch
+    |--------------------------------------------------------------------------
+    |
+    | Saklar global untuk pengiriman notifikasi email formulir publik masuk.
+    | Dapat dinonaktifkan sementara via INCOMING_FORM_EMAIL_ENABLED=false.
+    |
+    */
+    'incoming_form_email_enabled' => filter_var(env('INCOMING_FORM_EMAIL_ENABLED', true), FILTER_VALIDATE_BOOL),
+
 ];

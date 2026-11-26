@@ -6,7 +6,7 @@
 
 @section('content')
 <div 
-    x-data="googleCalendar(@js($calendarEvents), @js(auth()->user()))"
+    x-data="googleCalendar(@js($calendarEvents), @js(auth()->user()), @js(request()->query('date', '')), @js(request()->query('event', '')))"
     x-cloak
     class="space-y-5"
 >
@@ -23,16 +23,16 @@
                 <button 
                     type="button" 
                     @click="goToday()" 
-                    class="px-4 py-2 rounded-lg text-xs font-semibold bg-white text-purple-deep hover:bg-purple-50 transition cursor-pointer shadow-xs"
+                    class="h-[36px] px-4 rounded-lg text-xs font-semibold bg-white text-purple-deep hover:bg-purple-50 transition cursor-pointer shadow-xs inline-flex items-center justify-center"
                 >
                     Hari Ini
                 </button>
 
-                <div class="flex items-center gap-1 bg-white/15 rounded-lg p-1 border border-white/20">
+                <div class="h-[36px] flex items-center gap-1 bg-white/15 rounded-lg px-1 border border-white/20">
                     <button 
                         type="button" 
                         @click="prev()" 
-                        class="p-1.5 rounded-lg hover:bg-white/20 hover:text-white transition text-white/90 cursor-pointer"
+                        class="w-7 h-7 rounded-md hover:bg-white/20 hover:text-white transition text-white/90 cursor-pointer flex items-center justify-center"
                         title="Periode Sebelumnya"
                     >
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"/></svg>
@@ -40,7 +40,7 @@
                     <button 
                         type="button" 
                         @click="next()" 
-                        class="p-1.5 rounded-lg hover:bg-white/20 hover:text-white transition text-white/90 cursor-pointer"
+                        class="w-7 h-7 rounded-md hover:bg-white/20 hover:text-white transition text-white/90 cursor-pointer flex items-center justify-center"
                         title="Periode Berikutnya"
                     >
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg>
@@ -58,7 +58,7 @@
                 <div class="w-40 sm:w-48">
                     <select 
                         x-model="filterCounselorId" 
-                        class="w-full px-3 py-2 rounded-lg border border-white/20 bg-white text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-white text-purple-deep"
+                        class="w-full h-[36px] px-3 rounded-lg border border-white/20 bg-white text-xs font-medium focus:outline-none focus:ring-2 focus:ring-white text-black cursor-pointer"
                     >
                         <option value="">-- Semua Psikolog --</option>
                         @foreach($counselors as $counselor)
@@ -71,7 +71,7 @@
                 <div class="w-36 sm:w-44">
                     <select 
                         x-model="filterStaffId" 
-                        class="w-full px-3 py-2 rounded-lg border border-white/20 bg-white text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-white text-purple-deep"
+                        class="w-full h-[36px] px-3 rounded-lg border border-white/20 bg-white text-xs font-medium focus:outline-none focus:ring-2 focus:ring-white text-black cursor-pointer"
                     >
                         <option value="">-- Semua Staff Tim --</option>
                         @foreach($staffList as $staff)
@@ -81,12 +81,12 @@
                 </div>
 
                 {{-- Switcher Tampilan (Bulan, Minggu, Agenda) --}}
-                <div class="flex items-center bg-black/20 p-1 rounded-lg border border-white/15 text-xs font-semibold text-purple-200">
+                <div class="h-[36px] flex items-center bg-black/20 p-1 rounded-lg border border-white/15 text-xs font-semibold text-purple-200">
                     <button 
                         type="button" 
                         @click="viewMode = 'month'" 
                         :class="viewMode === 'month' ? 'bg-white text-purple-deep shadow-xs' : 'hover:text-white'"
-                        class="px-3 py-1.5 rounded-lg transition cursor-pointer"
+                        class="h-full px-3 rounded-md transition cursor-pointer inline-flex items-center justify-center"
                     >
                         Bulan
                     </button>
@@ -94,7 +94,7 @@
                         type="button" 
                         @click="viewMode = 'week'" 
                         :class="viewMode === 'week' ? 'bg-white text-purple-deep shadow-xs' : 'hover:text-white'"
-                        class="px-3 py-1.5 rounded-lg transition cursor-pointer"
+                        class="h-full px-3 rounded-md transition cursor-pointer inline-flex items-center justify-center"
                     >
                         Minggu
                     </button>
@@ -102,7 +102,7 @@
                         type="button" 
                         @click="viewMode = 'agenda'" 
                         :class="viewMode === 'agenda' ? 'bg-white text-purple-deep shadow-xs' : 'hover:text-white'"
-                        class="px-3 py-1.5 rounded-lg transition cursor-pointer"
+                        class="h-full px-3 rounded-md transition cursor-pointer inline-flex items-center justify-center"
                     >
                         Agenda
                     </button>
@@ -129,7 +129,12 @@
             <div class="grid grid-cols-7 divide-x divide-y divide-[#EDE1FA] bg-[#F7F5FB] flex-1">
                 <template x-for="(day, index) in monthDays" :key="index">
                     <div 
-                        :class="day.isCurrentMonth ? 'bg-white' : 'bg-[#FAF8FD] text-[#A699BA]'"
+                        :data-calendar-date="day.dateStr"
+                        @click="if (highlightedDate === day.dateStr) clearHighlight()"
+                        :class="[
+                            day.isCurrentMonth ? 'bg-white' : 'bg-[#FAF8FD] text-[#A699BA]',
+                            highlightedDate === day.dateStr ? 'calendar-day-breathing' : ''
+                        ]"
                         class="min-h-[115px] sm:min-h-[135px] p-1.5 sm:p-2 flex flex-col justify-between transition hover:bg-[#FDFBFF] group"
                     >
                         {{-- Tanggal Header --}}
@@ -137,8 +142,9 @@
                             <span 
                                 :class="{
                                     'bg-purple-deep text-white shadow-xs font-extrabold': day.isToday,
-                                    'text-[#2A2035] font-bold': day.isCurrentMonth && !day.isToday,
-                                    'text-[#A699BA]': !day.isCurrentMonth
+                                    'bg-purple-deep/15 text-purple-deep font-extrabold ring-1 ring-purple-deep/40': !day.isToday && highlightedDate === day.dateStr,
+                                    'text-[#2A2035] font-bold': day.isCurrentMonth && !day.isToday && highlightedDate !== day.dateStr,
+                                    'text-[#A699BA]': !day.isCurrentMonth && highlightedDate !== day.dateStr
                                 }"
                                 class="w-6 h-6 rounded-full flex items-center justify-center text-xs"
                                 x-text="day.dayNumber"
@@ -148,7 +154,7 @@
                             @if(auth()->user()->isAdmin())
                             <button 
                                 type="button" 
-                                @click="$dispatch('open-booking-modal', { date: day.dateStr })"
+                                @click.stop="$dispatch('open-booking-modal', { date: day.dateStr })"
                                 class="opacity-0 group-hover:opacity-100 p-0.5 rounded text-[#827299] hover:text-purple-deep transition text-[10px] cursor-pointer"
                                 title="Tambah jadwal pada hari ini"
                             >
@@ -161,8 +167,8 @@
                         <div class="space-y-1 flex-1 overflow-hidden">
                             <template x-for="(event, eIndex) in day.events.slice(0, 3)" :key="event.id">
                                 <div 
-                                    @click="openEventModal(event)"
-                                    :class="event.bg_chip"
+                                    @click.stop="clearHighlight(); openEventModal(event)"
+                                    :class="[event.bg_chip, highlightedEventId === event.id ? 'calendar-event-breathing' : '']"
                                     class="px-2 py-1 rounded-lg text-[10px] font-bold truncate cursor-pointer transition shadow-2xs flex items-center gap-1.5"
                                     :title="event.title"
                                 >
@@ -175,7 +181,7 @@
                             <template x-if="day.events.length > 3">
                                 <button 
                                     type="button" 
-                                    @click="openDayModal(day)"
+                                    @click.stop="clearHighlight(); openDayModal(day)"
                                     class="w-full text-left text-[10px] font-extrabold text-purple-deep hover:underline px-1 py-0.5 cursor-pointer"
                                     x-text="'+ ' + (day.events.length - 3) + ' lainnya'"
                                 ></button>
@@ -456,7 +462,7 @@
 {{-- 5. ALPINE.JS GOOGLE CALENDAR CONTROLLER SCRIPT                            --}}
 {{-- ========================================================================= --}}
 <script>
-function googleCalendar(initialEvents, currentUser) {
+function googleCalendar(initialEvents, currentUser, initialDateStr = '', initialEventId = '') {
     return {
         currentDate: new Date(),
         viewMode: 'month', // 'month', 'week', 'agenda'
@@ -469,6 +475,38 @@ function googleCalendar(initialEvents, currentUser) {
         selectedDateEvents: null,
         eventModalOpen: false,
         selectedDateModalOpen: false,
+        highlightedDate: '',
+        highlightedEventId: '',
+
+        init() {
+            const cleanDate = String(initialDateStr || '').trim();
+            if (/^\d{4}-\d{2}-\d{2}$/.test(cleanDate)) {
+                const [y, m, d] = cleanDate.split('-').map(Number);
+                if (y && m >= 1 && m <= 12 && d >= 1 && d <= 31) {
+                    this.currentDate = new Date(y, m - 1, d);
+                    this.viewMode = 'month';
+                    this.highlightedDate = cleanDate;
+                    this.highlightedEventId = String(initialEventId || '').trim();
+
+                    // Bersihkan query ?date=&event= di address bar agar refresh tidak mengulang highlight lama
+                    if (window.history && window.history.replaceState) {
+                        window.history.replaceState({}, '', window.location.pathname);
+                    }
+
+                    this.$nextTick(() => {
+                        const targetCell = this.$el.querySelector(`[data-calendar-date="${cleanDate}"]`);
+                        if (targetCell) {
+                            targetCell.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        }
+                    });
+                }
+            }
+        },
+
+        clearHighlight() {
+            this.highlightedDate = '';
+            this.highlightedEventId = '';
+        },
 
         get currentYear() {
             return this.currentDate.getFullYear();
@@ -505,9 +543,11 @@ function googleCalendar(initialEvents, currentUser) {
         },
 
         goToday() {
+            this.clearHighlight();
             this.currentDate = new Date();
         },
         prev() {
+            this.clearHighlight();
             if (this.viewMode === 'month') {
                 this.currentDate = new Date(this.currentYear, this.currentMonth - 1, 1);
             } else if (this.viewMode === 'week') {
@@ -519,6 +559,7 @@ function googleCalendar(initialEvents, currentUser) {
             }
         },
         next() {
+            this.clearHighlight();
             if (this.viewMode === 'month') {
                 this.currentDate = new Date(this.currentYear, this.currentMonth + 1, 1);
             } else if (this.viewMode === 'week') {

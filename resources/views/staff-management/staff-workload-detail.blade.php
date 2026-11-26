@@ -63,13 +63,14 @@
                     </thead>
                     <tbody class="divide-y divide-[#F3EAFB]">
                         @forelse($psychotestCandidates ?? [] as $cand)
-                            <tr class="table-row-clickable hover:bg-slate-100 transition-colors duration-150 cursor-pointer" onclick="window.location='{{ route('psychotest-bookings.show', $cand->booking_id) }}'">
-                                <td class="px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $cand->booking?->tanggal_dijadwalkan ? $cand->booking->tanggal_dijadwalkan->format('d/m/Y') : '-' }}</td>
-                                <td class="px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $cand->booking?->company?->name ?? $cand->booking?->client?->name ?? '-' }}</td>
-                                <td class="px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $cand->candidate_name }}</td>
-                                <td class="px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $cand->is_kilat ? 'KILAT' : 'Reguler' }}</td>
-                                <td class="px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $cand->psychologist_deadline_date ? $cand->psychologist_deadline_date->format('d/m/Y') : '-' }}</td>
-                                <td class="px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $cand->step_draft_hpp_at ? 'Selesai' : ($cand->isAbsent() ? 'Absen' : 'Menunggu') }}</td>
+                            @php $candBkUrl = route('psychotest-bookings.show', $cand->booking_id); @endphp
+                            <tr class="table-row-clickable hover:bg-slate-100 active:bg-slate-200 transition-colors duration-150 cursor-pointer">
+                                <td class="p-0"><a href="{{ $candBkUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $cand->booking?->tanggal_dijadwalkan ? $cand->booking->tanggal_dijadwalkan->format('d/m/Y') : '-' }}</a></td>
+                                <td class="p-0"><a href="{{ $candBkUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $cand->booking?->company?->name ?? $cand->booking?->client?->name ?? '-' }}</a></td>
+                                <td class="p-0"><a href="{{ $candBkUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $cand->candidate_name }}</a></td>
+                                <td class="p-0"><a href="{{ $candBkUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $cand->is_kilat ? 'KILAT' : 'Reguler' }}</a></td>
+                                <td class="p-0"><a href="{{ $candBkUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $cand->psychologist_deadline_date ? $cand->psychologist_deadline_date->format('d/m/Y') : '-' }}</a></td>
+                                <td class="p-0"><a href="{{ $candBkUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $cand->step_draft_hpp_at ? 'Selesai' : ($cand->isAbsent() ? 'Absen' : 'Menunggu') }}</a></td>
                             </tr>
                         @empty
                             <tr><td colspan="6" class="px-6 py-8 text-center text-slate-400 text-xs font-medium">Belum ada kandidat psikotes.</td></tr>
@@ -96,11 +97,12 @@
                     </thead>
                     <tbody class="divide-y divide-[#F3EAFB]">
                         @forelse($counselingTasks ?? [] as $booking)
-                            <tr class="table-row-clickable hover:bg-slate-100 transition-colors duration-150 cursor-pointer" onclick="window.location='{{ route('bookings.show', $booking) }}'">
-                                <td class="px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $booking->tanggal_dijadwalkan ? $booking->tanggal_dijadwalkan->format('d/m/Y') : '-' }}</td>
-                                <td class="px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $booking->client?->name ?? '-' }}</td>
-                                <td class="px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $booking->session_type === 'online' ? 'Online' : 'Offline' }}</td>
-                                <td class="px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ ucfirst(str_replace('_', ' ', $booking->status)) }}</td>
+                            @php $cBkUrl = route('bookings.show', $booking); @endphp
+                            <tr class="table-row-clickable hover:bg-slate-100 active:bg-slate-200 transition-colors duration-150 cursor-pointer">
+                                <td class="p-0"><a href="{{ $cBkUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $booking->tanggal_dijadwalkan ? $booking->tanggal_dijadwalkan->format('d/m/Y') : '-' }}</a></td>
+                                <td class="p-0"><a href="{{ $cBkUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $booking->client?->name ?? '-' }}</a></td>
+                                <td class="p-0"><a href="{{ $cBkUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $booking->session_type === 'online' ? 'Online' : 'Offline' }}</a></td>
+                                <td class="p-0"><a href="{{ $cBkUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ ucfirst(str_replace('_', ' ', $booking->status)) }}</a></td>
                             </tr>
                         @empty
                             <tr><td colspan="4" class="px-6 py-8 text-center text-slate-400 text-xs font-medium">Belum ada sesi konseling.</td></tr>
@@ -128,11 +130,12 @@
                     </thead>
                     <tbody class="divide-y divide-[#F3EAFB]">
                         @forelse($batchAssignments ?? [] as $assign)
-                            <tr class="table-row-clickable hover:bg-slate-100 transition-colors duration-150 cursor-pointer" onclick="window.location='{{ route('psychotest-bookings.show', $assign->booking_id) }}'">
-                                <td class="px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $assign->booking?->tanggal_dijadwalkan ? $assign->booking->tanggal_dijadwalkan->format('d/m/Y') : '-' }}</td>
-                                <td class="px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $assign->booking?->company?->name ?? $assign->booking?->client?->name ?? '-' }}</td>
-                                <td class="px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $assign->role_label }}</td>
-                                <td class="px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $assign->batch_completed_at ? 'Selesai' : 'Aktif' }}</td>
+                            @php $asUrl = route('psychotest-bookings.show', $assign->booking_id); @endphp
+                            <tr class="table-row-clickable hover:bg-slate-100 active:bg-slate-200 transition-colors duration-150 cursor-pointer">
+                                <td class="p-0"><a href="{{ $asUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $assign->booking?->tanggal_dijadwalkan ? $assign->booking->tanggal_dijadwalkan->format('d/m/Y') : '-' }}</a></td>
+                                <td class="p-0"><a href="{{ $asUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $assign->booking?->company?->name ?? $assign->booking?->client?->name ?? '-' }}</a></td>
+                                <td class="p-0"><a href="{{ $asUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $assign->role_label }}</a></td>
+                                <td class="p-0"><a href="{{ $asUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $assign->batch_completed_at ? 'Selesai' : 'Aktif' }}</a></td>
                             </tr>
                         @empty
                             <tr><td colspan="4" class="px-6 py-8 text-center text-slate-400 text-xs font-medium">Belum ada penugasan batch.</td></tr>
@@ -158,11 +161,12 @@
                     </thead>
                     <tbody class="divide-y divide-[#F3EAFB]">
                         @forelse($editorCandidates ?? [] as $cand)
-                            <tr class="table-row-clickable hover:bg-slate-100 transition-colors duration-150 cursor-pointer" onclick="window.location='{{ route('psychotest-bookings.show', $cand->booking_id) }}'">
-                                <td class="px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $cand->booking?->tanggal_dijadwalkan ? $cand->booking->tanggal_dijadwalkan->format('d/m/Y') : '-' }}</td>
-                                <td class="px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $cand->booking?->company?->name ?? $cand->booking?->client?->name ?? '-' }}</td>
-                                <td class="px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $cand->candidate_name }}</td>
-                                <td class="px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $cand->step_editing_at ? 'Selesai' : 'Menunggu' }}</td>
+                            @php $edUrl = route('psychotest-bookings.show', $cand->booking_id); @endphp
+                            <tr class="table-row-clickable hover:bg-slate-100 active:bg-slate-200 transition-colors duration-150 cursor-pointer">
+                                <td class="p-0"><a href="{{ $edUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $cand->booking?->tanggal_dijadwalkan ? $cand->booking->tanggal_dijadwalkan->format('d/m/Y') : '-' }}</a></td>
+                                <td class="p-0"><a href="{{ $edUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $cand->booking?->company?->name ?? $cand->booking?->client?->name ?? '-' }}</a></td>
+                                <td class="p-0"><a href="{{ $edUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $cand->candidate_name }}</a></td>
+                                <td class="p-0"><a href="{{ $edUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $cand->step_editing_at ? 'Selesai' : 'Menunggu' }}</a></td>
                             </tr>
                         @empty
                             <tr><td colspan="4" class="px-6 py-8 text-center text-slate-400 text-xs font-medium">Belum ada tugas editor.</td></tr>

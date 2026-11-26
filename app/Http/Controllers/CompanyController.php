@@ -260,7 +260,7 @@ class CompanyController extends Controller
             ->with('success', 'Data perusahaan "' . $company->name . '" berhasil diperbarui.');
     }
 
-    public function destroy(Company $company)
+    public function destroy(Request $request, Company $company)
     {
         if (!auth()->user() || !auth()->user()->isAdmin()) {
             abort(403, 'Hanya Admin yang dapat menghapus data perusahaan.');
@@ -269,6 +269,13 @@ class CompanyController extends Controller
         if ($company->bookings()->exists()) {
             return back()->with('error', 'Perusahaan tidak dapat dihapus karena sudah memiliki riwayat layanan psikotes.');
         }
+
+        $request->validate([
+            'audit_reason' => 'required|string|min:5|max:500',
+        ], [
+            'audit_reason.required' => 'Alasan penghapusan perusahaan wajib diisi minimal 5 karakter untuk pencatatan audit.',
+            'audit_reason.min' => 'Alasan penghapusan perusahaan minimal 5 karakter.',
+        ]);
 
         $name = $company->name;
         $company->delete();

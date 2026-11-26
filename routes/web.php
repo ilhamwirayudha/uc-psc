@@ -6,6 +6,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ClientController;
 use App\Http\Controllers\CompanyController;
 use App\Http\Controllers\CounselorController;
+use App\Http\Controllers\ActivityLogController;
 use App\Http\Controllers\AssignmentController;
 use App\Http\Controllers\BookingController;
 use App\Http\Controllers\GoogleCalendarController;
@@ -14,6 +15,7 @@ use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\PsychotestBookingController;
 use App\Http\Controllers\PublicClientFormController;
 use App\Http\Controllers\ClientFormManagementController;
+use App\Http\Controllers\FormNotificationController;
 use App\Http\Controllers\StaffManagementController;
 
 // Public Client Form Registration Routes (Isolated to FORM_DOMAIN when configured; Protected by Honeypot, Headers & Rate Limit)
@@ -76,6 +78,7 @@ Route::middleware(\App\Http\Middleware\EnforceDomainBoundary::class . ':app')->g
     Route::delete('/profil-saya/hero-banner', [ProfileController::class, 'deleteHeroBanner'])->name('profile.hero-banner.delete');
     Route::put('/profil-saya/email', [ProfileController::class, 'updateEmail'])->name('profile.email.update');
     Route::put('/profil-saya/password', [ProfileController::class, 'updatePassword'])->name('profile.password.update');
+    Route::put('/profil-saya/notifikasi', [ProfileController::class, 'updateNotificationPreferences'])->name('profile.notifications.update');
 
     Route::get('/profil-saya/google-calendar/connect', [GoogleCalendarController::class, 'redirect'])->name('gcal.connect');
     Route::get('/profil-saya/google-calendar/callback', [GoogleCalendarController::class, 'callback'])->name('gcal.callback');
@@ -106,6 +109,15 @@ Route::middleware(\App\Http\Middleware\EnforceDomainBoundary::class . ':app')->g
     Route::put('formulir-klien/{clientForm}', [ClientFormManagementController::class, 'update'])->name('client-forms.update');
     Route::get('formulir-klien/{clientForm}/pdf', [ClientFormManagementController::class, 'downloadPdf'])->name('client-forms.pdf');
     Route::post('formulir-klien/{clientForm}/jadwalkan', [BookingController::class, 'scheduleFromForm'])->name('bookings.schedule-form');
+
+    // Log Formulir Masuk & Notifikasi Real-Time (Admin & Staff)
+    Route::get('log-formulir-masuk', [FormNotificationController::class, 'index'])->name('incoming-forms.index');
+    Route::patch('log-formulir-masuk/{clientForm}/status', [FormNotificationController::class, 'updateStatus'])->name('incoming-forms.update-status');
+    Route::post('log-formulir-masuk/{clientForm}/kirim-ulang-email', [FormNotificationController::class, 'resendEmail'])->name('incoming-forms.resend-email');
+    Route::get('api/notifikasi-formulir', [FormNotificationController::class, 'poll'])->name('notifications.poll');
+    Route::post('api/notifikasi-formulir/baca-semua', [FormNotificationController::class, 'markAllRead'])->name('notifications.read-all');
+    Route::post('api/notifikasi-formulir/{notification}/baca', [FormNotificationController::class, 'markRead'])->name('notifications.read');
+    Route::post('api/notifikasi-aktivitas/{activityLog}/baca', [FormNotificationController::class, 'markActivityRead'])->name('notifications.activity-read');
 
     // Layanan Konseling & Layanan Psikotes
     Route::get('api/booking-modal-data', [BookingController::class, 'modalData'])->name('bookings.modal-data');
@@ -151,6 +163,11 @@ Route::middleware(\App\Http\Middleware\EnforceDomainBoundary::class . ':app')->g
         // Kelola Penugasan (Workload & Task Tracker)
         Route::get('kelola-penugasan', [AssignmentController::class, 'index'])->name('assignments.index');
         Route::post('kelola-penugasan/reassign', [AssignmentController::class, 'reassignTask'])->name('assignments.reassign-task');
+
+        // Log Aktivitas Global Sistem (Audit Trail & Export)
+        Route::get('log-aktivitas', [ActivityLogController::class, 'index'])->name('activity-logs.index');
+        Route::get('log-aktivitas/export-csv', [ActivityLogController::class, 'exportCsv'])->name('activity-logs.export-csv');
+        Route::get('log-aktivitas/export-pdf', [ActivityLogController::class, 'exportPdf'])->name('activity-logs.export-pdf');
     });
     });
 });

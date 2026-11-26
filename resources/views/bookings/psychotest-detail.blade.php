@@ -22,6 +22,7 @@
     editSchedule: false,
     editAssignees: false,
     editFinance: false,
+    scheduleStatus: '{{ $booking->status ?: 'baru' }}',
     resiModalOpen: false,
     resiActionUrl: '',
     resiCandidateName: '',
@@ -425,12 +426,16 @@
                             </div>
                             <div class="sm:col-span-2">
                                 <label class="text-xs font-medium text-slate-500 mb-1 block">Status Booking Psikotes</label>
-                                <select name="status" class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] bg-white text-sm font-medium text-black min-h-[42px]">
+                                <select name="status" x-model="scheduleStatus" class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] bg-white text-sm font-medium text-black min-h-[42px]">
                                     <option value="baru" {{ $booking->status === 'baru' ? 'selected' : '' }}>Berjalan</option>
                                     <option value="selesai" {{ $booking->status === 'selesai' ? 'selected' : '' }}>Selesai</option>
                                     <option value="batal" {{ $booking->status === 'batal' ? 'selected' : '' }}>Dibatalkan (Batal)</option>
                                 </select>
                                 <p class="text-[11px] font-medium text-slate-500 mt-1">Mengubah status menjadi Dibatalkan akan melepas formulir kandidat kembali ke antrean Belum Dibooking dan menghapus jadwal dari Google Calendar.</p>
+                            </div>
+                            <div class="sm:col-span-2" x-show="scheduleStatus === 'batal'" x-cloak>
+                                <label class="text-xs font-medium text-slate-500 mb-1 block">Alasan Pembatalan Booking (Wajib untuk Audit) *</label>
+                                <textarea name="audit_reason" rows="2" :disabled="scheduleStatus !== 'batal'" :required="scheduleStatus === 'batal'" minlength="5" placeholder="Jelaskan alasan pembatalan booking psikotes ini (minimal 5 karakter)..." class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] bg-white text-sm font-medium text-black focus:ring-2 focus:ring-purple-deep focus:outline-none">{{ old('audit_reason') }}</textarea>
                             </div>
                         </div>
                         <div class="flex justify-end">
@@ -539,6 +544,17 @@
                             <div>
                                 <label class="text-xs font-medium text-slate-500 mb-1 block">Catatan Bukti Transfer</label>
                                 <input type="text" name="payment_proof_notes" value="{{ $booking->payment_proof_notes }}" placeholder="Tanggal terima & diteruskan ke Finance" class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] bg-white text-sm font-medium text-black min-h-[42px]">
+                            </div>
+                            <div class="sm:col-span-2">
+                                <label class="text-xs font-medium text-slate-500 mb-1 block">
+                                    Alasan Perubahan Tarif / Status Pembayaran
+                                    @if($booking->isPaid())
+                                        (Wajib diisi — transaksi sudah berstatus Lunas)
+                                    @else
+                                        (Wajib jika menurunkan tarif atau memilih Gratis)
+                                    @endif
+                                </label>
+                                <textarea name="audit_reason" rows="2" placeholder="Tulis alasan singkat perubahan tarif/pembayaran untuk catatan audit (minimal 5 karakter)..." class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] bg-white text-sm font-medium text-black focus:ring-2 focus:ring-purple-deep focus:outline-none">{{ old('audit_reason') }}</textarea>
                             </div>
                         </div>
                         <div class="flex justify-end">

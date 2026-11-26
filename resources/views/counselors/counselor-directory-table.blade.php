@@ -477,26 +477,26 @@
     }
 }">
     {{-- Header --}}
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
-        <form @submit.prevent="fetchResults()" method="GET" class="flex flex-wrap items-center gap-3 flex-1 max-w-3xl">
-            <div class="relative flex-1 min-w-[220px] sm:min-w-[280px]">
-                <svg class="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#6B5B85]" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-5">
+        <form @submit.prevent="fetchResults()" method="GET" class="flex flex-wrap items-center gap-3 flex-1 max-w-2xl">
+            <div class="relative flex-1 min-w-[220px] max-w-md">
+                <svg class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
                 <input type="text"
                     name="search"
                     x-model="search"
                     @input="onSearch()"
                     @keydown.enter.prevent="fetchResults()"
                     placeholder="Cari nama, spesialisasi, SIPP, STR..."
-                    class="w-full pl-10 pr-10 py-2.5 rounded-lg glass-input text-sm focus:outline-none focus:ring-2 focus:ring-purple-deep focus:border-transparent">
+                    class="w-full h-[42px] pl-10 pr-10 rounded-lg glass-input text-sm font-medium text-black placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-purple-deep">
 
                 {{-- Clear button saat ada teks --}}
                 <button type="button"
                     x-show="search.length > 0 && !loading"
                     @click="clearSearch()"
                     x-cloak
-                    class="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#827299] hover:text-purple-deep transition p-0.5 rounded-md hover:bg-purple-deep/10"
+                    class="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-red-500 transition p-0.5 rounded-md cursor-pointer"
                     title="Hapus pencarian">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
                 </button>
 
                 {{-- Loading spinner saat pencarian --}}
@@ -509,7 +509,7 @@
             <select name="status"
                 x-model="status"
                 @change="fetchResults()"
-                class="px-3.5 py-2.5 rounded-lg glass-input text-sm focus:outline-none focus:ring-2 focus:ring-purple-deep text-[#5B4A73] flex-shrink-0">
+                class="h-[42px] px-3.5 rounded-lg glass-input text-sm font-medium text-black focus:outline-none focus:ring-2 focus:ring-purple-deep flex-shrink-0 cursor-pointer">
                 <option value="">Semua Status Psikolog</option>
                 <option value="active">Aktif</option>
                 <option value="inactive">Nonaktif</option>
@@ -520,8 +520,8 @@
         @if(auth()->user()->isAdmin())
         <button type="button" 
             @click="openCreateModal()" 
-            class="bg-orange text-white px-5 py-2.5 rounded-lg text-sm font-semibold hover:opacity-90 transition flex items-center gap-2 whitespace-nowrap shadow-xs cursor-pointer">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            class="h-[42px] px-4 bg-orange hover:bg-orange/90 text-white rounded-lg text-sm font-semibold transition inline-flex items-center justify-center gap-2 whitespace-nowrap flex-shrink-0 shadow-xs cursor-pointer">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
             <span>Tambah Psikolog</span>
         </button>
         @endif

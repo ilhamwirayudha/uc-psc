@@ -9,18 +9,18 @@
     {{-- Header & Search Bar --}}
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         {{-- Search Bar --}}
-        <form method="GET" action="{{ route('bookings.counseling') }}" class="w-full sm:w-80 md:w-96 relative">
+        <form method="GET" action="{{ route('bookings.counseling') }}" class="flex-1 max-w-md relative">
             <div class="relative w-full">
                 <input type="text" name="search" value="{{ request('search') }}" placeholder="Cari nama klien konseling..."
-                    class="w-full pl-11 pr-10 py-2.5 glass-input rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-purple-deep text-black placeholder:text-gray-400 font-medium">
-                <div class="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    class="w-full h-[42px] pl-10 pr-10 glass-input rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-purple-deep text-black placeholder:text-slate-400 font-medium">
+                <div class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                         <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
                     </svg>
                 </div>
                 @if(request('search'))
-                    <a href="{{ request()->fullUrlWithQuery(['search' => null]) }}" class="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-red-500 transition cursor-pointer" title="Hapus pencarian">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                    <a href="{{ request()->fullUrlWithQuery(['search' => null]) }}" class="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-red-500 transition cursor-pointer" title="Hapus pencarian">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
                     </a>
                 @endif
             </div>
@@ -32,7 +32,7 @@
         {{-- Tombol Booking Konseling Baru --}}
         @if(auth()->user()->isAdmin())
         <button type="button" @click="$dispatch('open-booking-modal', { category: 'konseling' })" 
-            class="px-4.5 py-2.5 bg-orange text-white text-sm font-semibold rounded-lg hover:bg-orange/90 transition shadow-xs flex-shrink-0 text-center cursor-pointer flex items-center justify-center gap-2">
+            class="h-[42px] px-4 bg-orange text-white text-sm font-semibold rounded-lg hover:bg-orange/90 transition shadow-xs flex-shrink-0 text-center cursor-pointer inline-flex items-center justify-center gap-2 whitespace-nowrap">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
             <span>Booking Konseling Baru</span>
         </button>
@@ -253,48 +253,53 @@
                                 $metodeKategoriText = trim($method . ' - ' . ($cleanCat ?: 'Reguler Umum'), ' -');
                             }
                         @endphp
-                        <tr class="table-row-clickable hover:bg-slate-100 active:bg-slate-200 transition-colors duration-150 cursor-pointer" onclick="window.location='{{ route('bookings.show', $booking) }}'">
+                        @php $bookingUrl = route('bookings.show', $booking); @endphp
+                        <tr class="table-row-clickable hover:bg-slate-100 active:bg-slate-200 transition-colors duration-150 cursor-pointer">
                             {{-- 1. ID --}}
-                            <td class="px-6 py-3.5 text-black font-medium whitespace-nowrap">
-                                {{ $booking->id }}
+                            <td class="p-0">
+                                <a href="{{ $bookingUrl }}" class="block w-full h-full px-6 py-3.5 text-black font-medium whitespace-nowrap">{{ $booking->id }}</a>
                             </td>
 
                             {{-- 2. Tanggal & Waktu Konseling --}}
-                            <td class="px-6 py-3.5 text-black font-medium whitespace-nowrap">
-                                @if($booking->tanggal_dijadwalkan)
-                                    {{ $booking->tanggal_dijadwalkan->format('d/m/Y') }}
-                                @else
-                                    <span class="text-gray-400 font-medium">-</span>
-                                @endif
+                            <td class="p-0">
+                                <a href="{{ $bookingUrl }}" class="block w-full h-full px-6 py-3.5 text-black font-medium whitespace-nowrap">
+                                    @if($booking->tanggal_dijadwalkan)
+                                        {{ $booking->tanggal_dijadwalkan->format('d/m/Y') }}
+                                    @else
+                                        <span class="text-gray-400 font-medium">-</span>
+                                    @endif
+                                </a>
                             </td>
-                            <td class="px-6 py-3.5 text-black font-medium whitespace-nowrap">
-                                {{ $jamSesi ?: '-' }}
+                            <td class="p-0">
+                                <a href="{{ $bookingUrl }}" class="block w-full h-full px-6 py-3.5 text-black font-medium whitespace-nowrap">{{ $jamSesi ?: '-' }}</a>
                             </td>
 
                             {{-- 3. Nama Klien --}}
-                            <td class="px-6 py-3.5 text-black font-medium">
-                                {{ $booking->display_client_name }}
+                            <td class="p-0">
+                                <a href="{{ $bookingUrl }}" class="block w-full h-full px-6 py-3.5 text-black font-medium">{{ $booking->display_client_name }}</a>
                             </td>
 
                             {{-- 4. Kewarganegaraan --}}
-                            <td class="px-6 py-3.5 text-black font-medium whitespace-nowrap">
-                                {{ $isWna ? 'WNA' : 'WNI' }}
+                            <td class="p-0">
+                                <a href="{{ $bookingUrl }}" class="block w-full h-full px-6 py-3.5 text-black font-medium whitespace-nowrap">{{ $isWna ? 'WNA' : 'WNI' }}</a>
                             </td>
 
                             {{-- 5. Psikolog --}}
-                            <td class="px-6 py-3.5 text-black font-medium">
-                                {{ $booking->counselor ? $booking->counselor->name : '-' }}
+                            <td class="p-0">
+                                <a href="{{ $bookingUrl }}" class="block w-full h-full px-6 py-3.5 text-black font-medium">{{ $booking->counselor ? $booking->counselor->name : '-' }}</a>
                             </td>
 
                             {{-- 6. Tipe Konseling --}}
-                            <td class="px-6 py-3.5 text-black font-medium">
-                                @if($booking->service_package_name)
-                                    {{ $booking->service_package_name }}
-                                @elseif($metodeKategoriText)
-                                    {{ $metodeKategoriText }}
-                                @else
-                                    <span class="text-gray-400 font-medium">-</span>
-                                @endif
+                            <td class="p-0">
+                                <a href="{{ $bookingUrl }}" class="block w-full h-full px-6 py-3.5 text-black font-medium">
+                                    @if($booking->service_package_name)
+                                        {{ $booking->service_package_name }}
+                                    @elseif($metodeKategoriText)
+                                        {{ $metodeKategoriText }}
+                                    @else
+                                        <span class="text-gray-400 font-medium">-</span>
+                                    @endif
+                                </a>
                             </td>
                         </tr>
                     @empty

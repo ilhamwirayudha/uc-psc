@@ -928,6 +928,7 @@ class UcPscPrdWorkflowTest extends TestCase
             'delivery_mode' => 'both',
             'requires_outgoing_letter' => 0,
             'status' => 'batal',
+            'audit_reason' => 'Perusahaan menunda jadwal batch psikotes',
         ])->assertSessionHas('success');
 
         $this->assertEquals('batal', $batchBooking->fresh()->status);
@@ -1044,7 +1045,9 @@ class UcPscPrdWorkflowTest extends TestCase
         $this->assertFalse($scheduledFollowUp->fresh()->is_overtime);
 
         // Hapus $gcBooking via destroy() -> redirect konseling, form kembali belum_dibooking, GoogleCalendarEvent terhapus
-        $this->delete(route('bookings.destroy', $gcBooking))
+        $this->delete(route('bookings.destroy', $gcBooking), [
+            'audit_reason' => 'Pembersihan booking duplikat saat penjadwalan',
+        ])
             ->assertRedirect(route('bookings.counseling'));
         $this->assertEquals(0, GoogleCalendarEvent::where('booking_id', $gcBooking->id)->count());
         $this->assertNull($counselingForm->fresh()->booking_id);
@@ -1395,7 +1398,9 @@ class UcPscPrdWorkflowTest extends TestCase
 
         // Tandai sesi selesai -> penghapusan berhasil dan Counselor terkait menjadi inactive (riwayat tetap aman)
         $activeBooking->update(['status' => 'selesai']);
-        $this->delete(route('staff-management.destroy', $u['psikologUser2']))
+        $this->delete(route('staff-management.destroy', $u['psikologUser2']), [
+            'audit_reason' => 'Psikolog mengundurkan diri dari operasional',
+        ])
             ->assertRedirect(route('staff-management.index'))
             ->assertSessionHas('success');
         $this->assertNull(User::find($u['psikologUser2']->id));
@@ -2773,9 +2778,11 @@ class UcPscPrdWorkflowTest extends TestCase
             ->assertSee('PT Nusantara Sejahtera Tbk')
             ->assertSee('Perusahaan Baru');
 
-        $this->delete(route('companies.destroy', $company))
+        $this->delete(route('companies.destroy', $company), [
+            'audit_reason' => 'Perusahaan uji coba belum memiliki transaksi',
+        ])
             ->assertRedirect(route('companies.index'));
-        $this->assertDatabaseMissing('companies', ['id' => $company->id]);
+        $this->assertSoftDeleted('companies', ['id' => $company->id]);
 
         // 8. Submit formulir publik Industri dengan instansi_1_nama (riwayat kerja lama) TIDAK boleh mengisi company_name klien
         $this->post(route('public.client-form.industri.store'), [
@@ -3467,6 +3474,7 @@ class UcPscPrdWorkflowTest extends TestCase
             'session_type' => 'online',
             'delivery_mode' => 'softcopy',
             'status' => 'batal',
+            'audit_reason' => 'Klien internasional meminta penjadwalan ulang',
         ])->assertRedirect()->assertSessionHasNoErrors();
 
         $bioPsikotesForm->refresh();
@@ -3627,6 +3635,7 @@ class UcPscPrdWorkflowTest extends TestCase
             'session_type' => 'tatap_muka',
             'delivery_mode' => 'softcopy',
             'status' => 'batal',
+            'audit_reason' => 'Perusahaan membatalkan jadwal psikotes sementara',
         ])->assertRedirect()->assertSessionHasNoErrors();
 
         $indForm->refresh();
@@ -3635,5 +3644,784 @@ class UcPscPrdWorkflowTest extends TestCase
         $this->get(route('psychotest-bookings.create'))
             ->assertStatus(200)
             ->assertSee('Dimas Industri 1B');
+    }
+
+    public function test_sub_tahap_1c_formulir_klien_management_and_localized_max_validation(): void
+    {
+        $u = $this->createUsers();
+
+        // 1. Pesan validasi max:* & required pada 6 formulir Indonesia wajib berbahasa Indonesia (bukan default English Laravel)
+        $longSuku = str_repeat('JawaTimur-', 12); // 120 karakter (> max:100)
+        $dewasaErrResp = $this->withServerVariables(['REMOTE_ADDR' => '10.3.0.1'])
+            ->post(route('public.client-form.dewasa.store'), [
+                'consent_agree' => 'Setuju',
+                'suku_bangsa' => $longSuku,
+            ]);
+        $dewasaErrResp->assertSessionHasErrors('suku_bangsa');
+        $dewasaBag = session('errors')->get('suku_bangsa');
+        $this->assertStringContainsString('Isian Suku Bangsa maksimal 100 karakter.', $dewasaBag[0] ?? '');
+        $this->assertStringNotContainsString('must not be greater than', $dewasaBag[0] ?? '');
+
+        $praNikahErrResp = $this->withServerVariables(['REMOTE_ADDR' => '10.3.0.2'])
+            ->post(route('public.client-form.pra-nikah.store'), [
+                'consent_agree' => 'Setuju',
+            ]);
+        $praNikahErrResp->assertSessionHasErrors('pernikahan_ke');
+        $pernikahanKeErr = session('errors')->get('pernikahan_ke')[0] ?? '';
+        $this->assertStringContainsString('Kolom Pernikahan Ke- wajib diisi.', $pernikahanKeErr);
+        $this->assertStringNotContainsString('field is required', $pernikahanKeErr);
+
+        // 2. Jawaban panjang realistis pada textarea (kelebihan_1, keterangan_sekolah_1, kontak_darurat, jam_tidur) diterima mulus
+        $longEssay = str_repeat('Saya terbiasa menyusun prioritas kerja secara terstruktur dan komunikatif bersama tim. ', 4); // ~344 chars
+        $this->withServerVariables(['REMOTE_ADDR' => '10.3.0.3'])
+            ->post(route('public.client-form.dewasa.store'), [
+                'consent_agree' => 'Setuju',
+                'nama_lengkap' => 'Clara Panjang 1C',
+                'jenis_kelamin' => 'Perempuan',
+                'tempat_lahir' => 'Surabaya',
+                'tanggal_lahir' => '1996-05-10',
+                'urutan_kelahiran' => 'Anak ke-2 dari 4 bersaudara (kakak sudah berkeluarga, dua adik masih kuliah)',
+                'alamat' => 'Jl. CitraLand Utara No. 22',
+                'phone' => '081399887766',
+                'email' => 'clara1c@example.com',
+                'agama' => 'Katolik',
+                'suku_bangsa' => 'Campuran Jawa - Tionghoa - Manado (lahir dan besar di Surabaya)',
+                'pendidikan_terakhir' => 'S1 Psikologi Universitas Ciputra Surabaya',
+                'pekerjaan' => 'Senior Human Resources Business Partner di Perusahaan Manufaktur',
+                'hobi' => 'Menulis dan berenang',
+                'alasan_konseling' => 'Ingin mengelola beban kerja.',
+                'kondisi_saat_ini' => 'Cukup stabil namun mudah lelah.',
+                'pikiran_negatif' => 'Takut mengecewakan tim.',
+                'hal_ingin_ditingkatkan' => 'Asertivitas komunikasi.',
+                'karakter_kepribadian' => 'Empatik dan teliti.',
+                'jam_tidur' => str_repeat('Tidur sekitar pukul 23.00 dan bangun pukul 05.30, kadang terbangun di tengah malam saat pekerjaan menumpuk. ', 3),
+                'relasi_ayah' => 'Baik',
+                'relasi_ibu' => 'Sangat dekat',
+                'pernah_konseling' => 'Tidak',
+                'kontak_darurat' => $longEssay,
+                'sumber_info' => ['Yang lain'],
+                'sumber_info_lainnya' => str_repeat('Direkomendasikan oleh rekan kerja alumni Universitas Ciputra yang pernah mengikuti konseling di UC PSC. ', 3),
+                'preferensi_konseling' => 'Online melalui Zoom',
+            ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $this->withServerVariables(['REMOTE_ADDR' => '10.3.0.4'])
+            ->post(route('public.client-form.industri.store'), [
+                'consent_agree' => 'Setuju',
+                'nama_lengkap' => 'Bima Industri 1C',
+                'jenis_kelamin' => 'Laki-Laki',
+                'tempat_lahir' => 'Surabaya',
+                'tanggal_lahir' => '1995-08-17',
+                'urutan_kelahiran' => 'Anak ke-1 dari 3 bersaudara',
+                'asal_kota' => 'Surabaya',
+                'alamat_sekarang' => 'Jl. Dharmahusada Indah 9',
+                'phone' => '081399887755',
+                'email' => 'bima1c@example.com',
+                'agama' => 'Islam',
+                'suku_bangsa' => 'Jawa',
+                'status_perkawinan' => 'Menikah',
+                'pendidikan_terakhir' => 'S1',
+                'pekerjaan_saat_ini' => 'Senior Supply Chain & Logistics Coordinator',
+                'posisi_dituju' => 'Operations & Supply Chain Manager Wilayah Indonesia Timur',
+                'nama_sekolah_1' => 'Institut Teknologi Sepuluh Nopember',
+                'kota_sekolah_1' => 'Surabaya',
+                'tahun_masuk_sekolah_1' => '2013',
+                'tahun_keluar_sekolah_1' => '2017',
+                'keterangan_sekolah_1' => $longEssay,
+                'ekspektasi_gaji_tunjangan' => 'Rp 15.000.000',
+                'kelebihan_1' => $longEssay,
+                'kelebihan_2' => $longEssay,
+                'kelebihan_3' => $longEssay,
+                'kelemahan_1' => $longEssay,
+                'kelemahan_2' => $longEssay,
+                'kelemahan_3' => $longEssay,
+                'hobi' => 'Bersepeda',
+                'deskripsi_diri_bebas' => 'Berpengalaman memimpin operasional logistik.',
+                'pss_1' => '1', 'pss_2' => '1', 'pss_3' => '2', 'pss_4' => '2', 'pss_5' => '1',
+                'pss_6' => '1', 'pss_7' => '2', 'pss_8' => '1', 'pss_9' => '1', 'pss_10' => '1',
+            ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $dewasaForm = ClientForm::where('form_type', 'dewasa')->firstOrFail();
+
+        // 3. Halaman /formulir-klien & /formulir-klien/hasil (FORM_DOMAIN link, category switcher, search, modal, PDF)
+        config([
+            'app.domain' => 'admin.ucpsc.test',
+            'app.form_domain' => 'form.ucpsc.test',
+        ]);
+
+        $this->actingAs($u['admin']);
+        $indexResp = $this->get('http://admin.ucpsc.test/formulir-klien');
+        $indexResp->assertStatus(200)
+            ->assertSee('http://form.ucpsc.test/formulir-riwayat-hidup-konseling-anak')
+            ->assertSee('http://form.ucpsc.test/formulir-riwayat-hidup-konseling-dewasa')
+            ->assertSee('http://form.ucpsc.test/formulir-riwayat-hidup-konseling-pra-nikah')
+            ->assertSee('http://form.ucpsc.test/formulir-riwayat-hidup-konseling-pernikahan')
+            ->assertSee('http://form.ucpsc.test/biography-form-english')
+            ->assertSee('http://form.ucpsc.test/formulir-riwayat-hidup-non-industri')
+            ->assertSee('http://form.ucpsc.test/formulir-riwayat-hidup-industri');
+
+        foreach (['anak', 'dewasa', 'pra_nikah', 'pernikahan', 'biography_en', 'non_industri', 'industri'] as $cat) {
+            $this->get("http://admin.ucpsc.test/formulir-klien/hasil?category={$cat}")
+                ->assertStatus(200)
+                ->assertSee('Daftar Formulir')
+                ->assertSee('Download CSV');
+        }
+
+        $this->get('http://admin.ucpsc.test/formulir-klien/hasil?category=dewasa&search=Clara')
+            ->assertStatus(200)
+            ->assertSee('Clara Panjang 1C')
+            ->assertSee('Hapus pencarian')
+            ->assertDontSee('Bima Industri 1C');
+
+        $industriForm = ClientForm::where('form_type', 'industri')->firstOrFail();
+        $industriForm->update(['company_name' => 'PT Wings Surya']);
+        $this->get('http://admin.ucpsc.test/formulir-klien/hasil?category=industri&search=Wings')
+            ->assertStatus(200)
+            ->assertSee('Bima Industri 1C')
+            ->assertSee('Hapus pencarian');
+
+        $this->get("http://admin.ucpsc.test/formulir-klien/{$dewasaForm->id}/pdf")
+            ->assertStatus(200)
+            ->assertSee('Clara Panjang 1C');
+    }
+
+    public function test_sub_tahap_2a_incoming_form_notifications_and_followup_status_foundation(): void
+    {
+        $u = $this->createUsers();
+        $company = Company::create([
+            'name' => 'PT Notifikasi Uji',
+            'category' => 'kerja_sama',
+            'email' => 'hr@notifuji.test',
+            'phone' => '0315551234',
+            'address' => 'Jl. CitraLand No. 1',
+            'pic_name' => 'Rina HR',
+            'pic_email' => 'rina@notifuji.test',
+            'is_active' => true,
+        ]);
+
+        // 1. Submit 1 form Konseling (Dewasa) & 1 form Psikotes (Industri)
+        $this->withServerVariables(['REMOTE_ADDR' => '10.4.0.1'])->post(route('public.client-form.dewasa.store'), [
+            'consent_agree' => 'Setuju',
+            'nama_lengkap' => 'Dina Notif 2A',
+            'jenis_kelamin' => 'Perempuan',
+            'tempat_lahir' => 'Surabaya',
+            'tanggal_lahir' => '1997-05-10',
+            'urutan_kelahiran' => '1 dari 2',
+            'alamat' => 'Jl. CitraLand 2A',
+            'phone' => '081244000001',
+            'email' => 'dina2a@example.com',
+            'agama' => 'Islam',
+            'suku_bangsa' => 'Jawa',
+            'pendidikan_terakhir' => 'S1',
+            'hobi' => 'Membaca',
+            'alasan_konseling' => 'Konseling 2A',
+            'kondisi_saat_ini' => 'Baik',
+            'pikiran_negatif' => 'Cemas',
+            'hal_ingin_ditingkatkan' => 'Ketenangan',
+            'karakter_kepribadian' => 'Teliti',
+            'jam_tidur' => '7 jam',
+            'relasi_ayah' => 'Baik',
+            'relasi_ibu' => 'Baik',
+            'pernah_konseling' => 'Tidak',
+            'kontak_darurat' => 'Ibu 081244000099',
+            'sumber_info' => ['Instagram'],
+            'preferensi_konseling' => 'Online melalui Zoom',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $this->withServerVariables(['REMOTE_ADDR' => '10.4.0.2'])->post(route('public.client-form.industri.store'), [
+            'consent_agree' => 'Setuju',
+            'nama_lengkap' => 'Fajar Industri 2A',
+            'jenis_kelamin' => 'Laki-Laki',
+            'tempat_lahir' => 'Surabaya',
+            'tanggal_lahir' => '1995-03-20',
+            'urutan_kelahiran' => '1 dari 2',
+            'asal_kota' => 'Surabaya',
+            'alamat_sekarang' => 'Jl. CitraLand 2B',
+            'phone' => '081244000002',
+            'email' => 'fajar2a@example.com',
+            'agama' => 'Islam',
+            'suku_bangsa' => 'Jawa',
+            'status_perkawinan' => 'Belum Menikah',
+            'pendidikan_terakhir' => 'S1',
+            'posisi_dituju' => 'Staff Finance',
+            'nama_sekolah_1' => 'Universitas Ciputra',
+            'kota_sekolah_1' => 'Surabaya',
+            'tahun_masuk_sekolah_1' => '2013',
+            'tahun_keluar_sekolah_1' => '2017',
+            'keterangan_sekolah_1' => 'Akuntansi',
+            'ekspektasi_gaji_tunjangan' => 'Rp 8.000.000',
+            'kelebihan_1' => 'Teliti',
+            'kelebihan_2' => 'Disiplin',
+            'kelebihan_3' => 'Jujur',
+            'kelemahan_1' => 'Perfeksionis',
+            'kelemahan_2' => 'Kaku',
+            'kelemahan_3' => 'Cemas',
+            'hobi' => 'Lari',
+            'deskripsi_diri_bebas' => 'Berpengalaman di akuntansi.',
+            'pss_1' => '1', 'pss_2' => '1', 'pss_3' => '2', 'pss_4' => '2', 'pss_5' => '1',
+            'pss_6' => '1', 'pss_7' => '2', 'pss_8' => '1', 'pss_9' => '1', 'pss_10' => '1',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $dewasaForm = ClientForm::where('form_type', 'dewasa')->firstOrFail();
+        $indForm = ClientForm::where('form_type', 'industri')->firstOrFail();
+
+        // Status tindak lanjut awal keduanya adalah 'baru'
+        $this->assertEquals(ClientForm::FOLLOWUP_BARU, $dewasaForm->followup_status);
+        $this->assertEquals('Baru', $dewasaForm->followup_status_label);
+        $this->assertEquals(ClientForm::FOLLOWUP_BARU, $indForm->followup_status);
+
+        // Notifikasi in-app dibuat untuk seluruh Admin & Staff (5 akun), TIDAK untuk Psikolog (0)
+        $this->assertEquals(2, $u['admin']->unreadFormNotificationsCount());
+        $this->assertEquals(2, $u['tester']->unreadFormNotificationsCount());
+        $this->assertEquals(2, $u['editor']->unreadFormNotificationsCount());
+        $this->assertEquals(0, $u['psikologUser1']->unreadFormNotificationsCount());
+        $this->assertEquals(0, $u['psikologUser2']->unreadFormNotificationsCount());
+        $this->assertEquals(0, \App\Models\FormNotification::where('user_id', $u['psikologUser1']->id)->count());
+
+        // Idempoten: memanggil notifyNewSubmission ulang tidak membuat notifikasi ganda
+        app(\App\Services\IncomingFormNotificationService::class)->notifyNewSubmission($dewasaForm);
+        $this->assertEquals(2, $u['admin']->unreadFormNotificationsCount());
+
+        // 2. Status baca bersifat per-user (Admin baca 1 tidak mempengaruhi Staff)
+        app(\App\Services\IncomingFormNotificationService::class)->markReadForUser($u['admin'], $dewasaForm->id);
+        $this->assertEquals(1, $u['admin']->unreadFormNotificationsCount());
+        $this->assertEquals(2, $u['tester']->unreadFormNotificationsCount());
+
+        app(\App\Services\IncomingFormNotificationService::class)->markReadForUser($u['tester']);
+        $this->assertEquals(0, $u['tester']->unreadFormNotificationsCount());
+        $this->assertEquals(2, $u['editor']->unreadFormNotificationsCount());
+
+        // 3. Transisi manual status tindak lanjut mencatat pelaku & timestamp
+        $dewasaForm->markFollowupStatus(ClientForm::FOLLOWUP_KONFIRMASI_JADWAL, $u['tester']->id);
+        $dewasaForm->refresh();
+        $this->assertEquals(ClientForm::FOLLOWUP_KONFIRMASI_JADWAL, $dewasaForm->followup_status);
+        $this->assertEquals('Konfirmasi Jadwal', $dewasaForm->followup_status_label);
+        $this->assertEquals($u['tester']->id, $dewasaForm->followed_up_by);
+        $this->assertNotNull($dewasaForm->followed_up_at);
+
+        // 4. Auto-sync ke sudah_dibooking saat Admin menjadwalkan Konseling
+        $this->actingAs($u['admin']);
+        $this->put(route('bookings.update', $dewasaForm->booking), [
+            'client_id' => $dewasaForm->client_id,
+            'kategori' => 'konseling',
+            'tanggal_dijadwalkan' => '2026-12-10',
+            'start_time' => '10:00',
+            'end_time' => '11:00',
+            'counselor_id' => $u['counselor1']->id,
+            'status' => 'terjadwal_gocal',
+            'submitted_card' => 'step-2',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $dewasaForm->refresh();
+        $this->assertEquals(ClientForm::FOLLOWUP_SUDAH_DIBOOKING, $dewasaForm->followup_status);
+        $this->assertEquals($u['admin']->id, $dewasaForm->followed_up_by);
+
+        // 5. Auto-sync ke sudah_dibooking saat Admin membuat Booking Psikotes & tandai notifikasi Admin terbaca
+        $this->post(route('psychotest-bookings.store'), [
+            'mode' => 'industri',
+            'company_id' => $company->id,
+            'tanggal_dijadwalkan' => '2026-12-12',
+            'session_type' => 'tatap_muka',
+            'billing_scheme' => 'v',
+            'delivery_mode' => 'softcopy',
+            'items' => [[
+                'service_tier' => 'industri',
+                'service_package_key' => 'long_staf_kerja_sama',
+                'quantity' => 1,
+            ]],
+            'candidates' => [[
+                'client_form_id' => $indForm->id,
+                'candidate_name' => 'Fajar Industri 2A',
+                'service_item_index' => 0,
+                'assigned_psikolog_id' => $u['counselor1']->id,
+            ]],
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $indForm->refresh();
+        $this->assertEquals(ClientForm::FOLLOWUP_SUDAH_DIBOOKING, $indForm->followup_status);
+        $this->assertEquals(0, $u['admin']->unreadFormNotificationsCount());
+
+        // 6. Pembatalan Booking Psikotes mengembalikan followup_status ke konfirmasi_jadwal
+        $this->put(route('psychotest-bookings.update-meta', $indForm->booking_id), [
+            'section' => 'schedule',
+            'tanggal_dijadwalkan' => '2026-12-12',
+            'session_type' => 'tatap_muka',
+            'delivery_mode' => 'softcopy',
+            'status' => 'batal',
+            'audit_reason' => 'Perubahan rencana jadwal dari PIC perusahaan',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $indForm->refresh();
+        $this->assertEquals(ClientForm::FOLLOWUP_KONFIRMASI_JADWAL, $indForm->followup_status);
+    }
+
+    public function test_sub_tahap_2b_email_notifications_user_opt_out_resend_and_wa_helpers(): void
+    {
+        $u = $this->createUsers();
+
+        // 1. Toggle preferensi email per-user di /profil-saya (Admin & Staff boleh, Psikolog 403)
+        $this->actingAs($u['admin'])
+            ->get(route('profile.edit', ['tab' => 'pengaturan']))
+            ->assertStatus(200)
+            ->assertSee('Notifikasi Email Formulir Masuk');
+
+        $this->actingAs($u['psikologUser1'])
+            ->get(route('profile.edit', ['tab' => 'pengaturan']))
+            ->assertStatus(200)
+            ->assertDontSee('Notifikasi Email Formulir Masuk');
+
+        $this->actingAs($u['psikologUser1'])
+            ->put(route('profile.notifications.update'), ['notify_incoming_form_email' => 0])
+            ->assertStatus(403);
+
+        // Staff Editor menonaktifkan email notifikasi pribadinya
+        $this->actingAs($u['editor'])
+            ->put(route('profile.notifications.update'), ['notify_incoming_form_email' => 0])
+            ->assertRedirect(route('profile.edit', ['tab' => 'pengaturan']));
+        $this->assertFalse($u['editor']->fresh()->wantsIncomingFormEmail());
+        auth()->logout();
+
+        // 2. Submit formulir publik pada FORM_DOMAIN: email hanya ke Admin & Staff yang aktif (4 user),
+        //    skip editor (opted-out), 0 ke Psikolog, CTA link memakai APP_DOMAIN, Reply-To = email klien
+        config([
+            'app.domain' => 'admin.ucpsc.test',
+            'app.form_domain' => 'form.ucpsc.test',
+            'mail.incoming_form_email_enabled' => true,
+        ]);
+        \Illuminate\Support\Facades\Mail::fake();
+
+        $this->withServerVariables(['REMOTE_ADDR' => '10.5.0.1'])
+            ->post('http://form.ucpsc.test/formulir-riwayat-hidup-konseling-dewasa', [
+                'consent_agree' => 'Setuju',
+                'nama_lengkap' => 'Raka Email 2B',
+                'jenis_kelamin' => 'Laki-Laki',
+                'tempat_lahir' => 'Surabaya',
+                'tanggal_lahir' => '1996-08-12',
+                'urutan_kelahiran' => '1 dari 2',
+                'alamat' => 'Jl. CitraLand Email 2B',
+                'phone' => '081255667788',
+                'email' => 'raka.2b@example.com',
+                'agama' => 'Islam',
+                'suku_bangsa' => 'Jawa',
+                'pendidikan_terakhir' => 'S1',
+                'hobi' => 'Membaca',
+                'alasan_konseling' => 'Uji notifikasi email',
+                'kondisi_saat_ini' => 'Baik',
+                'pikiran_negatif' => 'Tidak ada',
+                'hal_ingin_ditingkatkan' => 'Fokus',
+                'karakter_kepribadian' => 'Tenang',
+                'jam_tidur' => '7 jam',
+                'relasi_ayah' => 'Baik',
+                'relasi_ibu' => 'Baik',
+                'pernah_konseling' => 'Tidak',
+                'kontak_darurat' => 'Ibu 081200009999',
+                'sumber_info' => ['Instagram'],
+                'preferensi_konseling' => 'Online melalui Zoom',
+            ])
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+
+        $form = ClientForm::where('client_name', 'Raka Email 2B')->firstOrFail();
+
+        \Illuminate\Support\Facades\Mail::assertSent(\App\Mail\IncomingClientFormMail::class, 4);
+        \Illuminate\Support\Facades\Mail::assertSent(\App\Mail\IncomingClientFormMail::class, function (\App\Mail\IncomingClientFormMail $mail) use ($u, $form) {
+            if (!$mail->hasTo($u['admin']->email)) {
+                return false;
+            }
+            $html = $mail->render();
+            return $mail->hasReplyTo('raka.2b@example.com')
+                && str_contains($mail->portalDetailUrl, 'http://admin.ucpsc.test/')
+                && !str_contains($mail->portalDetailUrl, 'form.ucpsc.test')
+                && str_contains($html, $form->ticket_number)
+                && str_contains($html, 'https://wa.me/6281255667788');
+        });
+        \Illuminate\Support\Facades\Mail::assertNotSent(\App\Mail\IncomingClientFormMail::class, fn ($m) => $m->hasTo($u['editor']->email));
+        \Illuminate\Support\Facades\Mail::assertNotSent(\App\Mail\IncomingClientFormMail::class, fn ($m) => $m->hasTo($u['psikologUser1']->email));
+
+        // Cek pencatatan status email pada form_notifications (sent vs skipped)
+        $adminNotif = \App\Models\FormNotification::where('client_form_id', $form->id)->where('user_id', $u['admin']->id)->firstOrFail();
+        $editorNotif = \App\Models\FormNotification::where('client_form_id', $form->id)->where('user_id', $u['editor']->id)->firstOrFail();
+        $this->assertEquals(\App\Models\FormNotification::EMAIL_SENT, $adminNotif->email_status);
+        $this->assertNotNull($adminNotif->emailed_at);
+        $this->assertEquals(\App\Models\FormNotification::EMAIL_SKIPPED, $editorNotif->email_status);
+        $this->assertNull($editorNotif->emailed_at);
+
+        // Idempoten: pemanggilan ulang tidak mengirim email ganda
+        app(\App\Services\IncomingFormNotificationService::class)->notifyNewSubmission($form);
+        \Illuminate\Support\Facades\Mail::assertSent(\App\Mail\IncomingClientFormMail::class, 4);
+
+        // 3. Simulasi exception SMTP nyata saat pengiriman -> submit klien tetap sukses 302,
+        //    notifikasi in-app tetap tercipta, email_status tercatat 'failed' + email_error, lalu pulih saat Kirim Ulang
+        $originalMailManager = app('mail.manager');
+        \Illuminate\Support\Facades\Mail::shouldReceive('to')
+            ->andThrow(new \RuntimeException('SMTP connection refused'));
+
+        $this->withServerVariables(['REMOTE_ADDR' => '10.5.0.9'])
+            ->post('http://form.ucpsc.test/formulir-riwayat-hidup-konseling-dewasa', [
+                'consent_agree' => 'Setuju',
+                'nama_lengkap' => 'Budi SmtpFail 2B',
+                'jenis_kelamin' => 'Laki-Laki',
+                'tempat_lahir' => 'Surabaya',
+                'tanggal_lahir' => '1994-11-05',
+                'urutan_kelahiran' => '1 dari 2',
+                'alamat' => 'Jl. CitraLand Fail',
+                'phone' => '081299112233',
+                'email' => 'budi.fail@example.com',
+                'agama' => 'Islam',
+                'suku_bangsa' => 'Jawa',
+                'pendidikan_terakhir' => 'S1',
+                'hobi' => 'Lari',
+                'alasan_konseling' => 'Uji resilient SMTP error',
+                'kondisi_saat_ini' => 'Baik',
+                'pikiran_negatif' => 'Tidak ada',
+                'hal_ingin_ditingkatkan' => 'Fokus',
+                'karakter_kepribadian' => 'Tenang',
+                'jam_tidur' => '7 jam',
+                'relasi_ayah' => 'Baik',
+                'relasi_ibu' => 'Baik',
+                'pernah_konseling' => 'Tidak',
+                'kontak_darurat' => 'Ibu 081200001234',
+                'sumber_info' => ['Instagram'],
+                'preferensi_konseling' => 'Online melalui Zoom',
+            ])
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+
+        $failedForm = ClientForm::where('client_name', 'Budi SmtpFail 2B')->firstOrFail();
+        $failedAdminNotif = \App\Models\FormNotification::where('client_form_id', $failedForm->id)
+            ->where('user_id', $u['admin']->id)
+            ->firstOrFail();
+        $this->assertEquals(\App\Models\FormNotification::EMAIL_FAILED, $failedAdminNotif->email_status);
+        $this->assertStringContainsString('SMTP connection refused', (string) $failedAdminNotif->email_error);
+
+        // Pulihkan Mail::fake() lalu jalankan Kirim Ulang -> 4 akun aktif berubah ke 'sent', editor tetap 'skipped'
+        app()->instance('mail.manager', $originalMailManager);
+        \Illuminate\Support\Facades\Mail::swap($originalMailManager);
+        \Illuminate\Support\Facades\Mail::fake();
+        $resendSummary = app(\App\Services\IncomingFormNotificationService::class)->resendEmailsForForm($failedForm, true);
+        $this->assertEquals(4, $resendSummary['sent']);
+        $this->assertEquals(1, $resendSummary['skipped']);
+        $this->assertEquals(0, $resendSummary['failed']);
+        $this->assertEquals(\App\Models\FormNotification::EMAIL_SENT, $failedAdminNotif->fresh()->email_status);
+        $this->assertNull($failedAdminNotif->fresh()->email_error);
+
+        // 4. Saklar global INCOMING_FORM_EMAIL_ENABLED=false menahan seluruh email namun tetap buat notifikasi in-app
+        \Illuminate\Support\Facades\Mail::fake();
+        config(['mail.incoming_form_email_enabled' => false]);
+        $this->withServerVariables(['REMOTE_ADDR' => '10.5.0.2'])
+            ->post('http://form.ucpsc.test/formulir-riwayat-hidup-konseling-dewasa', [
+                'consent_agree' => 'Setuju',
+                'nama_lengkap' => 'Sinta GlobalOff 2B',
+                'jenis_kelamin' => 'Perempuan',
+                'tempat_lahir' => 'Surabaya',
+                'tanggal_lahir' => '1998-02-14',
+                'urutan_kelahiran' => '1 dari 1',
+                'alamat' => 'Jl. CitraLand Off',
+                'phone' => '081377889900',
+                'email' => 'sinta.off@example.com',
+                'agama' => 'Islam',
+                'suku_bangsa' => 'Jawa',
+                'pendidikan_terakhir' => 'S1',
+                'hobi' => 'Menulis',
+                'alasan_konseling' => 'Uji global off',
+                'kondisi_saat_ini' => 'Baik',
+                'pikiran_negatif' => 'Tidak ada',
+                'hal_ingin_ditingkatkan' => 'Fokus',
+                'karakter_kepribadian' => 'Tenang',
+                'jam_tidur' => '7 jam',
+                'relasi_ayah' => 'Baik',
+                'relasi_ibu' => 'Baik',
+                'pernah_konseling' => 'Tidak',
+                'kontak_darurat' => 'Ayah 081300001111',
+                'sumber_info' => ['Instagram'],
+                'preferensi_konseling' => 'Offline di UCPSC',
+            ])
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+
+        \Illuminate\Support\Facades\Mail::assertNothingSent();
+        $offForm = ClientForm::where('client_name', 'Sinta GlobalOff 2B')->firstOrFail();
+        $this->assertEquals(
+            \App\Models\FormNotification::EMAIL_SKIPPED,
+            \App\Models\FormNotification::where('client_form_id', $offForm->id)->where('user_id', $u['admin']->id)->value('email_status')
+        );
+
+        // 5. Helper tombol cepat WhatsApp (normalisasi digit, bahasa ID/EN, & koordinasi tim)
+        $this->assertEquals('6281234567890', ClientForm::normalizeWhatsappDigits('0812-3456-7890'));
+        $this->assertEquals('6281399998888', ClientForm::normalizeWhatsappDigits('+62 813 9999 8888'));
+        $this->assertNull(ClientForm::normalizeWhatsappDigits('12345'));
+        $this->assertStringStartsWith('https://wa.me/6281255667788?text=', (string) $form->client_whatsapp_url);
+        $this->assertStringStartsWith('https://wa.me/?text=', $form->team_coordination_whatsapp_url);
+    }
+
+    public function test_sub_tahap_2c_notification_bell_api_and_incoming_form_log_page(): void
+    {
+        \Illuminate\Support\Facades\Mail::fake();
+        config([
+            'app.domain' => 'admin.ucpsc.test',
+            'app.form_domain' => 'form.ucpsc.test',
+            'mail.incoming_form_email_enabled' => true,
+        ]);
+
+        $u = $this->createUsers();
+
+        // 1. Submit 2 formulir publik berbeda (Dewasa & Non-Industri) agar terbentuk notifikasi untuk Admin & Staff
+        $this->withServerVariables(['REMOTE_ADDR' => '10.6.0.1'])
+            ->post('http://form.ucpsc.test/formulir-riwayat-hidup-konseling-dewasa', [
+                'consent_agree' => 'Setuju',
+                'nama_lengkap' => 'Alya Notif 2C',
+                'jenis_kelamin' => 'Perempuan',
+                'tempat_lahir' => 'Surabaya',
+                'tanggal_lahir' => '1997-04-12',
+                'urutan_kelahiran' => '1 dari 2',
+                'alamat' => 'Jl. CitraLand 2C',
+                'phone' => '081244556677',
+                'email' => 'alya.2c@example.com',
+                'agama' => 'Islam',
+                'suku_bangsa' => 'Jawa',
+                'pendidikan_terakhir' => 'S1',
+                'hobi' => 'Membaca',
+                'alasan_konseling' => 'Konsultasi karier',
+                'kondisi_saat_ini' => 'Cukup baik',
+                'pikiran_negatif' => 'Tidak ada',
+                'hal_ingin_ditingkatkan' => 'Kepercayaan diri',
+                'karakter_kepribadian' => 'Analitis',
+                'jam_tidur' => '7 jam',
+                'relasi_ayah' => 'Baik',
+                'relasi_ibu' => 'Baik',
+                'pernah_konseling' => 'Tidak',
+                'kontak_darurat' => 'Ibu 081200001122',
+                'sumber_info' => ['Instagram'],
+                'preferensi_konseling' => 'Online melalui Zoom',
+            ])
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+
+        $this->withServerVariables(['REMOTE_ADDR' => '10.6.0.2'])
+            ->post('http://form.ucpsc.test/formulir-riwayat-hidup-non-industri', [
+                'consent_agree' => 'Setuju',
+                'nama_lengkap' => 'Bagas NonInd 2C',
+                'jenis_kelamin' => 'Laki-Laki',
+                'tempat_lahir' => 'Sidoarjo',
+                'tanggal_lahir' => '2003-09-20',
+                'urutan_kelahiran' => '2 dari 2',
+                'alamat_sekarang' => 'Jl. Raya UC 2C',
+                'asal_kota' => 'Sidoarjo',
+                'phone' => '081344556688',
+                'email' => 'bagas.2c@example.com',
+                'agama' => 'Kristen',
+                'suku_bangsa' => 'Jawa',
+                'pendidikan_terakhir' => 'SMA',
+                'riwayat_pendidikan_formal' => 'SMA Negeri 1 Sidoarjo',
+                'kelebihan_diri' => 'Tekun',
+                'kekurangan_diri' => 'Perfeksionis',
+                'cita_cita' => 'Dokter',
+                'tujuan_asesmen' => 'Minat bakat',
+                'kontak_darurat' => 'Ayah 081300001133',
+            ])
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+
+        $formDewasa = ClientForm::where('client_name', 'Alya Notif 2C')->firstOrFail();
+        $formNonInd = ClientForm::where('client_name', 'Bagas NonInd 2C')->firstOrFail();
+
+        // 2. Admin dapat mengakses Log Formulir Masuk, melihat 5 kartu status, menu sidebar, lonceng topbar,
+        //    auto-refresh signature, filter, dan sorting 3-mode
+        $this->actingAs($u['admin'])
+            ->get('http://admin.ucpsc.test/log-formulir-masuk')
+            ->assertStatus(200)
+            ->assertSee('Log Formulir Masuk')
+            ->assertSee('Sudah Dibaca')
+            ->assertSee('ucpsc-notification-bell-btn', false)
+            ->assertSee("'\\/api\\/latest-form-signature'", false)
+            ->assertSee('Alya Notif 2C')
+            ->assertSee('Bagas NonInd 2C')
+            ->assertSee($formDewasa->ticket_number)
+            ->assertSee($formNonInd->ticket_number);
+
+        // Filter form_type & search
+        $this->actingAs($u['admin'])
+            ->get('http://admin.ucpsc.test/log-formulir-masuk?form_type=non_industri&search=Bagas')
+            ->assertStatus(200)
+            ->assertSee('Bagas NonInd 2C')
+            ->assertDontSee('Alya Notif 2C');
+
+        // Sorting asc & desc berjalan tanpa error
+        $this->actingAs($u['admin'])
+            ->get('http://admin.ucpsc.test/log-formulir-masuk?sort=client_name&dir=asc')
+            ->assertStatus(200)
+            ->assertSeeInOrder(['Alya Notif 2C', 'Bagas NonInd 2C']);
+
+        $this->actingAs($u['admin'])
+            ->get('http://admin.ucpsc.test/log-formulir-masuk?sort=client_name&dir=desc')
+            ->assertStatus(200)
+            ->assertSeeInOrder(['Bagas NonInd 2C', 'Alya Notif 2C']);
+
+        // 3. Staff juga dapat mengakses Log Formulir Masuk & melihat lonceng topbar
+        $this->actingAs($u['tester'])
+            ->get('http://admin.ucpsc.test/log-formulir-masuk')
+            ->assertStatus(200)
+            ->assertSee('ucpsc-notification-bell-btn', false)
+            ->assertSee('Alya Notif 2C');
+
+        // 4. Psikolog diblokir 403 di seluruh endpoint notifikasi & log, dan tidak melihat menu/lonceng di dashboard
+        $adminNotifDewasa = \App\Models\FormNotification::where('user_id', $u['admin']->id)
+            ->where('client_form_id', $formDewasa->id)
+            ->firstOrFail();
+
+        $this->actingAs($u['psikologUser1'])
+            ->get('http://admin.ucpsc.test/dashboard')
+            ->assertStatus(200)
+            ->assertDontSee('ucpsc-notification-bell-btn', false)
+            ->assertDontSee('Log Formulir Masuk');
+
+        $this->actingAs($u['psikologUser1'])
+            ->get('http://admin.ucpsc.test/log-formulir-masuk')
+            ->assertStatus(403);
+        $this->actingAs($u['psikologUser1'])
+            ->getJson('http://admin.ucpsc.test/api/notifikasi-formulir')
+            ->assertStatus(403);
+        $this->actingAs($u['psikologUser1'])
+            ->postJson('http://admin.ucpsc.test/api/notifikasi-formulir/baca-semua')
+            ->assertStatus(403);
+        $this->actingAs($u['psikologUser1'])
+            ->postJson("http://admin.ucpsc.test/api/notifikasi-formulir/{$adminNotifDewasa->id}/baca")
+            ->assertStatus(403);
+        $this->actingAs($u['psikologUser1'])
+            ->patch("http://admin.ucpsc.test/log-formulir-masuk/{$formDewasa->id}/status", ['followup_status' => 'konfirmasi_jadwal'])
+            ->assertStatus(403);
+        $this->actingAs($u['psikologUser1'])
+            ->post("http://admin.ucpsc.test/log-formulir-masuk/{$formDewasa->id}/kirim-ulang-email")
+            ->assertStatus(403);
+
+        // 5. Polling Lonceng Notifikasi Admin -> 2 unread, URL relatif (aman untuk LAN/multi-host) + parameter ?open=
+        $pollResp = $this->actingAs($u['admin'])
+            ->getJson('http://admin.ucpsc.test/api/notifikasi-formulir')
+            ->assertStatus(200)
+            ->assertJson(['unread_count' => 2]);
+        $pollItems = $pollResp->json('items');
+        $this->assertCount(2, $pollItems);
+        $this->assertStringStartsWith('/log-formulir-masuk?', (string) $pollItems[0]['target_url']);
+        $this->assertStringContainsString('open=', (string) $pollItems[0]['target_url']);
+        $this->assertStringStartsWith('/api/notifikasi-formulir/', (string) $pollItems[0]['mark_read_url']);
+
+        // Staff tidak boleh menandai dibaca milik Admin (403)
+        $this->actingAs($u['tester'])
+            ->postJson("http://admin.ucpsc.test/api/notifikasi-formulir/{$adminNotifDewasa->id}/baca")
+            ->assertStatus(403);
+
+        // Admin menandai 1 notifikasi dibaca -> respon mengembalikan followup_status terbaru untuk sinkronisasi Modal/Tabel
+        $this->actingAs($u['admin'])
+            ->postJson("http://admin.ucpsc.test/api/notifikasi-formulir/{$adminNotifDewasa->id}/baca")
+            ->assertStatus(200)
+            ->assertJson([
+                'success' => true,
+                'unread_count' => 1,
+                'followup_status' => ClientForm::FOLLOWUP_SUDAH_DIBACA,
+                'followup_status_label' => 'Sudah Dibaca',
+                'followed_up_by_name' => $u['admin']->name,
+            ]);
+
+        $this->assertNotNull($adminNotifDewasa->fresh()->read_at);
+        $this->assertEquals(ClientForm::FOLLOWUP_SUDAH_DIBACA, $formDewasa->fresh()->followup_status);
+
+        // Tandai semua dibaca untuk Admin -> unread Admin = 0, unread Staff tetap 2 (independen per akun)
+        $this->actingAs($u['admin'])
+            ->postJson('http://admin.ucpsc.test/api/notifikasi-formulir/baca-semua')
+            ->assertStatus(200)
+            ->assertJson(['success' => true, 'unread_count' => 0]);
+
+        $this->assertEquals(0, $u['admin']->unreadFormNotificationsCount());
+        $this->assertEquals(2, $u['tester']->unreadFormNotificationsCount());
+
+        // 6. Update status tindak lanjut & catatan internal dari Modal Log Formulir Masuk
+        //    (harus mencatat tepat 1 log aktivitas incoming_form.followup_updated tanpa duplikasi client_form.updated)
+        \App\Models\UserActivityLog::query()->delete();
+        $this->actingAs($u['tester'])
+            ->patch("http://admin.ucpsc.test/log-formulir-masuk/{$formNonInd->id}/status", [
+                'followup_status' => ClientForm::FOLLOWUP_KONFIRMASI_JADWAL,
+                'admin_notes' => 'Sudah hubungi klien via WA, menunggu konfirmasi hari Kamis.',
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        $this->assertEquals(1, \App\Models\UserActivityLog::where('action', 'incoming_form.followup_updated')->count());
+        $this->assertEquals(0, \App\Models\UserActivityLog::where('action', 'client_form.updated')->count());
+
+        $formNonInd->refresh();
+        $this->assertEquals(ClientForm::FOLLOWUP_KONFIRMASI_JADWAL, $formNonInd->followup_status);
+        $this->assertEquals($u['tester']->id, $formNonInd->followed_up_by);
+        $this->assertEquals('Sudah hubungi klien via WA, menunggu konfirmasi hari Kamis.', $formNonInd->admin_notes);
+        // Notifikasi Staff untuk form tersebut ikut tertandai dibaca otomatis -> sisa 1 unread untuk Staff
+        $this->assertEquals(1, $u['tester']->unreadFormNotificationsCount());
+
+        // 7. Tombol Kirim Ulang Email di Modal muncul untuk status failed/pending dan memulihkan pengiriman
+        $adminNotifNonInd = \App\Models\FormNotification::where('user_id', $u['admin']->id)
+            ->where('client_form_id', $formNonInd->id)
+            ->firstOrFail();
+        $adminNotifNonInd->update([
+            'email_status' => \App\Models\FormNotification::EMAIL_PENDING,
+            'email_error' => null,
+            'emailed_at' => null,
+        ]);
+
+        // Status pending memicu has_failed_email=true di payload halaman Log Formulir Masuk
+        $this->actingAs($u['admin'])
+            ->get('http://admin.ucpsc.test/log-formulir-masuk?search=' . $formNonInd->ticket_number)
+            ->assertStatus(200)
+            ->assertViewHas('modalPayloads', fn ($payloads) => ($payloads[$formNonInd->id]['has_failed_email'] ?? false) === true);
+
+        $adminNotifNonInd->update([
+            'email_status' => \App\Models\FormNotification::EMAIL_FAILED,
+            'email_error' => 'Temporary timeout',
+            'emailed_at' => null,
+        ]);
+
+        \Illuminate\Support\Facades\Mail::fake();
+        $this->actingAs($u['admin'])
+            ->post("http://admin.ucpsc.test/log-formulir-masuk/{$formNonInd->id}/kirim-ulang-email")
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        $adminNotifNonInd->refresh();
+        $this->assertEquals(\App\Models\FormNotification::EMAIL_SENT, $adminNotifNonInd->email_status);
+        $this->assertNull($adminNotifNonInd->email_error);
+        $this->assertNotNull($adminNotifNonInd->emailed_at);
+
+        // 8. Sinkronisasi tautan email 2B ke Log Formulir Masuk (?search=...&open=...) & rute psikotes
+        $mail = new \App\Mail\IncomingClientFormMail($formDewasa, $u['admin']);
+        $this->assertStringContainsString('http://admin.ucpsc.test/log-formulir-masuk?', $mail->incomingLogUrl);
+        $this->assertStringContainsString('open=' . $formDewasa->id, $mail->incomingLogUrl);
+        $this->assertStringContainsString($mail->incomingLogUrl, html_entity_decode($mail->render(), ENT_QUOTES, 'UTF-8'));
+
+        $psyBooking = Booking::create([
+            'client_id' => $formNonInd->client_id,
+            'kategori' => 'psikotes',
+            'status' => 'baru',
+            'tanggal_booking_dibuat' => now()->toDateString(),
+            'tanggal_dijadwalkan' => now()->addDays(2)->toDateString(),
+        ]);
+        $formNonInd->update(['booking_id' => $psyBooking->id]);
+        $psyMail = new \App\Mail\IncomingClientFormMail($formNonInd->fresh(), $u['admin']);
+        $this->assertStringContainsString("http://admin.ucpsc.test/layanan-psikotes/{$psyBooking->id}", $psyMail->portalDetailUrl);
+
+        // 9. Regresi QA 2D: background polling (latest-form-signature & notifikasi-formulir) tidak boleh
+        //    menghanguskan flash toast session('success'), dan query ?open= tidak boleh bocor ke tautan sort/reset
+        $this->actingAs($u['admin'])
+            ->from('http://admin.ucpsc.test/log-formulir-masuk?search=' . $formDewasa->ticket_number)
+            ->patch("http://admin.ucpsc.test/log-formulir-masuk/{$formDewasa->id}/status", [
+                'followup_status' => ClientForm::FOLLOWUP_KONFIRMASI_JADWAL,
+                'admin_notes' => 'Uji ketahanan flash toast terhadap polling',
+            ])
+            ->assertRedirect();
+
+        // Simulasikan 2 request polling in-flight tepat sebelum browser memuat halaman hasil redirect
+        $this->actingAs($u['admin'])->getJson('http://admin.ucpsc.test/api/latest-form-signature')->assertStatus(200);
+        $this->actingAs($u['admin'])->getJson('http://admin.ucpsc.test/api/notifikasi-formulir')->assertStatus(200);
+
+        $redirectedResp = $this->actingAs($u['admin'])
+            ->get("http://admin.ucpsc.test/log-formulir-masuk?search={$formDewasa->ticket_number}&open={$formDewasa->id}")
+            ->assertStatus(200)
+            ->assertSee("Status tindak lanjut {$formDewasa->ticket_number} diperbarui menjadi Konfirmasi Jadwal.");
+        $this->assertStringNotContainsString("open={$formDewasa->id}", $redirectedResp->getContent());
     }
 }

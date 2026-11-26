@@ -12,16 +12,19 @@
 >
     {{-- Header & Filter Bar --}}
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <form method="GET" class="flex flex-wrap items-center gap-3">
-            <input type="text" name="search" value="{{ request('search') }}" placeholder="Cari nama klien..."
-                class="px-4 py-2 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-purple-deep glass-input min-w-[200px]">
-            <select name="kategori" class="px-3 py-2 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-purple-deep glass-input">
+        <form method="GET" class="flex flex-wrap items-center gap-3 flex-1">
+            <div class="relative flex-1 min-w-[220px] max-w-md">
+                <svg class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                <input type="text" name="search" value="{{ request('search') }}" placeholder="Cari nama klien..."
+                    class="w-full h-[42px] pl-10 pr-4 rounded-lg text-sm font-medium text-black placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-purple-deep glass-input">
+            </div>
+            <select name="kategori" class="h-[42px] px-3.5 rounded-lg text-sm font-medium text-black focus:outline-none focus:ring-2 focus:ring-purple-deep glass-input cursor-pointer">
                 <option value="">Semua Kategori</option>
                 <option value="konseling" {{ request('kategori') === 'konseling' ? 'selected' : '' }}>Konseling</option>
                 <option value="psikotes" {{ request('kategori') === 'psikotes' ? 'selected' : '' }}>Psikotes</option>
                 <option value="pending" {{ request('kategori') === 'pending' ? 'selected' : '' }}>Pending (Biography EN)</option>
             </select>
-            <select name="status" class="px-3 py-2 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-purple-deep glass-input">
+            <select name="status" class="h-[42px] px-3.5 rounded-lg text-sm font-medium text-black focus:outline-none focus:ring-2 focus:ring-purple-deep glass-input cursor-pointer">
                 <option value="">Semua Status</option>
                 <option value="data_masuk" {{ request('status') === 'data_masuk' ? 'selected' : '' }}>Data Masuk</option>
                 <option value="waiting_list" {{ request('status') === 'waiting_list' ? 'selected' : '' }}>Waiting List</option>
@@ -34,14 +37,14 @@
                 <option value="selesai" {{ request('status') === 'selesai' ? 'selected' : '' }}>Selesai</option>
                 <option value="batal" {{ request('status') === 'batal' ? 'selected' : '' }}>Dibatalkan</option>
             </select>
-            <button type="submit" class="px-4 py-2 bg-purple-deep text-white text-sm font-semibold rounded-lg hover:bg-purple-deep/90 transition cursor-pointer">Filter</button>
+            <button type="submit" class="h-[42px] px-4 bg-purple-deep text-white text-sm font-semibold rounded-lg hover:bg-purple-deep/90 shadow-xs transition inline-flex items-center justify-center whitespace-nowrap cursor-pointer">Filter</button>
             @if(request()->hasAny(['search', 'kategori', 'status']))
-            <a href="{{ route('bookings.index') }}" class="text-xs text-[#827299] hover:underline">Reset</a>
+            <a href="{{ route('bookings.index') }}" class="h-[42px] px-4 rounded-lg bg-white hover:bg-purple-50 border border-[#D9C2F0] text-black hover:text-purple-deep text-sm font-semibold shadow-xs transition inline-flex items-center justify-center whitespace-nowrap">Reset</a>
             @endif
         </form>
         @if(auth()->user()->isAdmin())
-        <button type="button" @click="$dispatch('open-booking-modal')" class="px-4 py-2 bg-orange text-white text-sm font-semibold rounded-lg hover:bg-orange/90 transition shadow-xs flex-shrink-0 text-center cursor-pointer flex items-center gap-1.5">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        <button type="button" @click="$dispatch('open-booking-modal')" class="h-[42px] px-4 bg-orange text-white text-sm font-semibold rounded-lg hover:bg-orange/90 transition shadow-xs flex-shrink-0 text-center cursor-pointer inline-flex items-center justify-center gap-2 whitespace-nowrap">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
             <span>Booking Baru</span>
         </button>
         @endif

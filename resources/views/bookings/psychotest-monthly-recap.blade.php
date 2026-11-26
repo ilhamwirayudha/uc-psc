@@ -14,28 +14,28 @@
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <form method="GET" action="{{ route('psychotest-bookings.monthly-recap') }}" class="flex flex-wrap items-center gap-3">
             <div>
-                <input type="month" name="month" value="{{ $month }}" class="px-3.5 py-2.5 rounded-lg glass-input text-sm font-medium text-black">
+                <input type="month" name="month" value="{{ $month }}" class="h-[42px] px-3.5 rounded-lg glass-input text-sm font-medium text-black focus:outline-none focus:ring-2 focus:ring-purple-deep">
             </div>
             <div>
-                <select name="scheme" class="px-3.5 py-2.5 rounded-lg glass-input text-sm font-medium text-black">
+                <select name="scheme" class="h-[42px] px-3.5 rounded-lg glass-input text-sm font-medium text-black focus:outline-none focus:ring-2 focus:ring-purple-deep cursor-pointer">
                     <option value="">Semua Skema (I &amp; R)</option>
                     <option value="I" {{ $scheme === 'I' ? 'selected' : '' }}>Rekap Internal UC / HCM (I)</option>
                     <option value="R" {{ $scheme === 'R' ? 'selected' : '' }}>Rekap Perusahaan Tertentu (R)</option>
                 </select>
             </div>
-            <button type="submit" class="px-4 py-2.5 rounded-lg bg-purple-deep hover:bg-purple-deep/90 text-white text-sm font-semibold shadow-xs cursor-pointer">
+            <button type="submit" class="h-[42px] px-4 rounded-lg bg-purple-deep hover:bg-purple-deep/90 text-white text-sm font-semibold shadow-xs transition inline-flex items-center justify-center whitespace-nowrap cursor-pointer">
                 Tampilkan Rekap
             </button>
         </form>
 
-        <div class="flex flex-wrap items-center gap-2.5">
+        <div class="flex flex-wrap items-center gap-3">
             <a href="{{ route('psychotest-bookings.monthly-recap.export', array_filter(['month' => $month, 'scheme' => $scheme])) }}"
-               class="px-4 py-2.5 rounded-lg bg-purple-deep hover:bg-purple-deep/90 text-white text-sm font-semibold shadow-xs inline-flex items-center gap-2">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+               class="h-[42px] px-4 rounded-lg bg-purple-deep hover:bg-purple-deep/90 text-white text-sm font-semibold shadow-xs transition inline-flex items-center justify-center gap-2 whitespace-nowrap">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
                 <span>Export Excel (.xlsx)</span>
             </a>
-            <a href="{{ route('bookings.psychotest') }}" class="px-4 py-2.5 rounded-lg bg-white border border-[#D9C2F0] text-black hover:text-purple-deep text-sm font-semibold shadow-xs">
-                ← Kembali ke Layanan Psikotes
+            <a href="{{ route('bookings.psychotest') }}" class="h-[42px] px-4 rounded-lg bg-white hover:bg-purple-50 border border-[#D9C2F0] text-black hover:text-purple-deep text-sm font-semibold shadow-xs transition inline-flex items-center justify-center whitespace-nowrap">
+                &larr; Kembali ke Layanan Psikotes
             </a>
         </div>
     </div>
@@ -93,40 +93,46 @@
                             $absentCand = $b->candidates->where('attendance_status', 'absen')->count();
                             $billableCand = max(0, $totalCand - $absentCand);
                         @endphp
-                        <tr class="table-row-clickable hover:bg-slate-100 active:bg-slate-200 transition-colors duration-150 cursor-pointer" onclick="window.location='{{ $detailUrl }}'">
-                            <td class="px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $b->tanggal_dijadwalkan ? $b->tanggal_dijadwalkan->format('d/m/Y') : '-' }}</td>
-                            <td class="px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $b->kategori === 'psikotes' ? 'Psikotes' : 'Konseling' }}</td>
-                            <td class="px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $b->billing_scheme }}</td>
-                            <td class="px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $b->company?->name ?? ($b->kategori === 'konseling' ? 'Internal UC / HCM' : ($b->client?->name ?? '-')) }}</td>
-                            <td class="px-6 py-3.5 text-black text-xs font-medium">
-                                @if($b->kategori === 'psikotes' && $b->candidates->isNotEmpty())
-                                    <div class="space-y-0.5">
-                                        @foreach($b->candidates as $cand)
-                                            <span class="block whitespace-nowrap">{{ $cand->candidate_name }}{{ $cand->is_kilat ? ' [KILAT]' : '' }}{{ $cand->isAbsent() ? ' (Absen)' : '' }}</span>
-                                        @endforeach
-                                    </div>
-                                @else
-                                    <span class="whitespace-nowrap">{{ $b->client?->name ?? '-' }}</span>
-                                @endif
+                        <tr class="table-row-clickable hover:bg-slate-100 active:bg-slate-200 transition-colors duration-150 cursor-pointer">
+                            <td class="p-0"><a href="{{ $detailUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $b->tanggal_dijadwalkan ? $b->tanggal_dijadwalkan->format('d/m/Y') : '-' }}</a></td>
+                            <td class="p-0"><a href="{{ $detailUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $b->kategori === 'psikotes' ? 'Psikotes' : 'Konseling' }}</a></td>
+                            <td class="p-0"><a href="{{ $detailUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $b->billing_scheme }}</a></td>
+                            <td class="p-0"><a href="{{ $detailUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $b->company?->name ?? ($b->kategori === 'konseling' ? 'Internal UC / HCM' : ($b->client?->name ?? '-')) }}</a></td>
+                            <td class="p-0">
+                                <a href="{{ $detailUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-xs font-medium">
+                                    @if($b->kategori === 'psikotes' && $b->candidates->isNotEmpty())
+                                        <div class="space-y-0.5">
+                                            @foreach($b->candidates as $cand)
+                                                <span class="block whitespace-nowrap">{{ $cand->candidate_name }}{{ $cand->is_kilat ? ' [KILAT]' : '' }}{{ $cand->isAbsent() ? ' (Absen)' : '' }}</span>
+                                            @endforeach
+                                        </div>
+                                    @else
+                                        <span class="whitespace-nowrap">{{ $b->client?->name ?? '-' }}</span>
+                                    @endif
+                                </a>
                             </td>
-                            <td class="px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $b->pic_name ?? '-' }}</td>
-                            <td class="px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">
-                                @if($b->kategori === 'psikotes')
-                                    {{ $b->service_package_name ?: '-' }} ({{ $billableCand }}/{{ $totalCand }} hadir{{ $absentCand > 0 ? ', ' . $absentCand . ' absen' : '' }})
-                                @else
-                                    {{ $b->service_package_name ?: 'Konseling' }}
-                                @endif
+                            <td class="p-0"><a href="{{ $detailUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $b->pic_name ?? '-' }}</a></td>
+                            <td class="p-0">
+                                <a href="{{ $detailUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">
+                                    @if($b->kategori === 'psikotes')
+                                        {{ $b->service_package_name ?: '-' }} ({{ $billableCand }}/{{ $totalCand }} hadir{{ $absentCand > 0 ? ', ' . $absentCand . ' absen' : '' }})
+                                    @else
+                                        {{ $b->service_package_name ?: 'Konseling' }}
+                                    @endif
+                                </a>
                             </td>
-                            <td class="px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">Rp {{ number_format((float) ($b->price ?? 0), 0, ',', '.') }}</td>
-                            <td class="px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $b->final_price ? 'Rp ' . number_format((float) $b->final_price, 0, ',', '.') : '-' }}</td>
-                            <td class="px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">
-                                {{ $b->billing_scheme === '-' ? 'Gratis / Deal Khusus' : match($b->payment_workflow_status) {
-                                    'lunas' => 'Lunas',
-                                    'lunas_overtime' => 'Lunas (Overtime)',
-                                    'draft_ke_finance' => 'Pengajuan Nota (Finance)',
-                                    'menunggu_bayar' => 'Menunggu VA',
-                                    default => ($b->isPaid() ? 'Lunas' : 'Belum Ada Tagihan'),
-                                } }}
+                            <td class="p-0"><a href="{{ $detailUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">Rp {{ number_format((float) ($b->price ?? 0), 0, ',', '.') }}</a></td>
+                            <td class="p-0"><a href="{{ $detailUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $b->final_price ? 'Rp ' . number_format((float) $b->final_price, 0, ',', '.') : '-' }}</a></td>
+                            <td class="p-0">
+                                <a href="{{ $detailUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">
+                                    {{ $b->billing_scheme === '-' ? 'Gratis / Deal Khusus' : match($b->payment_workflow_status) {
+                                        'lunas' => 'Lunas',
+                                        'lunas_overtime' => 'Lunas (Overtime)',
+                                        'draft_ke_finance' => 'Pengajuan Nota (Finance)',
+                                        'menunggu_bayar' => 'Menunggu VA',
+                                        default => ($b->isPaid() ? 'Lunas' : 'Belum Ada Tagihan'),
+                                    } }}
+                                </a>
                             </td>
                         </tr>
                     @empty

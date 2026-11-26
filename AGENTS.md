@@ -130,3 +130,9 @@
 - Setiap kali diminta membuat daftar pertanyaan untuk **Kak Ayu** (atau staf UC PSC lainnya via WhatsApp), gunakan gaya penulisan yang **singkat, padat, langsung ke inti (*to the point*), santai namun sopan, dan mudah dijawab cepat**:
   - Hindari penjelasan teknis panjang atau jargon developer; sebutkan konteks singkat secukupnya lalu langsung tanyakan pilihan/keputusan konkretnya dalam 1–2 kalimat per poin.
   - Format langsung siap *copy-paste* ke WhatsApp dengan penomoran bernada ramah (`Halo Kak Ayu... 🙏`, judul poin singkat cetak tebal, lalu langsung inti pertanyaan).
+
+### 13. Prinsip Viewport-Locked Layout / Larangan Page-Level Scroll (Strict Rule)
+- **Halaman Utama Tidak Boleh Scroll ke Bawah (Desktop):** Seluruh halaman utama di dalam dashboard (berlaku untuk seluruh halaman saat ini maupun pembuatan halaman baru kedepannya — *current and future creation*) **WAJIB** dikunci setinggi viewport sesuai batas tinggi sidebar menggunakan `@section('lock_viewport', '1')`.
+- **Internal Scroll di Dalam Kontainer Data:** Jika konten tabel, daftar, atau panel melebihi tinggi area yang tersedia, scroll **wajib** terjadi di dalam kontainer card/tabelnya (`flex flex-col lg:flex-1 lg:min-h-0` dengan body `overflow-auto custom-scrollbar flex-1 min-h-0` dan footer/paginasi `shrink-0`), bukan menggeser seluruh halaman keluar dari batas bawah sidebar.
+- **Pengecualian Tunggal — Modal / Pop-up:** Halaman/tampilan yang diperbolehkan untuk di-scroll secara bebas hanyalah **modal / pop-up** (misal modal detail berkas formulir, modal edit data, modal tambah booking), karena isi data di dalam modal bersifat variatif dan panjang.
+- Rujukan aturan lengkap tersedia pada [viewport-lock-layout.md](file:///.agents/rules/viewport-lock-layout.md).

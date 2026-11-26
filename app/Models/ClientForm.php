@@ -4,9 +4,22 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class ClientForm extends Model
 {
+    public const FOLLOWUP_BARU = 'baru';
+    public const FOLLOWUP_SUDAH_DIBACA = 'sudah_dibaca';
+    public const FOLLOWUP_KONFIRMASI_JADWAL = 'konfirmasi_jadwal';
+    public const FOLLOWUP_SUDAH_DIBOOKING = 'sudah_dibooking';
+
+    public const FOLLOWUP_STATUSES = [
+        self::FOLLOWUP_BARU => 'Baru',
+        self::FOLLOWUP_SUDAH_DIBACA => 'Sudah Dibaca',
+        self::FOLLOWUP_KONFIRMASI_JADWAL => 'Konfirmasi Jadwal',
+        self::FOLLOWUP_SUDAH_DIBOOKING => 'Sudah Dibooking',
+    ];
+
     protected $fillable = [
         'ticket_number',
         'form_type',
@@ -19,6 +32,9 @@ class ClientForm extends Model
         'consent_agreed_at',
         'service_preference',
         'booking_status',
+        'followup_status',
+        'followed_up_by',
+        'followed_up_at',
         'answers',
         'admin_notes',
         'ip_address',
@@ -27,11 +43,13 @@ class ClientForm extends Model
     protected $casts = [
         'consent_agreed' => 'boolean',
         'consent_agreed_at' => 'datetime',
+        'followed_up_at' => 'datetime',
         'answers' => 'array',
     ];
 
     protected $appends = [
         'form_type_label',
+        'followup_status_label',
         'pdf_filename',
     ];
 
@@ -43,6 +61,112 @@ class ClientForm extends Model
     public function booking(): BelongsTo
     {
         return $this->belongsTo(Booking::class);
+    }
+
+    public function followedUpBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'followed_up_by');
+    }
+
+    public function formNotifications(): HasMany
+    {
+        return $this->hasMany(FormNotification::class);
+    }
+
+    public function getFollowupStatusLabelAttribute(): string
+    {
+        $status = $this->followup_status ?: self::FOLLOWUP_BARU;
+
+        return self::FOLLOWUP_STATUSES[$status] ?? ucfirst(str_replace('_', ' ', $status));
+    }
+
+    public function markFollowupStatus(string $status, ?int $userId = null, array $extraAttributes = []): void
+    {
+        if (!array_key_exists($status, self::FOLLOWUP_STATUSES)) {
+            return;
+        }
+
+        $payload = array_merge($extraAttributes, [
+            'followup_status' => $status,
+        ]);
+
+        if ($userId !== null) {
+            $payload['followed_up_by'] = $userId;
+        }
+
+        if ($status !== self::FOLLOWUP_BARU) {
+            $payload['followed_up_at'] = now();
+        }
+
+        $this->update($payload);
+    }
+
+    public function syncFollowupBooked(?int $userId = null): void
+    {
+        $this->markFollowupStatus(self::FOLLOWUP_SUDAH_DIBOOKING, $userId);
+    }
+
+    /**
+     * Normalisasi nomor HP Indonesia/internasional menjadi digit siap pakai untuk tautan wa.me.
+     */
+    public static function normalizeWhatsappDigits(?string $phone): ?string
+    {
+        $digits = preg_replace('/\D+/', '', (string) ($phone ?? ''));
+        if ($digits === '' || strlen($digits) < 9) {
+            return null;
+        }
+
+        if (str_starts_with($digits, '0')) {
+            $digits = '62' . substr($digits, 1);
+        } elseif (str_starts_with($digits, '8')) {
+            $digits = '62' . $digits;
+        }
+
+        return $digits;
+    }
+
+    /**
+     * Tautan cepat WhatsApp (wa.me) langsung ke pendaftar dengan pesan pembuka resmi UC PSC.
+     */
+    public function getClientWhatsappUrlAttribute(): ?string
+    {
+        $digits = self::normalizeWhatsappDigits($this->client_phone ?: $this->client?->phone);
+        if (!$digits) {
+            return null;
+        }
+
+        $clientName = trim((string) ($this->client_name ?: ($this->client?->name ?? 'Bapak/Ibu')));
+        $formLabel = $this->form_type_label;
+        $ticket = $this->ticket_number;
+
+        if ($this->form_type === 'biography_en') {
+            $text = "Hello {$clientName}, we are from Universitas Ciputra Psychological Service Center (UC PSC). We have received your {$formLabel} submission (Ticket: {$ticket}) and would like to coordinate your schedule.";
+        } else {
+            $text = "Halo {$clientName}, kami dari Universitas Ciputra Psychological Service Center (UC PSC). Kami telah menerima {$formLabel} Anda (No. Tiket: {$ticket}) dan ingin mengonfirmasi penjadwalan layanan Anda.";
+        }
+
+        return 'https://wa.me/' . $digits . '?text=' . rawurlencode($text);
+    }
+
+    /**
+     * Tautan cepat WhatsApp (wa.me) berisi ringkasan formulir masuk siap kirim ke tim/psikolog internal.
+     */
+    public function getTeamCoordinationWhatsappUrlAttribute(): string
+    {
+        $clientName = trim((string) ($this->client_name ?: ($this->client?->name ?? '-')));
+        $formLabel = $this->form_type_label;
+        $ticket = $this->ticket_number;
+        $pref = ucfirst((string) ($this->service_preference ?: 'Offline'));
+        $companyPart = !empty($this->company_name) ? "\nPerusahaan: {$this->company_name}" : '';
+
+        $text = "Halo tim UC PSC, ada formulir masuk baru:\n"
+            . "- Layanan: {$formLabel}\n"
+            . "- Nama: {$clientName}{$companyPart}\n"
+            . "- No. Tiket: {$ticket}\n"
+            . "- Preferensi: {$pref}\n\n"
+            . "Mohon konfirmasi ketersediaan jadwal/tim ya. Terima kasih.";
+
+        return 'https://wa.me/?text=' . rawurlencode($text);
     }
 
     public function getPdfFilenameAttribute(): string

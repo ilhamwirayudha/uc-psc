@@ -3,9 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Services\ActivityLogger;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 
@@ -23,11 +23,28 @@ class AuthController extends Controller
             'password' => ['required'],
         ]);
 
-        $throttleKey = 'login:' . Str::transliterate(Str::lower(trim((string) $credentials['email']))) . '|' . $request->ip();
+        $emailNormalized = Str::lower(trim((string) $credentials['email']));
+        $throttleKey = 'login:' . Str::transliterate($emailNormalized) . '|' . $request->ip();
 
         if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
             $seconds = RateLimiter::availableIn($throttleKey);
             $lockoutMessage = "Terlalu banyak percobaan login gagal. Silakan coba lagi dalam {$seconds} detik.";
+
+            $matchedUser = User::withTrashed()->where('email', $emailNormalized)->first(['id', 'name', 'role']);
+            ActivityLogger::recordExplicit(
+                $matchedUser?->id,
+                'keamanan',
+                'auth.login_locked',
+                'Login Diblokir Sementara (Rate Limit)',
+                "Percobaan login untuk email {$emailNormalized} diblokir sementara selama {$seconds} detik dari IP " . ($request->ip() ?: '-') . '.',
+                $request->ip(),
+                [
+                    'actor_name' => $matchedUser?->name ?? $emailNormalized,
+                    'actor_role' => $matchedUser?->role ?? 'guest',
+                    'ip_address' => $request->ip(),
+                    'user_agent' => $request->userAgent(),
+                ]
+            );
 
             if ($request->wantsJson() || $request->ajax()) {
                 return response()->json([
@@ -49,6 +66,24 @@ class AuthController extends Controller
             RateLimiter::clear($throttleKey);
             $request->session()->regenerate();
 
+            $loggedUser = Auth::user();
+            ActivityLogger::recordExplicit(
+                $loggedUser?->id,
+                'keamanan',
+                'auth.login',
+                'Login Berhasil',
+                'Akun ' . ($loggedUser?->name ?? $emailNormalized) . ' (' . $emailNormalized . ') masuk ke sistem dari IP ' . ($request->ip() ?: '-') . '.',
+                $request->ip(),
+                [
+                    'actor_name' => $loggedUser?->name ?? $emailNormalized,
+                    'actor_role' => $loggedUser?->role ?? 'user',
+                    'subject_type' => 'User',
+                    'subject_id' => $loggedUser?->id,
+                    'ip_address' => $request->ip(),
+                    'user_agent' => $request->userAgent(),
+                ]
+            );
+
             if ($request->wantsJson() || $request->ajax()) {
                 return response()->json([
                     'success' => true,
@@ -61,12 +96,28 @@ class AuthController extends Controller
 
         RateLimiter::hit($throttleKey, 60);
 
+        $matchedUser = User::withTrashed()->where('email', $emailNormalized)->first(['id', 'name', 'role']);
+        ActivityLogger::recordExplicit(
+            $matchedUser?->id,
+            'keamanan',
+            'auth.login_failed',
+            'Percobaan Login Gagal',
+            "Percobaan login gagal untuk email {$emailNormalized} dari IP " . ($request->ip() ?: '-') . '.',
+            $request->ip(),
+            [
+                'actor_name' => $matchedUser?->name ?? $emailNormalized,
+                'actor_role' => $matchedUser?->role ?? 'guest',
+                'ip_address' => $request->ip(),
+                'user_agent' => $request->userAgent(),
+            ]
+        );
+
         if ($request->wantsJson() || $request->ajax()) {
             return response()->json([
                 'message' => 'Email atau password yang Anda masukkan salah.',
                 'errors' => [
-                    'email' => ['Email atau password yang Anda masukkan salah.']
-                ]
+                    'email' => ['Email atau password yang Anda masukkan salah.'],
+                ],
             ], 422);
         }
 
@@ -77,6 +128,26 @@ class AuthController extends Controller
 
     public function logout(Request $request)
     {
+        $leavingUser = Auth::user();
+        if ($leavingUser) {
+            ActivityLogger::recordExplicit(
+                $leavingUser->id,
+                'keamanan',
+                'auth.logout',
+                'Logout Akun',
+                'Akun ' . $leavingUser->name . ' (' . $leavingUser->email . ') keluar dari sistem (IP ' . ($request->ip() ?: '-') . ').',
+                $request->ip(),
+                [
+                    'actor_name' => $leavingUser->name,
+                    'actor_role' => $leavingUser->role,
+                    'subject_type' => 'User',
+                    'subject_id' => $leavingUser->id,
+                    'ip_address' => $request->ip(),
+                    'user_agent' => $request->userAgent(),
+                ]
+            );
+        }
+
         Auth::logout();
 
         $request->session()->invalidate();

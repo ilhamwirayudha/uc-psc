@@ -397,7 +397,7 @@
     {{-- Dialog Wrapper (Centered Modal Container - Landscape Lebar Proporsional Opsi 1) --}}
     <div class="fixed inset-0 z-50 overflow-y-auto">
         <div class="min-h-full flex items-center justify-center p-3 sm:p-5 lg:p-6 text-left">
-            <div class="relative bg-purple-deep rounded-2xl w-full max-w-4xl h-[calc(92vh/0.85)] max-h-[calc(92vh/0.85)] flex flex-col shadow-2xl overflow-hidden">
+            <div class="relative bg-purple-deep rounded-2xl w-full max-w-4xl h-[calc(92vh/0.765)] max-h-[calc(92vh/0.765)] flex flex-col shadow-2xl overflow-hidden">
 
                 {{-- ========================================================= --}}
                 {{-- 1. MODAL HEADER & PROGRESS STEPPER BAR LANDSCAPE          --}}
@@ -1358,6 +1358,19 @@
                                                         </div>
                                                     </div>
                                                 @endif
+
+                                                <div class="bg-slate-50 border border-slate-100 rounded-lg p-3 space-y-1.5">
+                                                    <label class="block text-xs font-medium text-slate-500">
+                                                        Alasan Perubahan Tarif / Status Pembayaran
+                                                        @if($booking->isPaid())
+                                                            (Wajib diisi — transaksi sudah berstatus Lunas)
+                                                        @else
+                                                            (Wajib jika menurunkan tarif atau memilih Gratis)
+                                                        @endif
+                                                    </label>
+                                                    <textarea name="audit_reason" rows="2" :disabled="!editPembayaran" placeholder="Tulis alasan singkat untuk catatan audit (minimal 5 karakter)..."
+                                                        class="w-full px-3 py-2 border border-[#D9C2F0] rounded-lg text-xs bg-white font-medium text-black focus:ring-2 focus:ring-purple-deep focus:outline-none">{{ old('audit_reason') }}</textarea>
+                                                </div>
                                             </div>
                                         </div>
                                     </div>
@@ -1420,6 +1433,14 @@
                                                 <option value="batal" {{ old('status', $booking->status) === 'batal' ? 'selected' : '' }}>Dibatalkan</option>
                                             </select>
                                         </div>
+                                    </div>
+
+                                    {{-- Field Alasan Pembatalan (Wajib bila status diubah ke Dibatalkan) --}}
+                                    <div x-show="editStatus && statusVal === 'batal'" x-cloak class="bg-slate-50 border border-slate-100 rounded-lg p-4 space-y-2">
+                                        <label class="block text-xs font-medium text-slate-500">Alasan Pembatalan Booking (Wajib untuk Audit) *</label>
+                                        <textarea name="audit_reason" rows="2" :disabled="!editStatus || statusVal !== 'batal'" :required="editStatus && statusVal === 'batal'" minlength="5"
+                                            placeholder="Jelaskan alasan pembatalan booking ini (minimal 5 karakter)..."
+                                            class="w-full px-3.5 py-2.5 border border-[#D9C2F0] rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-purple-deep bg-white font-medium text-black">{{ old('audit_reason') }}</textarea>
                                     </div>
 
                                     {{-- Field Catatan Khusus Sesi --}}
