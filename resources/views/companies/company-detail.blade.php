@@ -51,6 +51,13 @@
     pendingTarget: null,
     isSubmitting: false,
 
+    hasSavedAvatar: @js((bool) $company->avatar),
+    previewAvatarUrl: null,
+    removeAvatar: @js(old('remove_avatar') === '1'),
+    hasSelectedAvatarFile: false,
+    avatarClientError: '',
+    isProcessingAvatar: false,
+
     formData: {
         name: @js(old('name', $company->name ?? '')),
         category: @js(old('category', $company->category ?? 'umum')),
@@ -82,7 +89,138 @@
 
     isFormDirty() {
         if (!this.editMode) return false;
-        return JSON.stringify(this.formData) !== JSON.stringify(this.initialFormData);
+        return JSON.stringify(this.formData) !== JSON.stringify(this.initialFormData)
+            || this.hasSelectedAvatarFile
+            || this.removeAvatar;
+    },
+
+    markRemoveAvatar() {
+        if (this.previewAvatarUrl) {
+            URL.revokeObjectURL(this.previewAvatarUrl);
+            this.previewAvatarUrl = null;
+        }
+        this.hasSelectedAvatarFile = false;
+        this.avatarClientError = '';
+        const fileEl = document.getElementById('company_avatar_input');
+        if (fileEl) fileEl.value = '';
+        this.removeAvatar = this.hasSavedAvatar;
+    },
+
+    resetAvatarSelection() {
+        if (this.previewAvatarUrl) {
+            URL.revokeObjectURL(this.previewAvatarUrl);
+            this.previewAvatarUrl = null;
+        }
+        this.hasSelectedAvatarFile = false;
+        this.removeAvatar = false;
+        this.avatarClientError = '';
+        this.isProcessingAvatar = false;
+        const fileEl = document.getElementById('company_avatar_input');
+        if (fileEl) fileEl.value = '';
+    },
+
+    async handleAvatarFileChange(event) {
+        const input = event.target;
+        const file = input.files && input.files[0] ? input.files[0] : null;
+        this.avatarClientError = '';
+
+        if (this.previewAvatarUrl) {
+            URL.revokeObjectURL(this.previewAvatarUrl);
+            this.previewAvatarUrl = null;
+        }
+
+        if (!file) {
+            this.hasSelectedAvatarFile = false;
+            return;
+        }
+
+        const allowedTypes = ['image/jpeg', 'image/png', 'image/webp'];
+        const ext = (file.name.split('.').pop() || '').toLowerCase();
+        const allowedExts = ['jpg', 'jpeg', 'png', 'webp'];
+        if (!allowedTypes.includes(file.type) && !allowedExts.includes(ext)) {
+            this.avatarClientError = 'Format file tidak didukung. Gunakan gambar berformat JPG, JPEG, PNG, atau WEBP (maks. 5 MB).';
+            this.hasSelectedAvatarFile = false;
+            input.value = '';
+            return;
+        }
+
+        const maxRawBytes = 5 * 1024 * 1024;
+        if (file.size > maxRawBytes) {
+            this.avatarClientError = 'Ukuran file terlalu besar (' + (file.size / (1024 * 1024)).toFixed(1) + ' MB). Maksimal ukuran gambar yang diterima adalah 5 MB (JPG, JPEG, PNG, WEBP).';
+            this.hasSelectedAvatarFile = false;
+            input.value = '';
+            return;
+        }
+
+        // Optimasi otomatis di browser jika ukuran > 1.4 MB agar selalu lolos batas unggah server tanpa gagal
+        const optimizeThresholdBytes = 1400 * 1024;
+        let finalFile = file;
+        if (file.size > optimizeThresholdBytes) {
+            this.isProcessingAvatar = true;
+            try {
+                finalFile = await this.compressAvatarFile(file);
+                const dt = new DataTransfer();
+                dt.items.add(finalFile);
+                input.files = dt.files;
+            } catch (err) {
+                console.warn('Gagal mengompresi gambar di browser, menggunakan file asli:', err);
+            } finally {
+                this.isProcessingAvatar = false;
+            }
+        }
+
+        this.previewAvatarUrl = URL.createObjectURL(finalFile);
+        this.hasSelectedAvatarFile = true;
+        this.removeAvatar = false;
+    },
+
+    compressAvatarFile(file) {
+        return new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onerror = () => reject(new Error('Gagal membaca file gambar.'));
+            reader.onload = () => {
+                const img = new Image();
+                img.onerror = () => reject(new Error('Gagal memuat gambar.'));
+                img.onload = () => {
+                    const maxDim = 800;
+                    let w = img.naturalWidth || img.width;
+                    let h = img.naturalHeight || img.height;
+                    if (w > maxDim || h > maxDim) {
+                        const scale = Math.min(maxDim / w, maxDim / h);
+                        w = Math.max(1, Math.round(w * scale));
+                        h = Math.max(1, Math.round(h * scale));
+                    }
+                    const canvas = document.createElement('canvas');
+                    canvas.width = w;
+                    canvas.height = h;
+                    const ctx = canvas.getContext('2d');
+                    if (!ctx) {
+                        resolve(file);
+                        return;
+                    }
+                    ctx.clearRect(0, 0, w, h);
+                    ctx.drawImage(img, 0, 0, w, h);
+
+                    const targetMime = file.type === 'image/png' ? 'image/webp' : (file.type === 'image/webp' ? 'image/webp' : 'image/jpeg');
+                    const targetExt = targetMime === 'image/webp' ? 'webp' : 'jpg';
+                    const baseName = (file.name || 'company-avatar').replace(/\.[^.]+$/, '');
+
+                    canvas.toBlob((blob) => {
+                        if (!blob) {
+                            resolve(file);
+                            return;
+                        }
+                        const outFile = new File([blob], baseName + '.' + targetExt, {
+                            type: blob.type || targetMime,
+                            lastModified: Date.now(),
+                        });
+                        resolve(outFile);
+                    }, targetMime, 0.88);
+                };
+                img.src = reader.result;
+            };
+            reader.readAsDataURL(file);
+        });
     },
 
     handleCancelEdit() {
@@ -93,6 +231,7 @@
             return;
         }
         this.formData = JSON.parse(JSON.stringify(this.initialFormData));
+        this.resetAvatarSelection();
         this.editMode = false;
     },
 
@@ -114,6 +253,7 @@
             this.showUnsavedModal = true;
             return;
         }
+        this.resetAvatarSelection();
         this.editMode = false;
         this.switchTab(targetTab);
     },
@@ -125,6 +265,7 @@
         this.pendingActionType = null;
         this.pendingTarget = null;
         this.formData = JSON.parse(JSON.stringify(this.initialFormData));
+        this.resetAvatarSelection();
         this.editMode = false;
         if (actionType === 'tab' && target) {
             this.switchTab(target);
@@ -141,19 +282,60 @@
         <div class="absolute -right-12 -top-12 w-64 h-64 bg-white/5 rounded-full blur-2xl pointer-events-none"></div>
 
         <div class="px-5 py-4 sm:px-6 sm:py-4.5 flex flex-col md:flex-row md:items-center justify-between gap-4 sm:gap-5 relative z-10">
-            {{-- Sisi Kiri: Avatar Inisial, Nama Perusahaan, & Kode ID --}}
+            {{-- Sisi Kiri: Avatar / Foto Profil Perusahaan, Nama Perusahaan, & Kode ID --}}
             <div class="flex items-center gap-4 sm:gap-5 min-w-0">
-                <div class="w-14 h-14 sm:w-16 sm:h-16 rounded-xl bg-gradient-to-b from-[#4A247A] to-[#2D124D] border border-[#D9C2F0]/40 ring-2 ring-black/10 flex items-center justify-center shadow-sm text-white font-bold text-lg sm:text-xl tracking-wider select-none shrink-0">
-                    {{ $initials }}
+                <div class="relative shrink-0">
+                    <div class="relative w-14 h-14 sm:w-16 sm:h-16 rounded-xl overflow-hidden border border-[#D9C2F0]/40 ring-2 ring-black/10 shadow-sm select-none group/avatar">
+                        <template x-if="previewAvatarUrl">
+                            <img :src="previewAvatarUrl" alt="Preview Foto Profil Perusahaan" class="w-full h-full object-cover bg-white">
+                        </template>
+                        <template x-if="!previewAvatarUrl && !removeAvatar && hasSavedAvatar">
+                            <img src="{{ $company->avatar_url }}" alt="{{ $company->name }}" class="w-full h-full object-cover bg-white">
+                        </template>
+                        <template x-if="!previewAvatarUrl && (removeAvatar || !hasSavedAvatar)">
+                            <div class="w-full h-full bg-gradient-to-b from-[#4A247A] to-[#2D124D] flex items-center justify-center text-white font-bold text-lg sm:text-xl tracking-wider">
+                                {{ $initials }}
+                            </div>
+                        </template>
+
+                        {{-- Overlay Klik Ganti Foto Profil Saat Edit Mode Aktif --}}
+                        <label
+                            x-show="editMode && activeTab === 'profil'"
+                            x-cloak
+                            for="company_avatar_input"
+                            class="absolute inset-0 z-10 flex flex-col items-center justify-center gap-0.5 bg-black/55 hover:bg-black/75 backdrop-blur-[1px] text-white cursor-pointer transition-all duration-200 select-none"
+                            title="Klik untuk mengganti foto profil perusahaan (JPG, JPEG, PNG, WEBP · maks. 5 MB)"
+                        >
+                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+                            <span class="text-[10px] font-medium leading-none">Ganti</span>
+                        </label>
+                    </div>
+
+                    {{-- Tombol Hapus Foto Profil Saat Edit Mode Aktif --}}
+                    <button
+                        type="button"
+                        x-show="editMode && activeTab === 'profil' && (hasSelectedAvatarFile || (hasSavedAvatar && !removeAvatar))"
+                        x-cloak
+                        @click.prevent.stop="markRemoveAvatar()"
+                        title="Hapus Foto Profil Perusahaan"
+                        class="absolute -top-1.5 -right-1.5 z-30 w-5 h-5 rounded-full bg-red-500 hover:bg-red-600 text-white border-2 border-white shadow-md flex items-center justify-center transition cursor-pointer"
+                    >
+                        <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                    </button>
                 </div>
 
-                <div class="flex flex-wrap items-center gap-3 min-w-0">
-                    <h2 class="text-lg sm:text-xl font-bold text-white tracking-tight leading-tight">
-                        {{ $company->name ?? '-' }}
-                    </h2>
-                    <span class="text-xs font-semibold px-2.5 py-0.5 rounded-lg bg-white/15 text-white border border-white/25 backdrop-blur-xs shadow-2xs shrink-0">
-                        #CMP-{{ str_pad($company->id, 4, '0', STR_PAD_LEFT) }}
-                    </span>
+                <div class="min-w-0">
+                    <div class="flex flex-wrap items-center gap-3 min-w-0">
+                        <h2 class="text-lg sm:text-xl font-bold text-white tracking-tight leading-tight">
+                            {{ $company->name ?? '-' }}
+                        </h2>
+                        <span class="text-xs font-semibold px-2.5 py-0.5 rounded-lg bg-white/15 text-white border border-white/25 backdrop-blur-xs shadow-2xs shrink-0">
+                            #CMP-{{ str_pad($company->id, 4, '0', STR_PAD_LEFT) }}
+                        </span>
+                    </div>
+                    <p x-show="editMode && activeTab === 'profil'" x-cloak class="text-xs font-medium text-white/85 mt-1">
+                        Klik foto profil untuk mengganti logo perusahaan · Format diterima: JPG, JPEG, PNG, WEBP (maks. 5 MB, rasio 1:1 disarankan).
+                    </p>
                 </div>
             </div>
 
@@ -259,9 +441,22 @@
                 </div>
                 @endif
 
-                <form id="company-edit-form" method="POST" action="{{ route('companies.update', $company) }}" @submit="window.isSubmittingForm = true; isSubmitting = true">
+                <div x-show="avatarClientError !== ''" x-cloak class="mb-4 p-4 rounded-xl bg-red-50 border border-red-200 text-xs font-medium text-red-700">
+                    <p x-text="avatarClientError"></p>
+                </div>
+
+                <form id="company-edit-form" method="POST" action="{{ route('companies.update', $company) }}" enctype="multipart/form-data" @submit="window.isSubmittingForm = true; isSubmitting = true">
                     @csrf
                     @method('PUT')
+                    <input type="hidden" name="remove_avatar" :value="removeAvatar ? '1' : '0'">
+                    <input
+                        type="file"
+                        id="company_avatar_input"
+                        name="avatar"
+                        accept="image/jpeg,image/png,image/jpg,image/webp"
+                        class="sr-only"
+                        @change="handleAvatarFileChange($event)"
+                    >
 
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch">
                         {{-- Sisi Kiri: Profil Perusahaan (1 Kolom Vertikal) --}}
@@ -372,10 +567,10 @@
                                                 class="px-5 py-2.5 min-h-[42px] rounded-lg bg-white hover:bg-purple-50 text-purple-deep font-semibold border border-[#D9C2F0] text-xs sm:text-sm shadow-xs transition cursor-pointer">
                                             Batal
                                         </button>
-                                        <button type="submit" :disabled="isSubmitting"
+                                        <button type="submit" :disabled="isSubmitting || isProcessingAvatar"
                                                 class="inline-flex items-center gap-1.5 px-5 py-2.5 min-h-[42px] rounded-lg bg-purple-deep hover:bg-purple-deep/90 text-white font-semibold text-xs sm:text-sm shadow-xs transition cursor-pointer disabled:opacity-60">
                                             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
-                                            <span x-text="isSubmitting ? 'Menyimpan...' : 'Simpan Perubahan'"></span>
+                                            <span x-text="isProcessingAvatar ? 'Memproses Foto...' : (isSubmitting ? 'Menyimpan...' : 'Simpan Perubahan')"></span>
                                         </button>
                                     </div>
                                 </template>
@@ -402,7 +597,7 @@
                     </div>
                     @else
                     <div class="overflow-x-auto custom-scrollbar">
-                        <table class="w-full text-left text-xs font-medium">
+                        <table class="w-full text-left text-[13px] font-medium">
                             <thead>
                                 <tr class="bg-slate-100 text-slate-700 font-semibold select-none border-b border-slate-200">
                                     <th class="text-center px-3 py-3 w-12">No.</th>
@@ -419,21 +614,21 @@
                                 @php $candUrl = $cand->client_id ? route('clients.show', $cand->client_id) : null; @endphp
                                 <tr @if($candUrl) class="table-row-clickable hover:bg-slate-100 active:bg-slate-200 transition-colors duration-150 cursor-pointer" @endif>
                                     @if($candUrl)
-                                        <td class="p-0 text-center"><a href="{{ $candUrl }}" class="block w-full h-full px-3 py-3 text-black text-xs font-medium whitespace-nowrap">{{ $loop->iteration }}</a></td>
-                                        <td class="p-0 text-left"><a href="{{ $candUrl }}" class="block w-full h-full px-4 py-3 text-black text-xs font-medium whitespace-nowrap">{{ $cand->candidate_name ?: ($cand->client?->name ?? '-') }}</a></td>
-                                        <td class="p-0 text-left"><a href="{{ $candUrl }}" class="block w-full h-full px-4 py-3 text-black text-xs font-medium whitespace-nowrap">{{ $cand->target_position ?: '-' }}</a></td>
-                                        <td class="p-0 text-left"><a href="{{ $candUrl }}" class="block w-full h-full px-4 py-3 text-black text-xs font-medium whitespace-nowrap">{{ $cand->job_level ?: '-' }}</a></td>
-                                        <td class="p-0 text-left"><a href="{{ $candUrl }}" class="block w-full h-full px-4 py-3 text-black text-xs font-medium whitespace-nowrap">{{ $cand->booking?->tanggal_dijadwalkan ? \Carbon\Carbon::parse($cand->booking->tanggal_dijadwalkan)->format('d/m/Y H:i') : '-' }}</a></td>
-                                        <td class="p-0 text-left"><a href="{{ $candUrl }}" class="block w-full h-full px-4 py-3 text-black text-xs font-medium whitespace-nowrap">{{ $cand->attendance_status === 'tidak_hadir' ? 'Tidak Hadir' : 'Hadir' }}</a></td>
-                                        <td class="p-0 text-left"><a href="{{ $candUrl }}" class="block w-full h-full px-4 py-3 text-black text-xs font-medium whitespace-nowrap">{{ $cand->softcopy_sent ? 'Softcopy Terkirim' : 'Dalam Proses' }}</a></td>
+                                        <td class="p-0 text-center"><a href="{{ $candUrl }}" class="block w-full h-full px-3 py-3 text-black text-[13px] font-medium whitespace-nowrap">{{ $loop->iteration }}</a></td>
+                                        <td class="p-0 text-left"><a href="{{ $candUrl }}" class="block w-full h-full px-4 py-3 text-black text-[13px] font-medium whitespace-nowrap">{{ $cand->candidate_name ?: ($cand->client?->name ?? '-') }}</a></td>
+                                        <td class="p-0 text-left"><a href="{{ $candUrl }}" class="block w-full h-full px-4 py-3 text-black text-[13px] font-medium whitespace-nowrap">{{ $cand->target_position ?: '-' }}</a></td>
+                                        <td class="p-0 text-left"><a href="{{ $candUrl }}" class="block w-full h-full px-4 py-3 text-black text-[13px] font-medium whitespace-nowrap">{{ $cand->job_level ?: '-' }}</a></td>
+                                        <td class="p-0 text-left"><a href="{{ $candUrl }}" class="block w-full h-full px-4 py-3 text-black text-[13px] font-medium whitespace-nowrap">{{ $cand->booking?->tanggal_dijadwalkan ? \Carbon\Carbon::parse($cand->booking->tanggal_dijadwalkan)->format('d/m/Y H:i') : '-' }}</a></td>
+                                        <td class="p-0 text-left"><a href="{{ $candUrl }}" class="block w-full h-full px-4 py-3 text-black text-[13px] font-medium whitespace-nowrap">{{ $cand->attendance_status === 'tidak_hadir' ? 'Tidak Hadir' : 'Hadir' }}</a></td>
+                                        <td class="p-0 text-left"><a href="{{ $candUrl }}" class="block w-full h-full px-4 py-3 text-black text-[13px] font-medium whitespace-nowrap">{{ $cand->softcopy_sent ? 'Softcopy Terkirim' : 'Dalam Proses' }}</a></td>
                                     @else
-                                        <td class="text-center px-3 py-3 text-black text-xs font-medium whitespace-nowrap">{{ $loop->iteration }}</td>
-                                        <td class="text-left px-4 py-3 text-black text-xs font-medium whitespace-nowrap">{{ $cand->candidate_name ?: ($cand->client?->name ?? '-') }}</td>
-                                        <td class="text-left px-4 py-3 text-black text-xs font-medium whitespace-nowrap">{{ $cand->target_position ?: '-' }}</td>
-                                        <td class="text-left px-4 py-3 text-black text-xs font-medium whitespace-nowrap">{{ $cand->job_level ?: '-' }}</td>
-                                        <td class="text-left px-4 py-3 text-black text-xs font-medium whitespace-nowrap">{{ $cand->booking?->tanggal_dijadwalkan ? \Carbon\Carbon::parse($cand->booking->tanggal_dijadwalkan)->format('d/m/Y H:i') : '-' }}</td>
-                                        <td class="text-left px-4 py-3 text-black text-xs font-medium whitespace-nowrap">{{ $cand->attendance_status === 'tidak_hadir' ? 'Tidak Hadir' : 'Hadir' }}</td>
-                                        <td class="text-left px-4 py-3 text-black text-xs font-medium whitespace-nowrap">{{ $cand->softcopy_sent ? 'Softcopy Terkirim' : 'Dalam Proses' }}</td>
+                                        <td class="text-center px-3 py-3 text-black text-[13px] font-medium whitespace-nowrap">{{ $loop->iteration }}</td>
+                                        <td class="text-left px-4 py-3 text-black text-[13px] font-medium whitespace-nowrap">{{ $cand->candidate_name ?: ($cand->client?->name ?? '-') }}</td>
+                                        <td class="text-left px-4 py-3 text-black text-[13px] font-medium whitespace-nowrap">{{ $cand->target_position ?: '-' }}</td>
+                                        <td class="text-left px-4 py-3 text-black text-[13px] font-medium whitespace-nowrap">{{ $cand->job_level ?: '-' }}</td>
+                                        <td class="text-left px-4 py-3 text-black text-[13px] font-medium whitespace-nowrap">{{ $cand->booking?->tanggal_dijadwalkan ? \Carbon\Carbon::parse($cand->booking->tanggal_dijadwalkan)->format('d/m/Y H:i') : '-' }}</td>
+                                        <td class="text-left px-4 py-3 text-black text-[13px] font-medium whitespace-nowrap">{{ $cand->attendance_status === 'tidak_hadir' ? 'Tidak Hadir' : 'Hadir' }}</td>
+                                        <td class="text-left px-4 py-3 text-black text-[13px] font-medium whitespace-nowrap">{{ $cand->softcopy_sent ? 'Softcopy Terkirim' : 'Dalam Proses' }}</td>
                                     @endif
                                 </tr>
                                 @endforeach
@@ -467,7 +662,7 @@
                     </div>
                     @else
                     <div class="overflow-x-auto custom-scrollbar">
-                        <table class="w-full text-left text-xs font-medium">
+                        <table class="w-full text-left text-[13px] font-medium">
                             <thead>
                                 <tr class="bg-slate-100 text-slate-700 font-semibold select-none border-b border-slate-200">
                                     <th class="text-center px-3 py-3 w-12">No.</th>
@@ -483,13 +678,13 @@
                                 @foreach($bookings as $bk)
                                 @php $bkUrl = route('psychotest-bookings.show', $bk); @endphp
                                 <tr class="table-row-clickable hover:bg-slate-100 active:bg-slate-200 transition-colors duration-150 cursor-pointer">
-                                    <td class="p-0 text-center"><a href="{{ $bkUrl }}" class="block w-full h-full px-3 py-3 text-black text-xs font-medium whitespace-nowrap">{{ $loop->iteration }}</a></td>
-                                    <td class="p-0 text-left"><a href="{{ $bkUrl }}" class="block w-full h-full px-4 py-3 text-black text-xs font-medium whitespace-nowrap">{{ $bk->tanggal_dijadwalkan ? \Carbon\Carbon::parse($bk->tanggal_dijadwalkan)->format('d/m/Y H:i') : '-' }}</a></td>
-                                    <td class="p-0 text-left"><a href="{{ $bkUrl }}" class="block w-full h-full px-4 py-3 text-black text-xs font-medium whitespace-nowrap">{{ $bk->pic_name ?: ($company->pic_name ?: '-') }}</a></td>
-                                    <td class="p-0 text-center"><a href="{{ $bkUrl }}" class="block w-full h-full px-4 py-3 text-black text-xs font-medium whitespace-nowrap">{{ $bk->candidates->count() }}</a></td>
-                                    <td class="p-0 text-left"><a href="{{ $bkUrl }}" class="block w-full h-full px-4 py-3 text-black text-xs font-medium whitespace-nowrap">{{ ucfirst((string) ($bk->delivery_mode ?? 'softcopy')) }}</a></td>
-                                    <td class="p-0 text-left"><a href="{{ $bkUrl }}" class="block w-full h-full px-4 py-3 text-black text-xs font-medium whitespace-nowrap">{{ ucwords(str_replace('_', ' ', (string) ($bk->status ?? '-'))) }}</a></td>
-                                    <td class="p-0 text-left"><a href="{{ $bkUrl }}" class="block w-full h-full px-4 py-3 text-black text-xs font-medium whitespace-nowrap">{{ ucwords(str_replace('_', ' ', (string) ($bk->payment_status ?? '-'))) }}</a></td>
+                                    <td class="p-0 text-center"><a href="{{ $bkUrl }}" class="block w-full h-full px-3 py-3 text-black text-[13px] font-medium whitespace-nowrap">{{ $loop->iteration }}</a></td>
+                                    <td class="p-0 text-left"><a href="{{ $bkUrl }}" class="block w-full h-full px-4 py-3 text-black text-[13px] font-medium whitespace-nowrap">{{ $bk->tanggal_dijadwalkan ? \Carbon\Carbon::parse($bk->tanggal_dijadwalkan)->format('d/m/Y H:i') : '-' }}</a></td>
+                                    <td class="p-0 text-left"><a href="{{ $bkUrl }}" class="block w-full h-full px-4 py-3 text-black text-[13px] font-medium whitespace-nowrap">{{ $bk->pic_name ?: ($company->pic_name ?: '-') }}</a></td>
+                                    <td class="p-0 text-center"><a href="{{ $bkUrl }}" class="block w-full h-full px-4 py-3 text-black text-[13px] font-medium whitespace-nowrap">{{ $bk->candidates->count() }}</a></td>
+                                    <td class="p-0 text-left"><a href="{{ $bkUrl }}" class="block w-full h-full px-4 py-3 text-black text-[13px] font-medium whitespace-nowrap">{{ ucfirst((string) ($bk->delivery_mode ?? 'softcopy')) }}</a></td>
+                                    <td class="p-0 text-left"><a href="{{ $bkUrl }}" class="block w-full h-full px-4 py-3 text-black text-[13px] font-medium whitespace-nowrap">{{ ucwords(str_replace('_', ' ', (string) ($bk->status ?? '-'))) }}</a></td>
+                                    <td class="p-0 text-left"><a href="{{ $bkUrl }}" class="block w-full h-full px-4 py-3 text-black text-[13px] font-medium whitespace-nowrap">{{ ucwords(str_replace('_', ' ', (string) ($bk->payment_status ?? '-'))) }}</a></td>
                                 </tr>
                                 @endforeach
                             </tbody>
@@ -556,37 +751,12 @@
     </div>
 
     {{-- Modal Konfirmasi Unsaved Changes --}}
-    <template x-teleport="body">
-        <div x-show="showUnsavedModal" x-cloak class="fixed inset-0 z-[120] overflow-y-auto" role="dialog" aria-modal="true">
-            <div x-show="showUnsavedModal" class="fixed inset-0 bg-[#1F0E38]/55 backdrop-blur-sm"></div>
-            <div class="flex min-h-full items-center justify-center p-4 text-center">
-                <div x-show="showUnsavedModal"
-                    class="relative rounded-2xl bg-white text-center shadow-[0_30px_70px_rgba(74,35,128,0.2)] sm:w-full sm:max-w-md p-7 sm:p-9">
-                    <div class="mx-auto w-14 h-14 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-600 flex items-center justify-center mb-5">
-                        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/>
-                            <line x1="12" y1="9" x2="12" y2="13"/>
-                            <line x1="12" y1="17" x2="12.01" y2="17"/>
-                        </svg>
-                    </div>
-                    <h3 class="text-xl font-extrabold text-purple-deep tracking-tight mb-2">Tinggalkan Perubahan?</h3>
-                    <p class="text-xs sm:text-sm text-[#6B5B85] leading-relaxed max-w-xs mx-auto mb-7">
-                        Perubahan profil perusahaan yang telah Anda ubah belum disimpan. Jika keluar sekarang, perubahan akan hilang.
-                    </p>
-                    <div class="grid grid-cols-2 gap-3.5">
-                        <button type="button" @click="showUnsavedModal = false"
-                            class="w-full py-3 rounded-lg text-xs sm:text-sm font-semibold text-purple-deep bg-white hover:bg-purple-50 border border-[#D9C2F0] shadow-xs transition cursor-pointer">
-                            Lanjut Mengisi
-                        </button>
-                        <button type="button" @click="confirmDiscard()"
-                            class="w-full py-3 bg-red-500 hover:bg-red-600 text-white rounded-lg text-xs sm:text-sm font-semibold transition shadow-xs cursor-pointer">
-                            Ya, Tinggalkan
-                        </button>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </template>
+    <x-ui.unsaved-changes-modal
+        show="showUnsavedModal"
+        cancel="showUnsavedModal = false"
+        confirm="confirmDiscard()"
+        z-index="z-[120]"
+    />
 
     {{-- Modal Konfirmasi Hapus Perusahaan (Admin Only) --}}
     @if(auth()->user()->isAdmin() && $bookings->isEmpty())

@@ -60,29 +60,51 @@ class FormNotificationController extends Controller
             $query->where('form_type', (string) $request->query('form_type'));
         }
 
-        if ($request->filled('followup_status') && array_key_exists((string) $request->query('followup_status'), ClientForm::FOLLOWUP_STATUSES)) {
-            $query->where('followup_status', (string) $request->query('followup_status'));
+        if ($request->filled('followup_status')) {
+            $filterStatus = (string) $request->query('followup_status');
+            if ($filterStatus === ClientForm::FOLLOWUP_BARU) {
+                $query->where(function ($sq) {
+                    $sq->where('followup_status', ClientForm::FOLLOWUP_BARU)
+                        ->orWhereNull('followup_status')
+                        ->orWhere('followup_status', '');
+                });
+            } elseif ($filterStatus === ClientForm::FOLLOWUP_SUDAH_DIBACA) {
+                $query->whereIn('followup_status', [
+                    ClientForm::FOLLOWUP_SUDAH_DIBACA,
+                    ClientForm::FOLLOWUP_KONFIRMASI_JADWAL,
+                    ClientForm::FOLLOWUP_SUDAH_DIBOOKING,
+                ]);
+            } elseif (array_key_exists($filterStatus, ClientForm::FOLLOWUP_STATUSES)) {
+                $query->where('followup_status', $filterStatus);
+            }
         }
 
         if ($sort && $dir) {
-            $query->orderBy($sort, $dir)->orderByDesc('id');
+            if ($sort === 'followup_status') {
+                $query->orderByRaw(
+                    "CASE WHEN followup_status IS NULL OR followup_status = '' OR followup_status = ? THEN 0 ELSE 1 END {$dir}",
+                    [ClientForm::FOLLOWUP_BARU]
+                )->orderByDesc('created_at')->orderByDesc('id');
+            } else {
+                $query->orderBy($sort, $dir)->orderByDesc('id');
+            }
         } else {
             $query->orderByDesc('created_at')->orderByDesc('id');
         }
 
         $forms = $query->paginate(20)->withQueryString();
 
-        $statsRaw = ClientForm::selectRaw('followup_status, count(*) as total')
-            ->groupBy('followup_status')
-            ->pluck('total', 'followup_status')
-            ->toArray();
+        $totalFormsCount = ClientForm::count();
+        $baruFormsCount = ClientForm::where(function ($sq) {
+            $sq->where('followup_status', ClientForm::FOLLOWUP_BARU)
+                ->orWhereNull('followup_status')
+                ->orWhere('followup_status', '');
+        })->count();
 
         $stats = [
-            'total' => array_sum($statsRaw),
-            'baru' => (int) ($statsRaw[ClientForm::FOLLOWUP_BARU] ?? 0),
-            'sudah_dibaca' => (int) ($statsRaw[ClientForm::FOLLOWUP_SUDAH_DIBACA] ?? 0),
-            'konfirmasi_jadwal' => (int) ($statsRaw[ClientForm::FOLLOWUP_KONFIRMASI_JADWAL] ?? 0),
-            'sudah_dibooking' => (int) ($statsRaw[ClientForm::FOLLOWUP_SUDAH_DIBOOKING] ?? 0),
+            'total' => $totalFormsCount,
+            'baru' => $baruFormsCount,
+            'sudah_dibaca' => max(0, $totalFormsCount - $baruFormsCount),
         ];
 
         $formTypeOptions = [
@@ -95,7 +117,10 @@ class FormNotificationController extends Controller
             'industri' => 'Layanan Industri',
         ];
 
-        $followupStatuses = ClientForm::FOLLOWUP_STATUSES;
+        $followupStatuses = [
+            ClientForm::FOLLOWUP_BARU => 'Baru',
+            ClientForm::FOLLOWUP_SUDAH_DIBACA => 'Sudah Dibaca',
+        ];
         $unreadNotificationCount = $user->unreadFormNotificationsCount();
 
         $modalPayloads = [];
@@ -151,19 +176,34 @@ class FormNotificationController extends Controller
                 }
             }
 
+            $rawFollowup = $form->followup_status ?: ClientForm::FOLLOWUP_BARU;
+            $isInboxRead = $rawFollowup !== ClientForm::FOLLOWUP_BARU;
+            $isCounselingForm = in_array($form->form_type, ['anak', 'dewasa', 'pra_nikah', 'pernikahan'], true);
+
             $modalPayloads[$form->id] = [
                 'id' => $form->id,
+                'client_id' => $form->client_id ? (int) $form->client_id : null,
                 'ticket_number' => $form->ticket_number,
                 'form_type' => $form->form_type,
                 'form_type_label' => $form->form_type_label,
+                'is_counseling_form' => $isCounselingForm,
+                'has_booking' => (bool) $form->booking,
+                'can_create_booking' => !$form->booking && $user->isAdmin(),
                 'client_name' => $form->client_name ?: ($form->client?->name ?? '-'),
                 'client_phone' => $form->client_phone ?: ($form->client?->phone ?? '-'),
                 'client_email' => trim((string) ($form->answers['email'] ?? $form->client?->email ?? '-')) ?: '-',
                 'company_name' => $form->company_name ?: ($form->client?->company_name ?: '-'),
                 'service_preference' => ucfirst((string) ($form->service_preference ?: 'Offline')),
                 'submitted_at_full' => $form->created_at ? $form->created_at->locale('id')->isoFormat('D MMMM Y, HH:mm') : '-',
-                'followup_status' => $form->followup_status ?: ClientForm::FOLLOWUP_BARU,
+                'created_at' => $form->created_at ? $form->created_at->toIso8601String() : null,
+                'consent_agreed' => (bool) $form->consent_agreed,
+                'consent_agreed_at' => $form->consent_agreed_at ? $form->consent_agreed_at->toIso8601String() : null,
+                'pdf_filename' => $form->pdf_filename,
+                'answers' => is_array($form->answers) ? $form->answers : [],
+                'followup_status' => $rawFollowup,
                 'followup_status_label' => $form->followup_status_label,
+                'is_read' => $isInboxRead,
+                'inbox_status_label' => $isInboxRead ? 'Sudah Dibaca' : 'Baru',
                 'followed_up_by_name' => $form->followedUpBy?->name ?? '-',
                 'followed_up_at_full' => $form->followed_up_at ? $form->followed_up_at->locale('id')->isoFormat('D MMMM Y, HH:mm') : '-',
                 'admin_notes' => (string) ($form->admin_notes ?? ''),
@@ -183,7 +223,7 @@ class FormNotificationController extends Controller
                 'booking_label' => $bookingLabel,
                 'client_url' => $form->client_id ? route('clients.show', $form->client_id) : null,
                 'pdf_url' => route('client-forms.pdf', $form->id),
-                'update_status_url' => route('incoming-forms.update-status', $form->id),
+                'update_status_url' => route('incoming-forms.update-status', $form->id, false),
                 'resend_email_url' => route('incoming-forms.resend-email', $form->id),
                 'my_notification_id' => $myNotif?->id,
                 'is_unread_for_me' => $myNotif ? is_null($myNotif->read_at) : false,
@@ -214,6 +254,37 @@ class FormNotificationController extends Controller
             'followup_status' => 'required|string|in:' . implode(',', array_keys(ClientForm::FOLLOWUP_STATUSES)),
             'admin_notes' => 'nullable|string|max:2000',
         ]);
+
+        if ($request->expectsJson()) {
+            if ($request->hasSession()) {
+                $request->session()->reflash();
+            }
+
+            $currentStatus = $clientForm->followup_status ?: ClientForm::FOLLOWUP_BARU;
+            if ($validated['followup_status'] === ClientForm::FOLLOWUP_SUDAH_DIBACA) {
+                if ($currentStatus === ClientForm::FOLLOWUP_BARU) {
+                    $clientForm->markFollowupStatus(ClientForm::FOLLOWUP_SUDAH_DIBACA, $user->id);
+                }
+            } else {
+                $extra = $request->has('admin_notes')
+                    ? ['admin_notes' => trim((string) ($validated['admin_notes'] ?? '')) ?: null]
+                    : [];
+                $clientForm->markFollowupStatus($validated['followup_status'], $user->id, $extra);
+            }
+
+            $this->notificationService->markReadForUser($user, $clientForm->id);
+            $fresh = $clientForm->fresh();
+            $isRead = ($fresh->followup_status ?: ClientForm::FOLLOWUP_BARU) !== ClientForm::FOLLOWUP_BARU;
+
+            return response()->json([
+                'success' => true,
+                'unread_count' => self::countUnreadForUser($user),
+                'followup_status' => $fresh->followup_status,
+                'followup_status_label' => $fresh->followup_status_label,
+                'is_read' => $isRead,
+                'inbox_status_label' => $isRead ? 'Sudah Dibaca' : 'Baru',
+            ]);
+        }
 
         $extra = $request->has('admin_notes')
             ? ['admin_notes' => trim((string) ($validated['admin_notes'] ?? '')) ?: null]

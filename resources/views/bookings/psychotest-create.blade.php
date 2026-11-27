@@ -699,7 +699,7 @@
 
                 {{-- Tabel Kandidat: Pembagian Psikolog, Editor, Paket, & Flag KILAT --}}
                 <div class="overflow-x-auto custom-scrollbar border border-slate-200 rounded-xl">
-                    <table class="w-full text-sm font-medium">
+                    <table class="w-full text-[13px] font-medium">
                         <thead>
                             <tr class="bg-purple-deep/95 text-white font-semibold select-none border-b border-purple-900/30">
                                 <th class="px-4 py-3 text-left font-semibold">Nama Kandidat *</th>
@@ -761,7 +761,7 @@
                                 </tr>
                             </template>
                             <tr x-show="candidateRows.length === 0">
-                                <td colspan="7" class="px-4 py-8 text-center text-xs font-medium text-slate-400">
+                                <td colspan="7" class="px-4 py-8 text-center text-[13px] font-medium text-slate-400">
                                     Belum ada kandidat dipilih. Centang formulir masuk di atas atau klik "+ Tambah Manual".
                                 </td>
                             </tr>
@@ -784,28 +784,12 @@
     </form>
 
     {{-- Modal Unsaved Changes --}}
-    <div x-show="unsavedModalOpen" x-cloak class="fixed inset-0 z-[60] overflow-y-auto" role="dialog" aria-modal="true">
-        <div class="fixed inset-0 bg-[#1F0E38]/50 backdrop-blur-md"></div>
-        <div class="flex min-h-full items-center justify-center p-4">
-            <div class="relative w-full max-w-md rounded-2xl bg-white shadow-[0_30px_70px_rgba(74,35,128,0.2)] overflow-hidden">
-                <div class="px-6 py-4 bg-purple-deep/95 flex items-center justify-between text-white">
-                    <h3 class="text-base font-semibold">Perubahan Belum Disimpan</h3>
-                    <button type="button" @click="unsavedModalOpen = false" class="p-1 rounded-lg text-white/80 hover:text-white hover:bg-white/15 cursor-pointer">
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-                    </button>
-                </div>
-                <div class="p-6">
-                    <div class="p-4 rounded-lg bg-slate-50 border border-slate-100">
-                        <p class="text-sm font-medium text-black">Anda memiliki perubahan yang belum disimpan. Jika meninggalkan halaman ini, isian booking akan hilang.</p>
-                    </div>
-                </div>
-                <div class="px-6 py-4 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-3">
-                    <button type="button" @click="unsavedModalOpen = false" class="px-5 py-2.5 rounded-lg bg-white hover:bg-purple-50 text-purple-deep font-semibold border border-[#D9C2F0] text-sm shadow-xs cursor-pointer">Batal</button>
-                    <a :href="pendingCancelUrl" class="px-5 py-2.5 rounded-lg bg-red-500 hover:bg-red-600 text-white font-semibold text-sm shadow-xs">Ya, Tinggalkan</a>
-                </div>
-            </div>
-        </div>
-    </div>
+    <x-ui.unsaved-changes-modal
+        show="unsavedModalOpen"
+        cancel="unsavedModalOpen = false"
+        confirm-href="pendingCancelUrl"
+        z-index="z-[120]"
+    />
 
     {{-- Modal Quick-Add Perusahaan Baru --}}
     <template x-teleport="body">
@@ -926,29 +910,11 @@
     </template>
 
     {{-- Modal Unsaved Changes untuk Quick-Add Perusahaan --}}
-    <template x-teleport="body">
-        <div x-show="showQuickCompanyUnsaved" x-cloak class="fixed inset-0 z-[120] overflow-y-auto" role="dialog" aria-modal="true">
-            <div class="fixed inset-0 bg-[#1F0E38]/50 backdrop-blur-md"></div>
-            <div class="flex min-h-full items-center justify-center p-4">
-                <div class="relative w-full max-w-md rounded-2xl bg-white shadow-[0_30px_70px_rgba(74,35,128,0.2)] overflow-hidden">
-                    <div class="px-6 py-4 bg-purple-deep/95 flex items-center justify-between text-white">
-                        <h3 class="text-base font-semibold text-white">Perubahan Belum Disimpan</h3>
-                        <button type="button" @click="showQuickCompanyUnsaved = false" class="p-1 rounded-lg text-white/80 hover:text-white hover:bg-white/15 cursor-pointer">
-                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-                        </button>
-                    </div>
-                    <div class="p-6">
-                        <div class="p-4 rounded-lg bg-slate-50 border border-slate-100">
-                            <p class="text-sm font-medium text-black">Anda memiliki isian data perusahaan baru yang belum disimpan. Yakin ingin menutup formulir ini?</p>
-                        </div>
-                    </div>
-                    <div class="px-6 py-4 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-3">
-                        <button type="button" @click="showQuickCompanyUnsaved = false" class="px-5 py-2.5 rounded-lg bg-white hover:bg-purple-50 text-purple-deep font-semibold border border-[#D9C2F0] text-sm shadow-xs cursor-pointer">Batal</button>
-                        <button type="button" @click="confirmDiscardQuickCompany()" class="px-5 py-2.5 rounded-lg bg-red-500 hover:bg-red-600 text-white font-semibold text-sm shadow-xs cursor-pointer">Ya, Tinggalkan</button>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </template>
+    <x-ui.unsaved-changes-modal
+        show="showQuickCompanyUnsaved"
+        cancel="showQuickCompanyUnsaved = false"
+        confirm="confirmDiscardQuickCompany()"
+        z-index="z-[120]"
+    />
 </div>
 @endsection

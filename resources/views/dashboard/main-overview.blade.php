@@ -57,26 +57,26 @@
      }">
 
     {{-- ===================================================================== --}}
-    {{-- SECTION ATAS: 6 KPI CARDS — DISPLAY RINGKASAN (HOVER DEFINISI)        --}}
+    {{-- SECTION ATAS: 7 KPI CARDS — DISPLAY RINGKASAN (HOVER DEFINISI)        --}}
     {{-- ===================================================================== --}}
     @php
         $slaOverdue = (int) ($stats['sla_overdue'] ?? 0);
         $kilatCount = (int) ($stats['kilat_active'] ?? 0);
     @endphp
-    <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-4 shrink-0">
+    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7 gap-3 shrink-0">
         @if($isAdminOrStaff)
             {{-- KPI 1: Warm Ochre (#D4942A) = Belum Terbooking --}}
             <div class="relative group">
-                <div class="w-full h-full text-left bg-[#D4942A] border border-[#B47A1D]/30 text-white rounded-2xl p-4 shadow-xs flex items-center justify-between gap-3 select-none">
+                <div class="w-full h-full text-left bg-[#D4942A] border border-[#B47A1D]/30 text-white rounded-2xl p-3.5 shadow-xs flex items-center justify-between gap-2 select-none">
                     <div class="min-w-0">
                         <span class="text-xs font-medium text-white/90 block truncate">Belum Terbooking</span>
                         <span class="text-2xl font-semibold text-white block leading-tight mt-1">{{ $stats['unbooked_forms'] }}</span>
-                        <span class="text-xs font-medium text-white/90 block mt-1 leading-snug">
+                        <span class="text-[11px] font-medium text-white/90 block mt-1 leading-snug">
                             {{ $stats['unbooked_konseling'] }} Konseling · {{ $stats['unbooked_psikotes'] }} Psikotes{{ $stats['pending_biography'] > 0 ? ' · ' . $stats['pending_biography'] . ' Biography' : '' }}
                         </span>
                     </div>
-                    <div class="w-10 h-10 rounded-xl bg-white/15 border border-white/20 text-white flex items-center justify-center shrink-0">
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+                    <div class="w-9 h-9 rounded-xl bg-white/15 border border-white/20 text-white flex items-center justify-center shrink-0">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
                     </div>
                 </div>
                 <div role="tooltip" class="pointer-events-none opacity-0 invisible translate-y-1 group-hover:opacity-100 group-hover:visible group-hover:translate-y-0 transition-all duration-150 absolute left-0 top-full mt-2 w-72 z-40 rounded-xl bg-slate-900 text-white px-4 py-3 shadow-lg">
@@ -88,14 +88,14 @@
         @else
             {{-- KPI 1 (Psikolog): Warm Ochre (#D4942A) = Klien Saya --}}
             <div class="relative group">
-                <div class="w-full h-full text-left bg-[#D4942A] border border-[#B47A1D]/30 text-white rounded-2xl p-4 shadow-xs flex items-center justify-between gap-3 select-none">
+                <div class="w-full h-full text-left bg-[#D4942A] border border-[#B47A1D]/30 text-white rounded-2xl p-3.5 shadow-xs flex items-center justify-between gap-2 select-none">
                     <div class="min-w-0">
                         <span class="text-xs font-medium text-white/90 block truncate">Klien Saya</span>
                         <span class="text-2xl font-semibold text-white block leading-tight mt-1">{{ $stats['total_clients'] }}</span>
-                        <span class="text-xs font-medium text-white/90 block mt-1 truncate">{{ $executiveRecap['total_bookings'] }} total sesi</span>
+                        <span class="text-[11px] font-medium text-white/90 block mt-1 truncate">{{ $executiveRecap['total_bookings'] }} total sesi</span>
                     </div>
-                    <div class="w-10 h-10 rounded-xl bg-white/15 border border-white/20 text-white flex items-center justify-center shrink-0">
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+                    <div class="w-9 h-9 rounded-xl bg-white/15 border border-white/20 text-white flex items-center justify-center shrink-0">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
                     </div>
                 </div>
                 <div role="tooltip" class="pointer-events-none opacity-0 invisible translate-y-1 group-hover:opacity-100 group-hover:visible group-hover:translate-y-0 transition-all duration-150 absolute left-0 top-full mt-2 w-72 z-40 rounded-xl bg-slate-900 text-white px-4 py-3 shadow-lg">
@@ -108,52 +108,71 @@
 
         {{-- KPI 2: Burnt Terracotta (#D46B34) = Menunggu Jadwal --}}
         <div class="relative group">
-            <div class="w-full h-full text-left bg-[#D46B34] border border-[#AE5323]/30 text-white rounded-2xl p-4 shadow-xs flex items-center justify-between gap-3 select-none">
+            <div class="w-full h-full text-left bg-[#D46B34] border border-[#AE5323]/30 text-white rounded-2xl p-3.5 shadow-xs flex items-center justify-between gap-2 select-none">
                 <div class="min-w-0">
                     <span class="text-xs font-medium text-white/90 block truncate">Menunggu Jadwal</span>
                     <span class="text-2xl font-semibold text-white block leading-tight mt-1">{{ $stats['waiting_schedule_total'] }}</span>
-                    <span class="text-xs font-medium text-white/90 block mt-1 leading-snug">{{ $stats['waiting_schedule_konseling'] }} Konseling · {{ $stats['waiting_schedule_psikotes'] }} Psikotes</span>
+                    <span class="text-[11px] font-medium text-white/90 block mt-1 leading-snug">{{ $stats['waiting_schedule_konseling'] }} Konseling · {{ $stats['waiting_schedule_psikotes'] }} Psikotes</span>
                 </div>
-                <div class="w-10 h-10 rounded-xl bg-white/15 border border-white/20 text-white flex items-center justify-center shrink-0">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                <div class="w-9 h-9 rounded-xl bg-white/15 border border-white/20 text-white flex items-center justify-center shrink-0">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
                 </div>
             </div>
             <div role="tooltip" class="pointer-events-none opacity-0 invisible translate-y-1 group-hover:opacity-100 group-hover:visible group-hover:translate-y-0 transition-all duration-150 absolute left-1/2 -translate-x-1/2 top-full mt-2 w-72 z-40 rounded-xl bg-slate-900 text-white px-4 py-3 shadow-lg">
                 <span class="absolute -top-1 left-1/2 -translate-x-1/2 w-2.5 h-2.5 rotate-45 bg-slate-900"></span>
                 <p class="text-xs font-semibold text-white">Menunggu Jadwal</p>
-                <p class="text-xs font-normal text-slate-200 leading-relaxed mt-1">Seluruh booking yang sedang dalam proses pencocokkan jadwal atau konfirmasi sebelum layanan dimulai.</p>
+                <p class="text-xs font-normal text-slate-200 leading-relaxed mt-1">Seluruh booking yang sedang dalam proses pencocokkan jadwal atau konfirmasi pairing psikolog dan staf sebelum layanan dijadwalkan.</p>
             </div>
         </div>
 
-        {{-- KPI 3: Cerulean Steel (#3A82B8) = Layanan Aktif --}}
+        {{-- KPI 3: Slate Steel (#566A82) = Terbooking --}}
         <div class="relative group">
-            <div class="w-full h-full text-left bg-[#3A82B8] border border-[#296390]/30 text-white rounded-2xl p-4 shadow-xs flex items-center justify-between gap-3 select-none">
+            <div class="w-full h-full text-left bg-[#566A82] border border-[#3E4F63]/30 text-white rounded-2xl p-3.5 shadow-xs flex items-center justify-between gap-2 select-none">
                 <div class="min-w-0">
-                    <span class="text-xs font-medium text-white/90 block truncate">Layanan Aktif</span>
-                    <span class="text-2xl font-semibold text-white block leading-tight mt-1">{{ $stats['active_service_total'] }}</span>
-                    <span class="text-xs font-medium text-white/90 block mt-1 leading-snug">{{ $stats['active_service_konseling'] }} Konseling · {{ $stats['active_service_psikotes'] }} Psikotes</span>
+                    <span class="text-xs font-medium text-white/90 block truncate">Terbooking</span>
+                    <span class="text-2xl font-semibold text-white block leading-tight mt-1">{{ $stats['booked_total'] }}</span>
+                    <span class="text-[11px] font-medium text-white/90 block mt-1 leading-snug">{{ $stats['booked_konseling'] }} Konseling · {{ $stats['booked_psikotes'] }} Psikotes</span>
                 </div>
-                <div class="w-10 h-10 rounded-xl bg-white/15 border border-white/20 text-white flex items-center justify-center shrink-0">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+                <div class="w-9 h-9 rounded-xl bg-white/15 border border-white/20 text-white flex items-center justify-center shrink-0">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
                 </div>
             </div>
             <div role="tooltip" class="pointer-events-none opacity-0 invisible translate-y-1 group-hover:opacity-100 group-hover:visible group-hover:translate-y-0 transition-all duration-150 absolute left-1/2 -translate-x-1/2 top-full mt-2 w-72 z-40 rounded-xl bg-slate-900 text-white px-4 py-3 shadow-lg">
                 <span class="absolute -top-1 left-1/2 -translate-x-1/2 w-2.5 h-2.5 rotate-45 bg-slate-900"></span>
-                <p class="text-xs font-semibold text-white">Layanan Aktif</p>
-                <p class="text-xs font-normal text-slate-200 leading-relaxed mt-1">Klien yang sedang menjalani layanan (Konseling terjadwal/berjalan atau Psikotes dalam pengerjaan laporan hingga sebelum kirim).</p>
+                <p class="text-xs font-semibold text-white">Terbooking</p>
+                <p class="text-xs font-normal text-slate-200 leading-relaxed mt-1">Jadwal pelaksanaan serta pairing psikolog/staf sudah lengkap dan terkonfirmasi, menunggu waktu mulai layanan.</p>
             </div>
         </div>
 
-        {{-- KPI 4: Berry / Muted Magenta (#A6437A) = Klien KILAT & SLA --}}
+        {{-- KPI 4: Cerulean Steel (#3A82B8) = Sedang Berjalan --}}
         <div class="relative group">
-            <div class="w-full h-full text-left bg-[#A6437A] border border-[#7F2F5C]/30 text-white rounded-2xl p-4 shadow-xs flex items-center justify-between gap-3 select-none">
+            <div class="w-full h-full text-left bg-[#3A82B8] border border-[#296390]/30 text-white rounded-2xl p-3.5 shadow-xs flex items-center justify-between gap-2 select-none">
+                <div class="min-w-0">
+                    <span class="text-xs font-medium text-white/90 block truncate">Sedang Berjalan</span>
+                    <span class="text-2xl font-semibold text-white block leading-tight mt-1">{{ $stats['active_service_total'] }}</span>
+                    <span class="text-[11px] font-medium text-white/90 block mt-1 leading-snug">{{ $stats['active_service_konseling'] }} Konseling · {{ $stats['active_service_psikotes'] }} Psikotes</span>
+                </div>
+                <div class="w-9 h-9 rounded-xl bg-white/15 border border-white/20 text-white flex items-center justify-center shrink-0">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+                </div>
+            </div>
+            <div role="tooltip" class="pointer-events-none opacity-0 invisible translate-y-1 group-hover:opacity-100 group-hover:visible group-hover:translate-y-0 transition-all duration-150 absolute left-1/2 -translate-x-1/2 top-full mt-2 w-72 z-40 rounded-xl bg-slate-900 text-white px-4 py-3 shadow-lg">
+                <span class="absolute -top-1 left-1/2 -translate-x-1/2 w-2.5 h-2.5 rotate-45 bg-slate-900"></span>
+                <p class="text-xs font-semibold text-white">Sedang Berjalan</p>
+                <p class="text-xs font-normal text-slate-200 leading-relaxed mt-1">Layanan yang sudah memasuki waktu pelaksanaan (Konseling berjalan/menunggu pelunasan overtime, atau Psikotes dalam pengerjaan laporan sebelum dikirim).</p>
+            </div>
+        </div>
+
+        {{-- KPI 5: Berry / Muted Magenta (#A6437A) = Klien KILAT & SLA --}}
+        <div class="relative group">
+            <div class="w-full h-full text-left bg-[#A6437A] border border-[#7F2F5C]/30 text-white rounded-2xl p-3.5 shadow-xs flex items-center justify-between gap-2 select-none">
                 <div class="min-w-0">
                     <span class="text-xs font-medium text-white/90 block truncate">Klien KILAT &amp; SLA</span>
                     <span class="text-2xl font-semibold text-white block leading-tight mt-1">{{ $stats['kilat_sla_total'] }}</span>
-                    <span class="text-xs font-medium text-white/90 block mt-1 truncate">{{ $kilatCount }} KILAT · {{ $slaOverdue > 0 ? $slaOverdue . ' telat' : $stats['sla_active'] . ' SLA' }}</span>
+                    <span class="text-[11px] font-medium text-white/90 block mt-1 truncate">{{ $kilatCount }} KILAT · {{ $slaOverdue > 0 ? $slaOverdue . ' telat' : $stats['sla_active'] . ' SLA' }}</span>
                 </div>
-                <div class="w-10 h-10 rounded-xl bg-white/15 border border-white/20 text-white flex items-center justify-center shrink-0">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+                <div class="w-9 h-9 rounded-xl bg-white/15 border border-white/20 text-white flex items-center justify-center shrink-0">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
                 </div>
             </div>
             <div role="tooltip" class="pointer-events-none opacity-0 invisible translate-y-1 group-hover:opacity-100 group-hover:visible group-hover:translate-y-0 transition-all duration-150 absolute left-1/2 -translate-x-1/2 top-full mt-2 w-72 z-40 rounded-xl bg-slate-900 text-white px-4 py-3 shadow-lg">
@@ -163,13 +182,13 @@
             </div>
         </div>
 
-        {{-- KPI 5: Muted Crimson (#C44952) = Belum Bayar / Sinkron GCal --}}
+        {{-- KPI 6: Muted Crimson (#C44952) = Belum Bayar / Sinkron GCal --}}
         <div class="relative group">
-            <div class="w-full h-full text-left bg-[#C44952] border border-[#9E353D]/30 text-white rounded-2xl p-4 shadow-xs flex items-center justify-between gap-3 select-none">
+            <div class="w-full h-full text-left bg-[#C44952] border border-[#9E353D]/30 text-white rounded-2xl p-3.5 shadow-xs flex items-center justify-between gap-2 select-none">
                 <div class="min-w-0">
                     <span class="text-xs font-medium text-white/90 block truncate">{{ $isAdmin ? 'Belum Bayar' : 'Sinkron GCal' }}</span>
                     <span class="text-2xl font-semibold text-white block leading-tight mt-1">{{ $isAdmin ? $stats['unpaid_direct_count'] : $stats['gcal_pending'] }}</span>
-                    <span class="text-xs font-medium text-white/90 block mt-1 truncate">
+                    <span class="text-[11px] font-medium text-white/90 block mt-1 truncate">
                         @if($isAdmin)
                             {{ $stats['unpaid_direct_amount'] > 0 ? 'Rp ' . number_format($stats['unpaid_direct_amount'], 0, ',', '.') : 'Reguler lunas' }} · {{ $stats['recap_ir_count'] }} I/R
                         @else
@@ -177,8 +196,8 @@
                         @endif
                     </span>
                 </div>
-                <div class="w-10 h-10 rounded-xl bg-white/15 border border-white/20 text-white flex items-center justify-center shrink-0">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
+                <div class="w-9 h-9 rounded-xl bg-white/15 border border-white/20 text-white flex items-center justify-center shrink-0">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
                 </div>
             </div>
             <div role="tooltip" class="pointer-events-none opacity-0 invisible translate-y-1 group-hover:opacity-100 group-hover:visible group-hover:translate-y-0 transition-all duration-150 absolute left-1/2 -translate-x-1/2 top-full mt-2 w-72 z-40 rounded-xl bg-slate-900 text-white px-4 py-3 shadow-lg">
@@ -194,22 +213,22 @@
             </div>
         </div>
 
-        {{-- KPI 6: Muted Emerald (#2E8B6E) = Layanan Selesai --}}
+        {{-- KPI 7: Muted Emerald (#2E8B6E) = Layanan Selesai --}}
         <div class="relative group">
-            <div class="w-full h-full text-left bg-[#2E8B6E] border border-[#1F6A53]/30 text-white rounded-2xl p-4 shadow-xs flex items-center justify-between gap-3 select-none">
+            <div class="w-full h-full text-left bg-[#2E8B6E] border border-[#1F6A53]/30 text-white rounded-2xl p-3.5 shadow-xs flex items-center justify-between gap-2 select-none">
                 <div class="min-w-0">
                     <span class="text-xs font-medium text-white/90 block truncate">Layanan Selesai</span>
                     <span class="text-2xl font-semibold text-white block leading-tight mt-1">{{ $stats['completed_total'] }}</span>
-                    <span class="text-xs font-medium text-white/90 block mt-1 leading-snug">{{ $stats['completed_konseling'] }} Konseling · {{ $stats['completed_psikotes'] }} Psikotes</span>
+                    <span class="text-[11px] font-medium text-white/90 block mt-1 leading-snug">{{ $stats['completed_konseling'] }} Konseling · {{ $stats['completed_psikotes'] }} Psikotes</span>
                 </div>
-                <div class="w-10 h-10 rounded-xl bg-white/15 border border-white/20 text-white flex items-center justify-center shrink-0">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+                <div class="w-9 h-9 rounded-xl bg-white/15 border border-white/20 text-white flex items-center justify-center shrink-0">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
                 </div>
             </div>
             <div role="tooltip" class="pointer-events-none opacity-0 invisible translate-y-1 group-hover:opacity-100 group-hover:visible group-hover:translate-y-0 transition-all duration-150 absolute right-0 top-full mt-2 w-72 z-40 rounded-xl bg-slate-900 text-white px-4 py-3 shadow-lg">
                 <span class="absolute -top-1 right-6 w-2.5 h-2.5 rotate-45 bg-slate-900"></span>
                 <p class="text-xs font-semibold text-white">Layanan Selesai</p>
-                <p class="text-xs font-normal text-slate-200 leading-relaxed mt-1">Total keseluruhan layanan Konseling dan Psikotes yang telah tuntas dilaksanakan atau selesai dikirim.</p>
+                <p class="text-xs font-normal text-slate-200 leading-relaxed mt-1">Total keseluruhan layanan Konseling yang telah tuntas &amp; lunas, serta Psikotes yang seluruh laporannya telah selesai dikirim.</p>
             </div>
         </div>
     </div>
@@ -224,28 +243,17 @@
             {{-- Header Ungu 1-Baris (Sejajar dengan Card Kanan) --}}
             <div class="px-5 py-3.5 bg-purple-deep/95 text-white border-b border-purple-900/30 flex items-center justify-between gap-2 shrink-0">
                 <h3 class="text-sm font-bold text-white truncate">Rincian Status &amp; Tindak Lanjut</h3>
-                <div class="text-xs font-semibold shrink-0">
-                    @if($isAdmin)
-                        <a x-show="activeTab === 'antrean'" href="{{ route('psychotest-bookings.create') }}" class="text-white/90 hover:text-white hover:underline">Buat Booking &rarr;</a>
-                    @elseif($isStaff)
-                        <a x-show="activeTab === 'antrean'" href="{{ route('incoming-forms.index') }}" class="text-white/90 hover:text-white hover:underline">Log Form &rarr;</a>
-                    @else
-                        <a x-show="activeTab === 'klien_saya'" href="{{ route('clients.index') }}" class="text-white/90 hover:text-white hover:underline">Daftar Klien &rarr;</a>
-                    @endif
-                    <a x-show="activeTab === 'menunggu_jadwal' || activeTab === 'layanan_aktif' || activeTab === 'belum_bayar' || activeTab === 'selesai'" x-cloak href="{{ route('bookings.counseling') }}" class="text-white/90 hover:text-white hover:underline">Layanan &rarr;</a>
-                    <a x-show="activeTab === 'kilat_sla'" x-cloak href="{{ route('bookings.psychotest') }}" class="text-white/90 hover:text-white hover:underline">Semua Psikotes &rarr;</a>
-                    <a x-show="activeTab === 'gcal'" x-cloak href="{{ route('profile.edit', ['tab' => 'pengaturan']) }}" class="text-white/90 hover:text-white hover:underline">OAuth &rarr;</a>
-                </div>
             </div>
 
-            {{-- Sub-header 6-Tab Switcher (Sinkron 1-to-1 dengan 6 KPI Cards) --}}
+            {{-- Sub-header 7-Tab Switcher (Sinkron 1-to-1 dengan 7 KPI Cards) --}}
             @php
                 $queueTabs = [
                     $isAdminOrStaff
                         ? ['key' => 'antrean', 'label' => 'Belum Terbooking', 'count' => $unbookedTotal, 'tone' => $unbookedTotal > 0 ? 'orange' : 'neutral']
                         : ['key' => 'klien_saya', 'label' => 'Klien Saya', 'count' => $stats['total_clients'], 'tone' => 'neutral'],
                     ['key' => 'menunggu_jadwal', 'label' => 'Menunggu Jadwal', 'count' => $stats['waiting_schedule_total'], 'tone' => $stats['waiting_schedule_total'] > 0 ? 'orange' : 'neutral'],
-                    ['key' => 'layanan_aktif', 'label' => 'Layanan Aktif', 'count' => $stats['active_service_total'], 'tone' => 'neutral'],
+                    ['key' => 'terbooking', 'label' => 'Terbooking', 'count' => $stats['booked_total'], 'tone' => 'neutral'],
+                    ['key' => 'sedang_berjalan', 'label' => 'Sedang Berjalan', 'count' => $stats['active_service_total'], 'tone' => 'neutral'],
                     ['key' => 'kilat_sla', 'label' => 'KILAT & SLA', 'count' => $stats['kilat_sla_total'], 'tone' => $slaOverdue > 0 ? 'rose' : ($stats['kilat_sla_total'] > 0 ? 'orange' : 'neutral')],
                     $isAdmin
                         ? ['key' => 'belum_bayar', 'label' => 'Belum Bayar', 'count' => $stats['unpaid_direct_count'], 'tone' => $stats['unpaid_direct_count'] > 0 ? 'rose' : 'neutral']
@@ -269,9 +277,10 @@
                     <thead class="sticky top-0 z-20 bg-slate-100">
                         @if($isAdminOrStaff)
                             <tr x-show="activeTab === 'antrean'" class="bg-slate-100 text-slate-700 font-semibold select-none border-b border-slate-200">
-                                <th class="px-4 py-3.5 text-left font-semibold whitespace-nowrap">Nama Klien</th>
+                                <th class="px-4 py-3.5 text-left font-semibold whitespace-nowrap">Nama</th>
+                                <th class="px-4 py-3.5 text-left font-semibold whitespace-nowrap">Industri</th>
                                 <th class="px-4 py-3.5 text-left font-semibold whitespace-nowrap">Jenis Formulir</th>
-                                <th class="px-4 py-3.5 text-left font-semibold whitespace-nowrap">Info / Preferensi</th>
+                                <th class="px-4 py-3.5 text-left font-semibold whitespace-nowrap">Jenis Layanan</th>
                                 <th class="px-4 py-3.5 text-left font-semibold whitespace-nowrap">Waktu Masuk</th>
                             </tr>
                         @else
@@ -289,7 +298,14 @@
                             <th class="px-4 py-3.5 text-left font-semibold whitespace-nowrap">Status</th>
                             <th class="px-4 py-3.5 text-left font-semibold whitespace-nowrap">Tanggal Masuk</th>
                         </tr>
-                        <tr x-show="activeTab === 'layanan_aktif'" x-cloak class="bg-slate-100 text-slate-700 font-semibold select-none border-b border-slate-200">
+                        <tr x-show="activeTab === 'terbooking'" x-cloak class="bg-slate-100 text-slate-700 font-semibold select-none border-b border-slate-200">
+                            <th class="px-4 py-3.5 text-left font-semibold whitespace-nowrap">Jadwal</th>
+                            <th class="px-4 py-3.5 text-left font-semibold whitespace-nowrap">Klien / Perusahaan</th>
+                            <th class="px-4 py-3.5 text-left font-semibold whitespace-nowrap">Layanan</th>
+                            <th class="px-4 py-3.5 text-left font-semibold whitespace-nowrap">Psikolog</th>
+                            <th class="px-4 py-3.5 text-right font-semibold whitespace-nowrap">Status / GCal</th>
+                        </tr>
+                        <tr x-show="activeTab === 'sedang_berjalan'" x-cloak class="bg-slate-100 text-slate-700 font-semibold select-none border-b border-slate-200">
                             <th class="px-4 py-3.5 text-left font-semibold whitespace-nowrap">Jadwal</th>
                             <th class="px-4 py-3.5 text-left font-semibold whitespace-nowrap">Klien / Perusahaan</th>
                             <th class="px-4 py-3.5 text-left font-semibold whitespace-nowrap">Layanan</th>
@@ -339,38 +355,38 @@
                                             : ($uf->client_id ? route('clients.show', ['client' => $uf->client_id, 'tab' => 'konseling']) : route('incoming-forms.index', ['search' => $uf->ticket_number, 'open' => $uf->id])))
                                         : route('incoming-forms.index', ['search' => $uf->ticket_number, 'open' => $uf->id]);
                                     $ufCompany = trim((string) ($uf->company_name ?: ($uf->client?->getRawOriginal('company_name') ?? '')));
-                                    $ufRawPref = strtolower(trim((string) ($uf->service_preference ?: ($uf->answer_preferensi_konseling ?? ($uf->answers['preferensi_konseling'] ?? ($uf->client?->counseling_type ?? ''))))));
-                                    if ($ufCompany !== '') {
-                                        $ufInfoText = $ufCompany;
-                                    } elseif (str_contains($ufRawPref, 'online') || str_contains($ufRawPref, 'zoom')) {
-                                        $ufInfoText = 'Online · Zoom';
-                                    } elseif (str_contains($ufRawPref, 'offline') || str_contains($ufRawPref, 'ucpsc')) {
-                                        $ufInfoText = 'Offline · UC PSC';
-                                    } else {
-                                        $ufInfoText = $isPsychotestForm ? 'Psikotes Individu' : 'Menunggu Konfirmasi';
-                                    }
+                                    $ufServiceType = match (true) {
+                                        in_array($uf->form_type, ['anak', 'dewasa', 'pra_nikah', 'pernikahan'], true) => 'Konseling',
+                                        $isPsychotestForm => 'Psikotes',
+                                        default => 'Perlu Klasifikasi',
+                                    };
                                 @endphp
                                 <tr class="table-row-clickable hover:bg-slate-100 active:bg-slate-200 transition-colors duration-150 cursor-pointer">
                                     <td class="p-0"><a href="{{ $rowTargetUrl }}" class="block w-full h-full px-4 py-3.5 text-black text-xs font-medium">{{ $uf->client_name }}</a></td>
+                                    <td class="p-0"><a href="{{ $rowTargetUrl }}" class="block w-full h-full px-4 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $ufCompany !== '' ? $ufCompany : '-' }}</a></td>
                                     <td class="p-0"><a href="{{ $rowTargetUrl }}" class="block w-full h-full px-4 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $uf->form_type_label }}</a></td>
-                                    <td class="p-0"><a href="{{ $rowTargetUrl }}" class="block w-full h-full px-4 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $ufInfoText }}</a></td>
+                                    <td class="p-0"><a href="{{ $rowTargetUrl }}" class="block w-full h-full px-4 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $ufServiceType }}</a></td>
                                     <td class="p-0"><a href="{{ $rowTargetUrl }}" class="block w-full h-full px-4 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $uf->created_at ? $uf->created_at->format('d/m/Y H:i') : '-' }}</a></td>
                                 </tr>
                             @empty
                                 @if(($pendingBiographyBookings ?? collect())->isEmpty())
                                     <tr>
-                                        <td colspan="4" class="px-4 py-10 text-center text-slate-400 text-xs font-medium bg-white">
+                                        <td colspan="5" class="px-4 py-10 text-center text-slate-400 text-xs font-medium bg-white">
                                             Tidak ada formulir klien yang belum terbooking.
                                         </td>
                                     </tr>
                                 @endif
                             @endforelse
                             @foreach(($pendingBiographyBookings ?? collect()) as $pb)
-                                @php $pbUrl = route('bookings.show', $pb); @endphp
+                                @php
+                                    $pbUrl = route('bookings.show', $pb);
+                                    $pbCompany = trim((string) ($pb->company?->name ?: ($pb->client?->getRawOriginal('company_name') ?? '')));
+                                @endphp
                                 <tr class="table-row-clickable hover:bg-slate-100 active:bg-slate-200 transition-colors duration-150 cursor-pointer">
                                     <td class="p-0"><a href="{{ $pbUrl }}" class="block w-full h-full px-4 py-3.5 text-black text-xs font-medium">{{ $pb->client?->name ?? '-' }}</a></td>
-                                    <td class="p-0"><a href="{{ $pbUrl }}" class="block w-full h-full px-4 py-3.5 text-black text-xs font-medium whitespace-nowrap">Biography Form (Pending Klasifikasi)</a></td>
-                                    <td class="p-0"><a href="{{ $pbUrl }}" class="block w-full h-full px-4 py-3.5 text-black text-xs font-medium whitespace-nowrap">Perlu Klasifikasi Layanan</a></td>
+                                    <td class="p-0"><a href="{{ $pbUrl }}" class="block w-full h-full px-4 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $pbCompany !== '' ? $pbCompany : '-' }}</a></td>
+                                    <td class="p-0"><a href="{{ $pbUrl }}" class="block w-full h-full px-4 py-3.5 text-black text-xs font-medium whitespace-nowrap">Biography Form (English)</a></td>
+                                    <td class="p-0"><a href="{{ $pbUrl }}" class="block w-full h-full px-4 py-3.5 text-black text-xs font-medium whitespace-nowrap">Perlu Klasifikasi</a></td>
                                     <td class="p-0"><a href="{{ $pbUrl }}" class="block w-full h-full px-4 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $pb->created_at ? $pb->created_at->format('d/m/Y H:i') : '-' }}</a></td>
                                 </tr>
                             @endforeach
@@ -429,8 +445,49 @@
                         @endforelse
                     </tbody>
 
-                    {{-- TAB 3: LAYANAN AKTIF --}}
-                    <tbody x-show="activeTab === 'layanan_aktif'" x-cloak class="divide-y divide-[#F3EAFB] bg-white">
+                    {{-- TAB 3: TERBOOKING --}}
+                    <tbody x-show="activeTab === 'terbooking'" x-cloak class="divide-y divide-[#F3EAFB] bg-white">
+                        @forelse($bookedBookings as $bb)
+                            @php
+                                $bbUrl = $bb->kategori === 'psikotes' ? route('psychotest-bookings.show', $bb) : route('bookings.show', $bb);
+                                $bbTarget = $bb->kategori === 'psikotes'
+                                    ? ($bb->company?->name ?? $bb->client?->name ?? '-')
+                                    : ($bb->display_client_name ?: ($bb->client?->name ?? '-'));
+                                $bbSchedule = ($bb->tanggal_dijadwalkan ? $bb->tanggal_dijadwalkan->format('d/m/Y') : '-')
+                                    . ($bb->session_start ? ' ' . substr($bb->session_start, 0, 5) : '');
+                                $bbNeedsGcal = in_array($bb->gcal_sync_status, ['pending_auth', 'failed'], true) && !is_null($bb->tanggal_dijadwalkan);
+                                $bbStatusText = $bb->status === 'reminder_h1' ? 'Reminder H-1' : 'Terbooking';
+                                $bbPsikolog = $bb->dashboard_psychologist_label ?? ($bb->counselor?->name ?? '-');
+                            @endphp
+                            <tr class="table-row-clickable hover:bg-slate-100 active:bg-slate-200 transition-colors duration-150 cursor-pointer">
+                                <td class="p-0"><a href="{{ $bbUrl }}" class="block w-full h-full px-4 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $bbSchedule }}</a></td>
+                                <td class="p-0"><a href="{{ $bbUrl }}" class="block w-full h-full px-4 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $bbTarget }}</a></td>
+                                <td class="p-0"><a href="{{ $bbUrl }}" class="block w-full h-full px-4 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ ucfirst($bb->kategori) }}</a></td>
+                                <td class="p-0"><a href="{{ $bbUrl }}" class="block w-full h-full px-4 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $bbPsikolog }}</a></td>
+                                @if($bbNeedsGcal)
+                                    <td class="px-4 py-3.5 text-right whitespace-nowrap">
+                                        <form method="POST" action="{{ route('bookings.sync-gcal', $bb) }}" class="inline">
+                                            @csrf
+                                            <button type="submit" class="px-2.5 py-1 rounded-lg bg-white border border-[#D9C2F0] text-purple-deep hover:bg-purple-50 text-xs font-semibold cursor-pointer">
+                                                Sync ke GCal
+                                            </button>
+                                        </form>
+                                    </td>
+                                @else
+                                    <td class="p-0 text-right"><a href="{{ $bbUrl }}" class="block w-full h-full px-4 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $bbStatusText }}</a></td>
+                                @endif
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="5" class="px-4 py-10 text-center text-slate-400 text-xs font-medium bg-white">
+                                    Belum ada layanan terbooking yang menunggu waktu pelaksanaan.
+                                </td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+
+                    {{-- TAB 4: SEDANG BERJALAN --}}
+                    <tbody x-show="activeTab === 'sedang_berjalan'" x-cloak class="divide-y divide-[#F3EAFB] bg-white">
                         @forelse($activeServiceBookings as $ab)
                             @php
                                 $abUrl = $ab->kategori === 'psikotes' ? route('psychotest-bookings.show', $ab) : route('bookings.show', $ab);
@@ -440,19 +497,22 @@
                                 $abSchedule = ($ab->tanggal_dijadwalkan ? $ab->tanggal_dijadwalkan->format('d/m/Y') : '-')
                                     . ($ab->session_start ? ' ' . substr($ab->session_start, 0, 5) : '');
                                 $abNeedsGcal = in_array($ab->gcal_sync_status, ['pending_auth', 'failed'], true) && !is_null($ab->tanggal_dijadwalkan);
-                                $abStatusText = match ($ab->status) {
-                                    'terjadwal_gocal' => 'Terjadwal',
-                                    'reminder_h1' => 'Reminder H-1',
-                                    'perlu_bayar_overtime' => 'Bayar Overtime',
-                                    'perlu_sesi_lanjutan' => 'Sesi Lanjutan',
-                                    default => 'Dalam Pengerjaan',
+                                $abIsOtUnpaid = (bool) $ab->is_overtime && $ab->overtime_payment_status !== 'lunas';
+                                $abStatusText = match (true) {
+                                    $abIsOtUnpaid => 'Overtime Belum Lunas',
+                                    $ab->status === 'perlu_bayar_overtime' => 'Bayar Overtime',
+                                    $ab->status === 'perlu_sesi_lanjutan' => 'Sesi Lanjutan',
+                                    $ab->status === 'selesai' => 'Menunggu Pelunasan',
+                                    $ab->kategori === 'psikotes' => 'Proses Pengerjaan',
+                                    default => 'Sedang Berjalan',
                                 };
+                                $abPsikolog = $ab->dashboard_psychologist_label ?? ($ab->counselor?->name ?? '-');
                             @endphp
                             <tr class="table-row-clickable hover:bg-slate-100 active:bg-slate-200 transition-colors duration-150 cursor-pointer">
                                 <td class="p-0"><a href="{{ $abUrl }}" class="block w-full h-full px-4 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $abSchedule }}</a></td>
                                 <td class="p-0"><a href="{{ $abUrl }}" class="block w-full h-full px-4 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $abTarget }}</a></td>
                                 <td class="p-0"><a href="{{ $abUrl }}" class="block w-full h-full px-4 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ ucfirst($ab->kategori) }}</a></td>
-                                <td class="p-0"><a href="{{ $abUrl }}" class="block w-full h-full px-4 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $ab->counselor?->name ?? '-' }}</a></td>
+                                <td class="p-0"><a href="{{ $abUrl }}" class="block w-full h-full px-4 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $abPsikolog }}</a></td>
                                 @if($abNeedsGcal)
                                     <td class="px-4 py-3.5 text-right whitespace-nowrap">
                                         <form method="POST" action="{{ route('bookings.sync-gcal', $ab) }}" class="inline">
@@ -469,7 +529,7 @@
                         @empty
                             <tr>
                                 <td colspan="5" class="px-4 py-10 text-center text-slate-400 text-xs font-medium bg-white">
-                                    Tidak ada layanan aktif saat ini.
+                                    Tidak ada layanan yang sedang berjalan saat ini.
                                 </td>
                             </tr>
                         @endforelse
@@ -587,7 +647,7 @@
                                 <td class="p-0"><a href="{{ $cbUrl }}" class="block w-full h-full px-4 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $cbDoneAt ? \Carbon\Carbon::parse($cbDoneAt)->format('d/m/Y') : '-' }}</a></td>
                                 <td class="p-0"><a href="{{ $cbUrl }}" class="block w-full h-full px-4 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $cbTarget }}</a></td>
                                 <td class="p-0"><a href="{{ $cbUrl }}" class="block w-full h-full px-4 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ ucfirst($cb->kategori) }}</a></td>
-                                <td class="p-0"><a href="{{ $cbUrl }}" class="block w-full h-full px-4 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $cb->counselor?->name ?? '-' }}</a></td>
+                                <td class="p-0"><a href="{{ $cbUrl }}" class="block w-full h-full px-4 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $cb->dashboard_psychologist_label ?? ($cb->counselor?->name ?? '-') }}</a></td>
                             </tr>
                         @empty
                             <tr>
@@ -605,9 +665,6 @@
         <div id="ucpsc-activity-log" class="xl:col-span-3 bg-white rounded-2xl border border-[#EDE1FA] shadow-xs overflow-hidden flex flex-col min-h-[340px] lg:min-h-0">
             <div class="px-5 py-3.5 bg-purple-deep/95 text-white border-b border-purple-900/30 flex items-center justify-between gap-2 shrink-0">
                 <h3 class="text-sm font-bold text-white truncate">Log Aktivitas</h3>
-                <a href="{{ $isAdmin ? route('activity-logs.index') : route('profile.edit', ['tab' => 'log-aktivitas']) }}" class="text-xs font-semibold text-white/90 hover:text-white hover:underline whitespace-nowrap shrink-0">
-                    Lihat Semua &rarr;
-                </a>
             </div>
 
             <div class="p-3.5 space-y-2 overflow-y-auto custom-scrollbar flex-1 min-h-0">
@@ -634,9 +691,6 @@
         <div id="ucpsc-upcoming-agenda" class="xl:col-span-3 bg-white rounded-2xl border border-[#EDE1FA] shadow-xs overflow-hidden flex flex-col min-h-[340px] lg:min-h-0">
             <div class="px-5 py-3.5 bg-purple-deep/95 text-white border-b border-purple-900/30 flex items-center justify-between gap-2 shrink-0">
                 <h3 class="text-sm font-bold text-white truncate">Agenda Terdekat</h3>
-                <a href="{{ route('calendar.index') }}" class="text-xs font-semibold text-white/90 hover:text-white hover:underline whitespace-nowrap shrink-0">
-                    Kalender &rarr;
-                </a>
             </div>
 
             <div class="p-3.5 space-y-2 overflow-y-auto custom-scrollbar flex-1 min-h-0">
@@ -775,10 +829,6 @@
             <div class="bg-white rounded-2xl border border-[#EDE1FA] shadow-xs overflow-hidden flex flex-col min-h-[290px] lg:min-h-0">
                 <div class="px-5 py-3.5 bg-purple-deep/95 text-white border-b border-purple-900/30 flex items-center justify-between gap-2 shrink-0">
                     <h3 class="text-sm font-bold text-white truncate">Tren Formulir &amp; Layanan</h3>
-                    <span class="text-xs font-medium text-white/85 whitespace-nowrap"
-                          x-text="`${currentAnalytics.summary.total_forms} form · ${currentAnalytics.summary.total_bookings} booking`">
-                        {{ $analyticsFormsTotal }} form · {{ $analyticsBookingsTotal }} booking
-                    </span>
                 </div>
 
                 <div class="px-5 py-2.5 bg-white border-b border-slate-200 min-h-[46px] flex flex-wrap items-center justify-between gap-2 shrink-0">
@@ -817,14 +867,6 @@
                     <h3 x-show="compTab === 'forms'" class="text-sm font-bold text-white truncate">Komposisi Jenis Formulir</h3>
                     <h3 x-show="compTab === 'mode'" x-cloak class="text-sm font-bold text-white truncate">Preferensi Mode Layanan</h3>
                     <h3 x-show="compTab === 'sources'" x-cloak class="text-sm font-bold text-white truncate">Kanal Sumber Klien</h3>
-                    <div class="text-xs font-semibold shrink-0">
-                        <a x-show="compTab === 'forms' || compTab === 'mode'" href="{{ route('client-forms.results') }}" class="text-white/90 hover:text-white hover:underline whitespace-nowrap">
-                            Hasil Form &rarr;
-                        </a>
-                        <a x-show="compTab === 'sources'" x-cloak href="{{ route('incoming-forms.index') }}" class="text-white/90 hover:text-white hover:underline whitespace-nowrap">
-                            Log Form &rarr;
-                        </a>
-                    </div>
                 </div>
 
                 <div class="px-5 py-2.5 bg-white border-b border-slate-200 min-h-[46px] flex flex-wrap items-center justify-between gap-2 shrink-0">

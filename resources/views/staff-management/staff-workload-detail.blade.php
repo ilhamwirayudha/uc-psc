@@ -50,7 +50,7 @@
                 <a href="{{ route('assignments.index', ['tab' => 'psikolog']) }}" class="text-xs text-white/90 hover:text-white hover:underline font-medium">Kelola Penugasan</a>
             </div>
             <div class="overflow-x-auto custom-scrollbar">
-                <table class="w-full text-sm font-medium">
+                <table class="w-full text-[13px] font-medium">
                     <thead>
                         <tr class="bg-slate-100 text-slate-700 font-semibold select-none border-b border-slate-200">
                             <th class="px-6 py-3.5 text-left font-semibold">Tanggal Tes</th>
@@ -65,15 +65,15 @@
                         @forelse($psychotestCandidates ?? [] as $cand)
                             @php $candBkUrl = route('psychotest-bookings.show', $cand->booking_id); @endphp
                             <tr class="table-row-clickable hover:bg-slate-100 active:bg-slate-200 transition-colors duration-150 cursor-pointer">
-                                <td class="p-0"><a href="{{ $candBkUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $cand->booking?->tanggal_dijadwalkan ? $cand->booking->tanggal_dijadwalkan->format('d/m/Y') : '-' }}</a></td>
-                                <td class="p-0"><a href="{{ $candBkUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $cand->booking?->company?->name ?? $cand->booking?->client?->name ?? '-' }}</a></td>
-                                <td class="p-0"><a href="{{ $candBkUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $cand->candidate_name }}</a></td>
-                                <td class="p-0"><a href="{{ $candBkUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $cand->is_kilat ? 'KILAT' : 'Reguler' }}</a></td>
-                                <td class="p-0"><a href="{{ $candBkUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $cand->psychologist_deadline_date ? $cand->psychologist_deadline_date->format('d/m/Y') : '-' }}</a></td>
-                                <td class="p-0"><a href="{{ $candBkUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $cand->step_draft_hpp_at ? 'Selesai' : ($cand->isAbsent() ? 'Absen' : 'Menunggu') }}</a></td>
+                                <td class="p-0"><a href="{{ $candBkUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-[13px] font-medium whitespace-nowrap">{{ $cand->booking?->tanggal_dijadwalkan ? $cand->booking->tanggal_dijadwalkan->format('d/m/Y') : '-' }}</a></td>
+                                <td class="p-0"><a href="{{ $candBkUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-[13px] font-medium whitespace-nowrap">{{ $cand->booking?->company?->name ?? $cand->booking?->client?->name ?? '-' }}</a></td>
+                                <td class="p-0"><a href="{{ $candBkUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-[13px] font-medium whitespace-nowrap">{{ $cand->candidate_name }}</a></td>
+                                <td class="p-0"><a href="{{ $candBkUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-[13px] font-medium whitespace-nowrap">{{ $cand->is_kilat ? 'KILAT' : 'Reguler' }}</a></td>
+                                <td class="p-0"><a href="{{ $candBkUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-[13px] font-medium whitespace-nowrap">{{ $cand->psychologist_deadline_date ? $cand->psychologist_deadline_date->format('d/m/Y') : '-' }}</a></td>
+                                <td class="p-0"><a href="{{ $candBkUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-[13px] font-medium whitespace-nowrap">{{ $cand->step_draft_hpp_at ? 'Selesai' : ($cand->isAbsent() ? 'Absen' : 'Menunggu') }}</a></td>
                             </tr>
                         @empty
-                            <tr><td colspan="6" class="px-6 py-8 text-center text-slate-400 text-xs font-medium">Belum ada kandidat psikotes.</td></tr>
+                            <tr><td colspan="6" class="px-6 py-8 text-center text-slate-400 text-[13px] font-medium">Belum ada kandidat psikotes.</td></tr>
                         @endforelse
                     </tbody>
                 </table>
@@ -86,7 +86,7 @@
                 <h3 class="text-base font-bold text-white">Jadwal Layanan Konseling</h3>
             </div>
             <div class="overflow-x-auto custom-scrollbar">
-                <table class="w-full text-sm font-medium">
+                <table class="w-full text-[13px] font-medium">
                     <thead>
                         <tr class="bg-slate-100 text-slate-700 font-semibold select-none border-b border-slate-200">
                             <th class="px-6 py-3.5 text-left font-semibold">Tanggal</th>
@@ -99,13 +99,13 @@
                         @forelse($counselingTasks ?? [] as $booking)
                             @php $cBkUrl = route('bookings.show', $booking); @endphp
                             <tr class="table-row-clickable hover:bg-slate-100 active:bg-slate-200 transition-colors duration-150 cursor-pointer">
-                                <td class="p-0"><a href="{{ $cBkUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $booking->tanggal_dijadwalkan ? $booking->tanggal_dijadwalkan->format('d/m/Y') : '-' }}</a></td>
-                                <td class="p-0"><a href="{{ $cBkUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $booking->client?->name ?? '-' }}</a></td>
-                                <td class="p-0"><a href="{{ $cBkUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $booking->session_type === 'online' ? 'Online' : 'Offline' }}</a></td>
-                                <td class="p-0"><a href="{{ $cBkUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ ucfirst(str_replace('_', ' ', $booking->status)) }}</a></td>
+                                <td class="p-0"><a href="{{ $cBkUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-[13px] font-medium whitespace-nowrap">{{ $booking->tanggal_dijadwalkan ? $booking->tanggal_dijadwalkan->format('d/m/Y') : '-' }}</a></td>
+                                <td class="p-0"><a href="{{ $cBkUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-[13px] font-medium whitespace-nowrap">{{ $booking->client?->name ?? '-' }}</a></td>
+                                <td class="p-0"><a href="{{ $cBkUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-[13px] font-medium whitespace-nowrap">{{ $booking->session_type === 'online' ? 'Online' : 'Offline' }}</a></td>
+                                <td class="p-0"><a href="{{ $cBkUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-[13px] font-medium whitespace-nowrap">{{ ucfirst(str_replace('_', ' ', $booking->status)) }}</a></td>
                             </tr>
                         @empty
-                            <tr><td colspan="4" class="px-6 py-8 text-center text-slate-400 text-xs font-medium">Belum ada sesi konseling.</td></tr>
+                            <tr><td colspan="4" class="px-6 py-8 text-center text-slate-400 text-[13px] font-medium">Belum ada sesi konseling.</td></tr>
                         @endforelse
                     </tbody>
                 </table>
@@ -119,7 +119,7 @@
                 <a href="{{ route('assignments.index', ['tab' => 'staff']) }}" class="text-xs text-white/90 hover:text-white hover:underline font-medium">Kelola Penugasan</a>
             </div>
             <div class="overflow-x-auto custom-scrollbar">
-                <table class="w-full text-sm font-medium">
+                <table class="w-full text-[13px] font-medium">
                     <thead>
                         <tr class="bg-slate-100 text-slate-700 font-semibold select-none border-b border-slate-200">
                             <th class="px-6 py-3.5 text-left font-semibold">Tanggal Tes</th>
@@ -132,13 +132,13 @@
                         @forelse($batchAssignments ?? [] as $assign)
                             @php $asUrl = route('psychotest-bookings.show', $assign->booking_id); @endphp
                             <tr class="table-row-clickable hover:bg-slate-100 active:bg-slate-200 transition-colors duration-150 cursor-pointer">
-                                <td class="p-0"><a href="{{ $asUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $assign->booking?->tanggal_dijadwalkan ? $assign->booking->tanggal_dijadwalkan->format('d/m/Y') : '-' }}</a></td>
-                                <td class="p-0"><a href="{{ $asUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $assign->booking?->company?->name ?? $assign->booking?->client?->name ?? '-' }}</a></td>
-                                <td class="p-0"><a href="{{ $asUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $assign->role_label }}</a></td>
-                                <td class="p-0"><a href="{{ $asUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $assign->batch_completed_at ? 'Selesai' : 'Aktif' }}</a></td>
+                                <td class="p-0"><a href="{{ $asUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-[13px] font-medium whitespace-nowrap">{{ $assign->booking?->tanggal_dijadwalkan ? $assign->booking->tanggal_dijadwalkan->format('d/m/Y') : '-' }}</a></td>
+                                <td class="p-0"><a href="{{ $asUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-[13px] font-medium whitespace-nowrap">{{ $assign->booking?->company?->name ?? $assign->booking?->client?->name ?? '-' }}</a></td>
+                                <td class="p-0"><a href="{{ $asUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-[13px] font-medium whitespace-nowrap">{{ $assign->role_label }}</a></td>
+                                <td class="p-0"><a href="{{ $asUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-[13px] font-medium whitespace-nowrap">{{ $assign->batch_completed_at ? 'Selesai' : 'Aktif' }}</a></td>
                             </tr>
                         @empty
-                            <tr><td colspan="4" class="px-6 py-8 text-center text-slate-400 text-xs font-medium">Belum ada penugasan batch.</td></tr>
+                            <tr><td colspan="4" class="px-6 py-8 text-center text-slate-400 text-[13px] font-medium">Belum ada penugasan batch.</td></tr>
                         @endforelse
                     </tbody>
                 </table>
@@ -150,7 +150,7 @@
                 <h3 class="text-base font-bold text-white">Penugasan Editor (Per Kandidat)</h3>
             </div>
             <div class="overflow-x-auto custom-scrollbar">
-                <table class="w-full text-sm font-medium">
+                <table class="w-full text-[13px] font-medium">
                     <thead>
                         <tr class="bg-slate-100 text-slate-700 font-semibold select-none border-b border-slate-200">
                             <th class="px-6 py-3.5 text-left font-semibold">Tanggal Tes</th>
@@ -163,13 +163,13 @@
                         @forelse($editorCandidates ?? [] as $cand)
                             @php $edUrl = route('psychotest-bookings.show', $cand->booking_id); @endphp
                             <tr class="table-row-clickable hover:bg-slate-100 active:bg-slate-200 transition-colors duration-150 cursor-pointer">
-                                <td class="p-0"><a href="{{ $edUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $cand->booking?->tanggal_dijadwalkan ? $cand->booking->tanggal_dijadwalkan->format('d/m/Y') : '-' }}</a></td>
-                                <td class="p-0"><a href="{{ $edUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $cand->booking?->company?->name ?? $cand->booking?->client?->name ?? '-' }}</a></td>
-                                <td class="p-0"><a href="{{ $edUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $cand->candidate_name }}</a></td>
-                                <td class="p-0"><a href="{{ $edUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $cand->step_editing_at ? 'Selesai' : 'Menunggu' }}</a></td>
+                                <td class="p-0"><a href="{{ $edUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-[13px] font-medium whitespace-nowrap">{{ $cand->booking?->tanggal_dijadwalkan ? $cand->booking->tanggal_dijadwalkan->format('d/m/Y') : '-' }}</a></td>
+                                <td class="p-0"><a href="{{ $edUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-[13px] font-medium whitespace-nowrap">{{ $cand->booking?->company?->name ?? $cand->booking?->client?->name ?? '-' }}</a></td>
+                                <td class="p-0"><a href="{{ $edUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-[13px] font-medium whitespace-nowrap">{{ $cand->candidate_name }}</a></td>
+                                <td class="p-0"><a href="{{ $edUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-[13px] font-medium whitespace-nowrap">{{ $cand->step_editing_at ? 'Selesai' : 'Menunggu' }}</a></td>
                             </tr>
                         @empty
-                            <tr><td colspan="4" class="px-6 py-8 text-center text-slate-400 text-xs font-medium">Belum ada tugas editor.</td></tr>
+                            <tr><td colspan="4" class="px-6 py-8 text-center text-slate-400 text-[13px] font-medium">Belum ada tugas editor.</td></tr>
                         @endforelse
                     </tbody>
                 </table>

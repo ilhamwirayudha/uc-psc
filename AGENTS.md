@@ -30,6 +30,12 @@
     - **Card Utama, Hero Banner, Modal, & Sidebar**: `rounded-2xl` (`16px`)
     - **Subcard, Dropdown, & Popover**: `rounded-xl` (`12px`)
     - **Kotak Field Data, Input Formulir, & Tombol**: `rounded-lg` (`8px`)
+- **Standar Ukuran Toolbar Pencarian, Filter, & Tombol Aksi Global (Strict Rule)**:
+  - Seluruh toolbar di semua halaman daftar/index **WAJIB** menggunakan ukuran dan gaya seragam (dilarang mencampur `text-xs` / `py-2` atau lebar kotak search yang berbeda-beda):
+    - **Tinggi seragam:** `h-[42px]` untuk seluruh search input, `<select>` filter, `<input type="date|month">`, tombol sekunder (`Reset`, `Rekap Bulanan`, `Export`), dan tombol CTA utama.
+    - **Kotak Pencarian:** `w-full sm:w-96` dengan input `w-full h-[42px] pl-10 pr-8 glass-input rounded-lg text-sm font-medium text-black placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-purple-deep`.
+    - **Dropdown Filter (`<select>`) & Date Filter:** `h-[42px] px-3.5 glass-input rounded-lg text-sm font-medium text-black focus:outline-none focus:ring-2 focus:ring-purple-deep cursor-pointer`.
+    - **Tombol Aksi Toolbar:** `h-[42px] px-4 rounded-lg text-sm font-semibold` (jarak antar item filter `gap-2.5`, antar sisi kiri-kanan `gap-3`).
 - **Desain Field Isian Data: Mode View (Read-Only) vs Mode Edit (Editable) (Strict Rule)**:
   - **Judul/Label di Luar & di Atas**: Label field wajib diletakkan di luar dan di atas box (`text-xs font-medium text-slate-500 mb-1 block`). **Dilarang keras** meletakkan label di dalam kotak abu-abu pada mode view.
   - **Mode View (Read-Only)**: Kotak field menggunakan background abu-abu netral (`px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center`) dengan teks `text-sm font-medium text-black`.

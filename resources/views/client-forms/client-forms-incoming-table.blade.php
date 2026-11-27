@@ -66,7 +66,7 @@
     {{-- Main Table Card (Exact same design language as Data Klien & Data Konselor) --}}
     <div class="glass-card rounded-2xl overflow-hidden">
         <div class="overflow-x-auto">
-            <table class="w-full text-sm font-medium">
+            <table class="w-full text-[13px] font-medium">
                 <thead>
                     <tr class="bg-purple-deep/95 text-white font-semibold select-none border-b border-purple-900/30">
                         {{-- No. --}}

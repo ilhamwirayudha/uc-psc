@@ -1561,54 +1561,13 @@
     </div>
 
     {{-- ========================================================================= --}}
-    {{-- SUB-MODAL: KONFIRMASI BUANG PERUBAHAN MODE EDIT AKTIF                       --}}
+    {{-- SUB-MODAL: KONFIRMASI BUANG PERUBAHAN MODE EDIT AKTIF                     --}}
     {{-- ========================================================================= --}}
-    <div x-cloak x-show="discardModalOpen" class="fixed inset-0 z-[60] flex items-center justify-center p-4">
-        {{-- Backdrop (Tidak menutup modal saat luar diklik) --}}
-        <div x-show="discardModalOpen" 
-            x-transition:enter="ease-out duration-200" 
-            x-transition:enter-start="opacity-0" 
-            x-transition:enter-end="opacity-100" 
-            x-transition:leave="ease-in duration-150" 
-            x-transition:leave-start="opacity-100" 
-            x-transition:leave-end="opacity-0" 
-            class="fixed inset-0 bg-black/60 backdrop-blur-xs"></div>
-        
-        {{-- Dialog Container --}}
-        <div x-show="discardModalOpen" 
-            x-transition:enter="ease-out duration-200" 
-            x-transition:enter-start="opacity-0 scale-95" 
-            x-transition:enter-end="opacity-100 scale-100" 
-            x-transition:leave="ease-in duration-150" 
-            x-transition:leave-start="opacity-100 scale-100" 
-            x-transition:leave-end="opacity-0 scale-95" 
-            class="relative bg-white rounded-2xl shadow-[0_30px_70px_rgba(74,35,128,0.2)] max-w-md w-full p-7 z-10 space-y-5"
-            @click.stop>
-            
-            <div class="w-14 h-14 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-600 flex items-center justify-center mx-auto shadow-xs">
-                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/>
-                    <line x1="12" y1="9" x2="12" y2="13"/>
-                    <line x1="12" y1="17" x2="12.01" y2="17"/>
-                </svg>
-            </div>
-            
-            <div class="text-center space-y-2">
-                <h3 class="text-lg font-bold text-purple-deep">Perubahan Belum Disimpan</h3>
-                <p class="text-sm text-[#6B5B85] leading-relaxed">
-                    Anda telah mengubah data pada form ini. Jika keluar atau membatalkan sekarang, perubahan yang belum disimpan akan hilang.
-                </p>
-            </div>
-
-            <div class="flex items-center justify-center gap-3 pt-2">
-                <button type="button" @click="discardModalOpen = false" class="flex-1 px-5 py-3 rounded-lg text-sm font-semibold bg-white hover:bg-purple-50 text-purple-deep border border-[#D9C2F0] transition shadow-xs cursor-pointer">
-                    Batal
-                </button>
-                <button type="button" @click="confirmDiscardAction()" class="flex-1 px-5 py-3 rounded-lg text-sm font-semibold bg-red-500 hover:bg-red-600 text-white transition shadow-xs cursor-pointer">
-                    Ya, Tinggalkan
-                </button>
-            </div>
-        </div>
-    </div>
+    <x-ui.unsaved-changes-modal
+        show="discardModalOpen"
+        cancel="discardModalOpen = false"
+        confirm="confirmDiscardAction()"
+        z-index="z-[120]"
+    />
 </div>
 @endsection

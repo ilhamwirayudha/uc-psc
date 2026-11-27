@@ -576,7 +576,7 @@ class ProfileController extends Controller
             'Keamanan Akun'
         );
 
-        return redirect()->route('profile.edit', ['tab' => 'pengaturan'])->with('success', 'Kata sandi berhasil diperbarui.');
+        return redirect()->route('profile.edit', ['tab' => 'keamanan'])->with('success', 'Kata sandi berhasil diperbarui.');
     }
 
     /**
@@ -744,7 +744,7 @@ class ProfileController extends Controller
         );
 
         return redirect()
-            ->route('profile.edit', ['tab' => 'pengaturan'])
+            ->route('profile.edit', ['tab' => 'notifikasi'])
             ->with('success', 'Preferensi notifikasi email berhasil disimpan (' . count($activeLabels) . ' dari ' . count($categories) . ' kategori aktif).');
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\PublicMediaStorage;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
@@ -12,6 +13,7 @@ class Company extends Model
     use SoftDeletes;
     protected $fillable = [
         'name',
+        'avatar',
         'category',
         'email',
         'phone',
@@ -31,6 +33,11 @@ class Company extends Model
         return [
             'is_active' => 'boolean',
         ];
+    }
+
+    public function getAvatarUrlAttribute(): ?string
+    {
+        return PublicMediaStorage::url($this->avatar);
     }
 
     public function getCategoryLabelAttribute(): string

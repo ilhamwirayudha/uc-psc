@@ -10,13 +10,13 @@
     x-cloak
     class="space-y-6"
 >
-    {{-- Header & Filter Bar --}}
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <form method="GET" class="flex flex-wrap items-center gap-3 flex-1">
-            <div class="relative flex-1 min-w-[220px] max-w-md">
-                <svg class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+    {{-- Header & Filter Bar (Standar Global: h-[42px], sm:w-96, text-sm, glass-input) --}}
+    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <form method="GET" class="flex flex-wrap items-center gap-2.5 flex-1 min-w-0">
+            <div class="relative w-full sm:w-96">
+                <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
                 <input type="text" name="search" value="{{ request('search') }}" placeholder="Cari nama klien..."
-                    class="w-full h-[42px] pl-10 pr-4 rounded-lg text-sm font-medium text-black placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-purple-deep glass-input">
+                    class="w-full h-[42px] pl-10 pr-8 rounded-lg text-sm font-medium text-black placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-purple-deep glass-input">
             </div>
             <select name="kategori" class="h-[42px] px-3.5 rounded-lg text-sm font-medium text-black focus:outline-none focus:ring-2 focus:ring-purple-deep glass-input cursor-pointer">
                 <option value="">Semua Kategori</option>
@@ -53,7 +53,7 @@
     {{-- Table --}}
     <div class="glass-card rounded-2xl overflow-hidden">
         <div class="overflow-x-auto custom-scrollbar">
-            <table class="w-full text-sm font-medium">
+            <table class="w-full text-[13px] font-medium">
                 <thead>
                     <tr class="bg-purple-deep/95 text-white font-semibold select-none border-b border-purple-900/30">
                         <th class="px-6 py-3.5 text-left font-semibold text-white">ID</th>
@@ -184,7 +184,7 @@
                     @endphp
                     <tr class="table-row-clickable hover:bg-slate-100 active:bg-slate-200 transition-colors duration-150 group cursor-pointer" onclick="window.location='{{ $booking->kategori === 'psikotes' ? route('psychotest-bookings.show', $booking) : route('bookings.show', $booking) }}'">
                         {{-- ID Booking --}}
-                        <td class="px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">
+                        <td class="px-6 py-3.5 text-black text-[13px] font-medium whitespace-nowrap">
                             <span>#{{ $booking->id }}</span>
                             @if($booking->follow_up_of_booking_id)
                             <span class="text-[11px] text-slate-500 block font-medium mt-0.5">↳ dari #{{ $booking->follow_up_of_booking_id }}</span>
@@ -192,7 +192,7 @@
                         </td>
 
                         {{-- Klien --}}
-                        <td class="px-6 py-3.5 text-black text-xs font-medium" @click.stop>
+                        <td class="px-6 py-3.5 text-black text-[13px] font-medium" @click.stop>
                             @if($booking->client)
                             <button
                                 type="button"
@@ -219,22 +219,22 @@
                         </td>
 
                         {{-- Kategori --}}
-                        <td class="px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap cursor-pointer" @click.stop="openDetail({{ json_encode($bookingData) }})">
+                        <td class="px-6 py-3.5 text-black text-[13px] font-medium whitespace-nowrap cursor-pointer" @click.stop="openDetail({{ json_encode($bookingData) }})">
                             {{ ucfirst($booking->kategori) }}
                         </td>
 
                         {{-- Tanggal & Jam Dibuat --}}
-                        <td class="px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap cursor-pointer" @click.stop="openDetail({{ json_encode($bookingData) }})">
+                        <td class="px-6 py-3.5 text-black text-[13px] font-medium whitespace-nowrap cursor-pointer" @click.stop="openDetail({{ json_encode($bookingData) }})">
                             {{ $dibuatTabular }}
                         </td>
 
                         {{-- Jadwal & Jam Pelaksanaan --}}
-                        <td class="px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap cursor-pointer" @click.stop="openDetail({{ json_encode($bookingData) }})">
+                        <td class="px-6 py-3.5 text-black text-[13px] font-medium whitespace-nowrap cursor-pointer" @click.stop="openDetail({{ json_encode($bookingData) }})">
                             {{ $dijadwalkanTabular }}
                         </td>
 
                         {{-- Status --}}
-                        <td class="px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap cursor-pointer" @click.stop="openDetail({{ json_encode($bookingData) }})">
+                        <td class="px-6 py-3.5 text-black text-[13px] font-medium whitespace-nowrap cursor-pointer" @click.stop="openDetail({{ json_encode($bookingData) }})">
                             <div>{{ ucfirst(str_replace('_', ' ', $booking->status)) }}</div>
                             @if($booking->kategori === 'konseling' && $booking->is_realized)
                             <div class="text-[11px] text-slate-500 font-medium mt-0.5">
@@ -244,7 +244,7 @@
                         </td>
 
                         {{-- Psikolog / Staff --}}
-                        <td class="px-6 py-3.5 text-black text-xs font-medium cursor-pointer" @click.stop="openDetail({{ json_encode($bookingData) }})">
+                        <td class="px-6 py-3.5 text-black text-[13px] font-medium cursor-pointer" @click.stop="openDetail({{ json_encode($bookingData) }})">
                             @if($booking->kategori === 'konseling' && $booking->counselor)
                                 <div>{{ $booking->counselor->name }}</div>
                                 <div class="text-[11px] text-slate-500 font-medium">{{ $booking->counselor->specialization ?? 'Psikolog' }}</div>
@@ -814,16 +814,12 @@
     </div>
 
     {{-- Modal Konfirmasi Unsaved Changes --}}
-    <div x-show="unsavedModalOpen" x-cloak class="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
-        <div class="bg-white rounded-2xl shadow-[0_30px_70px_rgba(74,35,128,0.2)] max-w-md w-full p-6 space-y-4">
-            <h3 class="text-lg font-bold text-purple-deep">Perubahan Belum Disimpan</h3>
-            <p class="text-sm text-slate-600">Anda memiliki perubahan data booking yang belum disimpan. Tetap tinggalkan form edit ini?</p>
-            <div class="flex items-center justify-end gap-2 pt-2">
-                <button type="button" @click="unsavedModalOpen = false" class="px-4 py-2 rounded-lg bg-white hover:bg-purple-50 text-purple-deep font-semibold border border-[#D9C2F0] text-sm cursor-pointer">Kembali Edit</button>
-                <button type="button" @click="discardEditChanges()" class="px-5 py-2 rounded-lg bg-red-500 hover:bg-red-600 text-white font-semibold text-sm shadow-xs cursor-pointer">Ya, Tinggalkan</button>
-            </div>
-        </div>
-    </div>
+    <x-ui.unsaved-changes-modal
+        show="unsavedModalOpen"
+        cancel="unsavedModalOpen = false"
+        confirm="discardEditChanges()"
+        z-index="z-[120]"
+    />
 
 </div>
 

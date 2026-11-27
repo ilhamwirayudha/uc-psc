@@ -168,22 +168,26 @@
          }
      }">
 
-    {{-- Toolbar Pencarian, Filter Audit, & Ekspor CSV/PDF --}}
-    <div class="flex flex-wrap items-center justify-between gap-2.5 shrink-0">
-        <div class="flex flex-wrap items-center gap-2">
-            <div class="relative w-full sm:w-64">
+    {{-- Toolbar Pencarian, Filter Audit, & Ekspor CSV/PDF (Tinggi Seragam 42px, text-sm, glass-input) --}}
+    <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-3 shrink-0">
+        <div class="flex flex-wrap items-center gap-2.5 flex-1 min-w-0">
+            <div class="relative w-full sm:w-96">
                 <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
                 </svg>
                 <input type="text"
                        x-model="search"
                        placeholder="Cari user, aktivitas, alasan, IP..."
-                       class="w-full pl-9 pr-3.5 py-2 rounded-lg bg-white border border-[#EDE1FA] shadow-xs text-xs font-medium text-black placeholder:text-slate-400 focus:ring-2 focus:ring-purple-deep focus:outline-none">
+                       class="w-full h-[42px] pl-10 pr-8 glass-input rounded-lg text-sm font-medium text-black placeholder:text-slate-400 focus:ring-2 focus:ring-purple-deep focus:outline-none">
+                <button type="button" x-show="search.trim() !== ''" x-cloak @click="search = ''"
+                        class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-red-500 transition cursor-pointer" title="Hapus pencarian">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
             </div>
 
             <select x-model="category"
                     aria-label="Filter Kategori"
-                    class="w-full sm:w-40 px-3 py-2 rounded-lg bg-white border border-[#EDE1FA] shadow-xs text-xs font-medium text-black focus:ring-2 focus:ring-purple-deep focus:outline-none">
+                    class="h-[42px] px-3.5 glass-input rounded-lg text-sm font-medium text-black focus:ring-2 focus:ring-purple-deep focus:outline-none cursor-pointer">
                 <option value="">Semua Kategori</option>
                 @foreach($categoryLabels as $catKey => $catLabel)
                     <option value="{{ $catKey }}">{{ $catLabel }}</option>
@@ -192,7 +196,7 @@
 
             <select x-model="actor"
                     aria-label="Filter User"
-                    class="w-full sm:w-44 px-3 py-2 rounded-lg bg-white border border-[#EDE1FA] shadow-xs text-xs font-medium text-black focus:ring-2 focus:ring-purple-deep focus:outline-none">
+                    class="h-[42px] px-3.5 glass-input rounded-lg text-sm font-medium text-black focus:ring-2 focus:ring-purple-deep focus:outline-none cursor-pointer">
                 <option value="">Semua User</option>
                 <option value="client">Klien (Formulir Publik)</option>
                 <option value="guest">Tamu / Non-Login</option>
@@ -203,7 +207,7 @@
 
             <select x-model="role"
                     aria-label="Filter Peran"
-                    class="w-full sm:w-36 px-3 py-2 rounded-lg bg-white border border-[#EDE1FA] shadow-xs text-xs font-medium text-black focus:ring-2 focus:ring-purple-deep focus:outline-none">
+                    class="h-[42px] px-3.5 glass-input rounded-lg text-sm font-medium text-black focus:ring-2 focus:ring-purple-deep focus:outline-none cursor-pointer">
                 <option value="">Semua Peran</option>
                 @foreach($roleLabels as $rk => $rl)
                     <option value="{{ $rk }}">{{ $rl }}</option>
@@ -215,35 +219,35 @@
                        x-model="dateFrom"
                        aria-label="Dari Tanggal"
                        title="Dari Tanggal"
-                       class="px-2.5 py-2 rounded-lg bg-white border border-[#EDE1FA] shadow-xs text-xs font-medium text-black focus:ring-2 focus:ring-purple-deep focus:outline-none">
-                <span class="text-xs font-medium text-slate-400">–</span>
+                       class="h-[42px] px-3 glass-input rounded-lg text-sm font-medium text-black focus:ring-2 focus:ring-purple-deep focus:outline-none">
+                <span class="text-sm font-medium text-slate-400">–</span>
                 <input type="date"
                        x-model="dateTo"
                        aria-label="Sampai Tanggal"
                        title="Sampai Tanggal"
-                       class="px-2.5 py-2 rounded-lg bg-white border border-[#EDE1FA] shadow-xs text-xs font-medium text-black focus:ring-2 focus:ring-purple-deep focus:outline-none">
+                       class="h-[42px] px-3 glass-input rounded-lg text-sm font-medium text-black focus:ring-2 focus:ring-purple-deep focus:outline-none">
             </div>
 
             <button type="button"
                     x-show="hasActiveFilters()"
                     x-cloak
                     @click="resetFilters()"
-                    class="px-3 py-2 rounded-lg bg-white hover:bg-purple-50 text-purple-deep text-xs font-semibold border border-[#D9C2F0] shadow-xs transition cursor-pointer">
+                    class="h-[42px] px-4 rounded-lg bg-white hover:bg-purple-50 text-purple-deep text-sm font-semibold border border-[#D9C2F0] shadow-xs transition cursor-pointer whitespace-nowrap">
                 Reset
             </button>
         </div>
 
-        <div class="flex items-center gap-2 shrink-0">
+        <div class="flex items-center gap-2.5 shrink-0">
             <a :href="buildExportUrl(exportCsvBase)"
-               class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white hover:bg-purple-50 text-black hover:text-purple-deep text-xs font-semibold border border-[#D9C2F0] shadow-xs transition cursor-pointer">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+               class="h-[42px] px-4 inline-flex items-center justify-center gap-1.5 rounded-lg bg-white hover:bg-purple-50 text-black hover:text-purple-deep text-sm font-semibold border border-[#D9C2F0] shadow-xs transition cursor-pointer whitespace-nowrap">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
                 <span>Export CSV</span>
             </a>
             <a :href="buildExportUrl(exportPdfBase)"
                target="_blank"
                rel="noopener"
-               class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-purple-deep hover:bg-purple-deep/90 text-white text-xs font-semibold shadow-xs transition cursor-pointer">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+               class="h-[42px] px-4 inline-flex items-center justify-center gap-1.5 rounded-lg bg-purple-deep hover:bg-purple-deep/90 text-white text-sm font-semibold shadow-xs transition cursor-pointer whitespace-nowrap">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
                 <span>Export PDF</span>
             </a>
         </div>
@@ -252,7 +256,7 @@
     {{-- Tabel Log Aktivitas (1-Head: Ungu -> Putih, Pure Text Cells, 3-Mode Sort, Viewport-Locked) --}}
     <div class="bg-white rounded-2xl border border-[#EDE1FA] shadow-xs overflow-hidden flex flex-col lg:flex-1 lg:min-h-0">
         <div class="overflow-auto custom-scrollbar flex-1 min-h-0">
-            <table class="w-full text-xs font-medium">
+            <table class="w-full text-[13px] font-medium">
                 <thead class="sticky top-0 z-10 bg-white">
                     <tr class="bg-purple-deep/95 text-white select-none">
                         <th class="px-4 py-3.5 text-left whitespace-nowrap font-semibold">No.</th>
@@ -308,7 +312,7 @@
                 <tbody class="divide-y divide-[#F3EAFB] bg-white">
                     <template x-if="filteredRows.length === 0">
                         <tr>
-                            <td colspan="8" class="px-4 py-12 text-center text-slate-400 text-xs font-medium bg-white">
+                            <td colspan="8" class="px-4 py-12 text-center text-slate-400 text-[13px] font-medium bg-white">
                                 Tidak ada catatan log aktivitas yang sesuai dengan filter.
                             </td>
                         </tr>
@@ -318,14 +322,14 @@
                             :class="highlightedId === row.id ? 'ucpsc-log-row-highlight' : 'hover:bg-slate-100 active:bg-slate-200'"
                             class="table-row-clickable transition-colors duration-150 cursor-pointer"
                             @click="openDetail(row)">
-                            <td class="px-4 py-3.5 text-black text-xs font-medium whitespace-nowrap" x-text="idx + 1"></td>
-                            <td class="px-4 py-3.5 text-black text-xs font-medium whitespace-nowrap" x-text="row.time_table"></td>
-                            <td class="px-4 py-3.5 text-black text-xs font-medium whitespace-nowrap" x-text="row.actor_name"></td>
-                            <td class="px-4 py-3.5 text-black text-xs font-medium whitespace-nowrap" x-text="row.actor_role"></td>
-                            <td class="px-4 py-3.5 text-black text-xs font-medium whitespace-nowrap" x-text="row.category_label"></td>
-                            <td class="px-4 py-3.5 text-black text-xs font-medium whitespace-nowrap" x-text="row.title"></td>
-                            <td class="px-4 py-3.5 text-black text-xs font-medium max-w-md truncate" :title="row.description" x-text="row.description"></td>
-                            <td class="px-4 py-3.5 text-black text-xs font-medium whitespace-nowrap" x-text="row.ip_address || '-'"></td>
+                            <td class="px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap" x-text="idx + 1"></td>
+                            <td class="px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap" x-text="row.time_table"></td>
+                            <td class="px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap" x-text="row.actor_name"></td>
+                            <td class="px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap" x-text="row.actor_role"></td>
+                            <td class="px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap" x-text="row.category_label"></td>
+                            <td class="px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap" x-text="row.title"></td>
+                            <td class="px-4 py-3.5 text-black text-[13px] font-medium max-w-md truncate" :title="row.description" x-text="row.description"></td>
+                            <td class="px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap" x-text="row.ip_address || '-'"></td>
                         </tr>
                     </template>
                 </tbody>

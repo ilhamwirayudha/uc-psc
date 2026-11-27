@@ -40,12 +40,34 @@
         }
     },
 
+    isClientModalDirty() {
+        const form = this.$el.querySelector('form');
+        if (!form) return false;
+        const fields = form.querySelectorAll('input, textarea, select');
+        for (const el of fields) {
+            if (el.disabled || el.type === 'hidden' || el.name === '_token' || el.name === '_method') continue;
+            if (el.type === 'checkbox' || el.type === 'radio') {
+                if (el.checked !== el.defaultChecked) return true;
+            } else if ((el.value || '').trim() !== (el.defaultValue || '').trim()) {
+                return true;
+            }
+        }
+        return false;
+    },
+
     requestClose() {
+        if (this.isClientModalDirty()) {
+            this.confirmDiscardModalOpen = true;
+            return;
+        }
         this.clientModalOpen = false;
     },
 
     forceClose() {
+        this.confirmDiscardModalOpen = false;
         this.clientModalOpen = false;
+        const form = this.$el.querySelector('form');
+        if (form) form.reset();
     }
 }"
 @open-client-modal.window="openModal($event.detail?.jenis, $event.detail?.form_type)"
@@ -344,4 +366,11 @@ aria-labelledby="client-modal-title" role="dialog" aria-modal="true" x-cloak>
             </div>
         </div>
     </div>
+
+    <x-ui.unsaved-changes-modal
+        show="confirmDiscardModalOpen"
+        cancel="confirmDiscardModalOpen = false"
+        confirm="forceClose()"
+        z-index="z-[130]"
+    />
 </div>

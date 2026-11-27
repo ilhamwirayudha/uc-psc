@@ -476,31 +476,31 @@
         }
     }
 }">
-    {{-- Header --}}
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-5">
-        <form @submit.prevent="fetchResults()" method="GET" class="flex flex-wrap items-center gap-3 flex-1 max-w-2xl">
-            <div class="relative flex-1 min-w-[220px] max-w-md">
-                <svg class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+    {{-- Header (Toolbar Standar Global: h-[42px], sm:w-96, text-sm, glass-input) --}}
+    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 mb-5">
+        <form @submit.prevent="fetchResults()" method="GET" class="flex flex-wrap items-center gap-2.5 flex-1 min-w-0">
+            <div class="relative w-full sm:w-96">
+                <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
                 <input type="text"
                     name="search"
                     x-model="search"
                     @input="onSearch()"
                     @keydown.enter.prevent="fetchResults()"
                     placeholder="Cari nama, spesialisasi, SIPP, STR..."
-                    class="w-full h-[42px] pl-10 pr-10 rounded-lg glass-input text-sm font-medium text-black placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-purple-deep">
+                    class="w-full h-[42px] pl-10 pr-8 rounded-lg glass-input text-sm font-medium text-black placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-purple-deep">
 
                 {{-- Clear button saat ada teks --}}
                 <button type="button"
                     x-show="search.length > 0 && !loading"
                     @click="clearSearch()"
                     x-cloak
-                    class="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-red-500 transition p-0.5 rounded-md cursor-pointer"
+                    class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-red-500 transition p-0.5 rounded-md cursor-pointer"
                     title="Hapus pencarian">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
                 </button>
 
                 {{-- Loading spinner saat pencarian --}}
-                <div x-show="loading" x-cloak class="absolute right-3.5 top-1/2 -translate-y-1/2 text-purple-deep flex items-center justify-center">
+                <div x-show="loading" x-cloak class="absolute right-3 top-1/2 -translate-y-1/2 text-purple-deep flex items-center justify-center">
                     <svg class="animate-spin" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>
                 </div>
             </div>
@@ -577,7 +577,7 @@
         {{-- Table Card --}}
         <div class="glass-card rounded-xl overflow-hidden">
             <div class="overflow-x-auto">
-                <table class="w-full text-sm font-medium">
+                <table class="w-full text-[13px] font-medium">
                     <thead>
                         <tr class="bg-purple-deep/95 text-white font-semibold select-none border-b border-purple-900/30">
                             {{-- No. Column with Numeric Sort --}}
@@ -780,7 +780,7 @@
                             </td>
 
                             {{-- Kontak --}}
-                            <td class="text-left align-middle px-5 py-3.5 text-sm text-black font-medium">
+                            <td class="text-left align-middle px-5 py-3.5 text-[13px] text-black font-medium">
                                 <div class="space-y-1">
                                     <p class="font-medium text-black flex items-center gap-2">
                                         <svg class="text-gray-400 shrink-0" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
@@ -794,7 +794,7 @@
                             </td>
 
                             {{-- Spesialisasi --}}
-                            <td class="text-left align-middle px-5 py-3.5 text-sm font-medium">
+                            <td class="text-left align-middle px-5 py-3.5 text-[13px] font-medium">
                                 <span class="{{ $counselor->specialization ? 'text-black font-medium' : 'text-gray-400 font-medium' }}">{{ $counselor->specialization ?: '-' }}</span>
                             </td>
 
@@ -861,10 +861,10 @@
                             </td>
 
                             {{-- Tanggal & Waktu Terdaftar --}}
-                            <td class="text-center align-middle px-4 py-3.5 text-black whitespace-nowrap text-xs font-medium">
+                            <td class="text-center align-middle px-4 py-3.5 text-black whitespace-nowrap text-[13px] font-medium">
                                 {{ $counselor->created_at ? $counselor->created_at->format('d/m/Y') : '-' }}
                             </td>
-                            <td class="text-center align-middle px-4 py-3.5 text-black whitespace-nowrap text-xs font-medium">
+                            <td class="text-center align-middle px-4 py-3.5 text-black whitespace-nowrap text-[13px] font-medium">
                                 {{ $counselor->created_at ? $counselor->created_at->format('H:i') : '-' }}
                             </td>
                         </tr>
@@ -1190,47 +1190,14 @@
     </div>
 
     {{-- ========================================================================= --}}
-    {{-- SUB-MODAL: KONFIRMASI BUANG PERUBAHAN FORM CREATE                          --}}
+    {{-- SUB-MODAL: KONFIRMASI BUANG PERUBAHAN FORM CREATE                         --}}
     {{-- ========================================================================= --}}
-    <div x-cloak x-show="createDiscardModalOpen" class="fixed inset-0 z-[60] flex items-center justify-center p-4">
-        <div x-show="createDiscardModalOpen" 
-            x-transition:enter="ease-out duration-200" 
-            x-transition:enter-start="opacity-0" 
-            x-transition:enter-end="opacity-100" 
-            class="fixed inset-0 bg-black/60 backdrop-blur-xs"></div>
-        
-        <div x-show="createDiscardModalOpen" 
-            x-transition:enter="ease-out duration-200" 
-            x-transition:enter-start="opacity-0 scale-95" 
-            x-transition:enter-end="opacity-100 scale-100" 
-            class="relative bg-white rounded-2xl shadow-[0_30px_70px_rgba(74,35,128,0.2)] max-w-md w-full p-7 z-10 space-y-5"
-            @click.stop>
-            
-            <div class="w-14 h-14 rounded-xl bg-red-100 text-red-600 flex items-center justify-center mx-auto shadow-xs">
-                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <circle cx="12" cy="12" r="10"></circle>
-                    <line x1="12" y1="8" x2="12" y2="12"></line>
-                    <line x1="12" y1="16" x2="12.01" y2="16"></line>
-                </svg>
-            </div>
-            
-            <div class="text-center space-y-2">
-                <h3 class="text-lg font-bold text-purple-deep">Batalkan Tambah Psikolog?</h3>
-                <p class="text-sm text-[#6B5B85] leading-relaxed">
-                    Data isian yang telah Anda masukkan belum disimpan dan akan hilang jika Anda keluar.
-                </p>
-            </div>
-
-            <div class="flex items-center justify-center gap-3 pt-2">
-                <button type="button" @click="createDiscardModalOpen = false" class="flex-1 px-5 py-3 rounded-lg text-sm font-semibold text-purple-deep bg-white hover:bg-purple-50 border border-[#D9C2F0] shadow-xs transition cursor-pointer">
-                    Lanjut Mengisi
-                </button>
-                <button type="button" @click="closeCreateModal(true)" class="flex-1 px-5 py-3 rounded-lg text-sm font-semibold bg-red-500 text-white hover:bg-red-600 transition shadow-xs cursor-pointer">
-                    Buang Isian
-                </button>
-            </div>
-        </div>
-    </div>
+    <x-ui.unsaved-changes-modal
+        show="createDiscardModalOpen"
+        cancel="createDiscardModalOpen = false"
+        confirm="closeCreateModal(true)"
+        z-index="z-[120]"
+    />
 
     {{-- ========================================================================= --}}
     {{-- MODAL POP-UP DETAIL & EDIT DATA KONSELOR                                   --}}
@@ -1668,47 +1635,14 @@
     </div>
 
     {{-- ========================================================================= --}}
-    {{-- SUB-MODAL: KONFIRMASI BUANG PERUBAHAN FORM EDIT                            --}}
+    {{-- SUB-MODAL: KONFIRMASI BUANG PERUBAHAN FORM EDIT                           --}}
     {{-- ========================================================================= --}}
-    <div x-cloak x-show="editDiscardModalOpen" class="fixed inset-0 z-[60] flex items-center justify-center p-4">
-        <div x-show="editDiscardModalOpen" 
-            x-transition:enter="ease-out duration-200" 
-            x-transition:enter-start="opacity-0" 
-            x-transition:enter-end="opacity-100" 
-            class="fixed inset-0 bg-black/60 backdrop-blur-xs"></div>
-        
-        <div x-show="editDiscardModalOpen" 
-            x-transition:enter="ease-out duration-200" 
-            x-transition:enter-start="opacity-0 scale-95" 
-            x-transition:enter-end="opacity-100 scale-100" 
-            class="relative bg-white rounded-2xl shadow-[0_30px_70px_rgba(74,35,128,0.2)] max-w-md w-full p-7 z-10 space-y-5"
-            @click.stop>
-            
-            <div class="w-14 h-14 rounded-xl bg-red-100 text-red-600 flex items-center justify-center mx-auto shadow-xs">
-                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <circle cx="12" cy="12" r="10"></circle>
-                    <line x1="12" y1="8" x2="12" y2="12"></line>
-                    <line x1="12" y1="16" x2="12.01" y2="16"></line>
-                </svg>
-            </div>
-            
-            <div class="text-center space-y-2">
-                <h3 class="text-lg font-bold text-purple-deep">Batalkan Perubahan?</h3>
-                <p class="text-sm text-[#6B5B85] leading-relaxed">
-                    Perubahan data psikolog yang telah Anda masukkan belum disimpan dan akan hilang jika Anda keluar.
-                </p>
-            </div>
-
-            <div class="flex items-center justify-center gap-3 pt-2">
-                <button type="button" @click="editDiscardModalOpen = false" class="flex-1 px-5 py-3 rounded-lg text-sm font-semibold text-purple-deep bg-white hover:bg-purple-50 border border-[#D9C2F0] shadow-xs transition cursor-pointer">
-                    Lanjut Mengedit
-                </button>
-                <button type="button" @click="cancelEditing(true)" class="flex-1 px-5 py-3 rounded-lg text-sm font-semibold bg-red-500 text-white hover:bg-red-600 transition shadow-xs cursor-pointer">
-                    Buang Perubahan
-                </button>
-            </div>
-        </div>
-    </div>
+    <x-ui.unsaved-changes-modal
+        show="editDiscardModalOpen"
+        cancel="editDiscardModalOpen = false"
+        confirm="cancelEditing(true)"
+        z-index="z-[120]"
+    />
 
     {{-- ========================================================================= --}}
     {{-- SUB-MODAL: KONFIRMASI HAPUS DATA KONSELOR                                  --}}

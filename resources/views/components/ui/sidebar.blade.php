@@ -6,7 +6,7 @@
         sidebarTransitionReady ? 'transition-[transform,width] duration-150 ease-out' : 'max-lg:transition-transform max-lg:duration-200 max-lg:ease-out'
     ]"
     style="contain: layout style;"
-    class="fixed inset-y-0 left-0 max-lg:rounded-r-2xl lg:top-3 lg:bottom-3 lg:left-3 lg:rounded-2xl z-40 w-64 glass-sidebar text-white select-none flex flex-col justify-between max-lg:overflow-hidden lg:overflow-visible will-change-transform"
+    class="fixed inset-y-0 left-0 max-lg:rounded-r-2xl lg:top-3 lg:bottom-3 lg:left-3 lg:rounded-2xl z-40 w-64 glass-sidebar text-white select-none flex flex-col justify-between overflow-hidden will-change-transform"
 >
     <div class="flex-1 flex flex-col min-h-0">
         {{-- Floating Dock Header (Centered Logo) --}}
@@ -42,24 +42,8 @@
             </button>
         </div>
 
-        {{-- Logo Divider with Frosted Glass Circle Collapse Button (Varian 1) --}}
-        <div class="relative flex-shrink-0">
-            <div class="w-full h-px bg-white/15"></div>
-            <button
-                type="button"
-                @click="toggleSidebarCollapse()"
-                :title="sidebarCollapsed ? 'Perluas Sidebar' : 'Lipat Sidebar'"
-                aria-label="Toggle Sidebar"
-                class="hidden lg:flex items-center justify-center absolute right-0 top-1/2 -translate-y-1/2 translate-x-1/2 z-50 w-7 h-7 rounded-full bg-white/95 text-purple-deep hover:text-orange border border-white ring-4 ring-purple-200/40 shadow-[0_6px_18px_rgba(74,35,128,0.16)] hover:bg-white hover:scale-105 transition-[transform,colors] duration-150 cursor-pointer"
-            >
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"
-                     class="transition-transform duration-150"
-                     :class="sidebarCollapsed ? 'rotate-180' : ''">
-                    <polyline points="11 17 6 12 11 7"/>
-                    <polyline points="18 17 13 12 18 7"/>
-                </svg>
-            </button>
-        </div>
+        {{-- Logo Divider --}}
+        <div class="w-full h-px bg-white/15 flex-shrink-0"></div>
 
         {{-- Navigation --}}
         <nav class="px-3 py-3.5 overflow-y-auto custom-scrollbar flex-1"
@@ -289,7 +273,32 @@
             ? 'Administrator'
             : (auth()->user()->isPsikolog() ? 'Psikolog' : 'Staff');
     @endphp
-    <div class="p-3 flex-shrink-0">
+    <div class="px-3 pb-3 pt-1.5 flex-shrink-0 space-y-2"
+         :class="sidebarCollapsed ? 'lg:px-2.5' : ''">
+        {{-- Tombol Baris Penuh Sejajar Menu (Desktop — Ikon + "Lipat Sidebar") --}}
+        <button
+            type="button"
+            @click="toggleSidebarCollapse()"
+            :title="sidebarCollapsed ? 'Perluas Sidebar' : 'Lipat Sidebar'"
+            aria-label="Toggle Sidebar"
+            class="hidden lg:flex w-full items-center gap-3 px-3.5 py-2.5 rounded-xl border border-transparent text-white/75 hover:text-white hover:bg-white/10 hover:border-white/15 text-[14px] font-medium transition-colors duration-150 cursor-pointer"
+            :class="sidebarCollapsed ? 'lg:justify-center lg:px-0 lg:w-11 lg:h-11 lg:mx-auto' : ''"
+        >
+            <span class="flex-shrink-0 flex items-center justify-center">
+                <svg x-show="!sidebarCollapsed" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="3" width="18" height="18" rx="2"/>
+                    <line x1="9" y1="3" x2="9" y2="21"/>
+                    <path d="m16 15-3-3 3-3"/>
+                </svg>
+                <svg x-show="sidebarCollapsed" x-cloak width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="3" width="18" height="18" rx="2"/>
+                    <line x1="9" y1="3" x2="9" y2="21"/>
+                    <path d="m14 9 3 3-3 3"/>
+                </svg>
+            </span>
+            <span class="truncate" :class="sidebarCollapsed ? 'lg:hidden' : ''">Lipat Sidebar</span>
+        </button>
+
         <a
             href="{{ route('profile.edit') }}"
             @click="sidebarOpen = false"

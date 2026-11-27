@@ -1,5 +1,7 @@
 <div x-data="{
     bookingModalOpen: false,
+    unsavedBookingModalOpen: false,
+    bookingInitialSnapshot: null,
     serviceType: '{{ old('kategori', request('kategori', 'konseling')) }}',
     lockCategory: null,
     jenis: '{{ old('jenis', 'individu') }}',
@@ -181,6 +183,65 @@
         } else {
             this.showClientSelector = false;
         }
+
+        this.unsavedBookingModalOpen = false;
+        this.$nextTick(() => {
+            this.bookingInitialSnapshot = this.getBookingFormState();
+        });
+    },
+
+    getBookingFormState() {
+        const form = this.$refs.bookingForm;
+        const domFields = {};
+        if (form) {
+            form.querySelectorAll('input, select, textarea').forEach((el, idx) => {
+                if (el.type === 'hidden' || el.name === '_token' || el.name === '_method') return;
+                const key = (el.name || ('f_' + idx)) + '#' + idx;
+                domFields[key] = (el.type === 'checkbox' || el.type === 'radio') ? el.checked : (el.value || '');
+            });
+        }
+        return JSON.stringify({
+            clientId: this.clientId || '',
+            serviceType: this.serviceType || '',
+            jenis: this.jenis || '',
+            counselingJenis: this.counselingJenis || '',
+            counselingMetode: this.counselingMetode || '',
+            counselingKlien: this.counselingKlien || '',
+            counselingKategori: this.counselingKategori || '',
+            sessionType: this.sessionType || '',
+            companyId: this.companyId || '',
+            picName: this.picName || '',
+            requiresOutgoingLetter: !!this.requiresOutgoingLetter,
+            isKilat: !!this.isKilat,
+            psikotesTier: this.psikotesTier || '',
+            psikotesPackageKey: this.psikotesPackageKey || '',
+            participants: this.participants || [''],
+            domFields,
+        });
+    },
+
+    isBookingFormDirty() {
+        if (!this.bookingModalOpen || !this.bookingInitialSnapshot) return false;
+        return this.getBookingFormState() !== this.bookingInitialSnapshot;
+    },
+
+    requestCloseBookingModal() {
+        if (this.isBookingFormDirty()) {
+            this.unsavedBookingModalOpen = true;
+            return;
+        }
+        this.bookingModalOpen = false;
+        this.bookingInitialSnapshot = null;
+    },
+
+    confirmDiscardBookingModal() {
+        this.unsavedBookingModalOpen = false;
+        this.bookingModalOpen = false;
+        this.bookingInitialSnapshot = null;
+        if (this.$refs.bookingForm) {
+            this.$refs.bookingForm.reset();
+        }
+        this.clearClient();
     },
 
     get filteredClients() {
@@ -288,7 +349,7 @@
     }
 }"
 @open-booking-modal.window="openModal($event.detail)"
-@keydown.escape.window="bookingModalOpen = false"
+@keydown.escape.window="if (unsavedBookingModalOpen) { unsavedBookingModalOpen = false; } else if (bookingModalOpen) { requestCloseBookingModal(); }"
 class="relative z-[100]"
 aria-labelledby="modal-booking-title" role="dialog" aria-modal="true" x-cloak>
 
@@ -304,7 +365,7 @@ aria-labelledby="modal-booking-title" role="dialog" aria-modal="true" x-cloak>
 
     {{-- Dialog Wrapper --}}
     <div x-show="bookingModalOpen" class="fixed inset-0 z-10 overflow-y-auto">
-        <div class="min-h-full flex items-center justify-center p-3 sm:p-6 lg:p-8 text-left">
+        <div class="min-h-full flex items-center justify-center p-3 sm:p-5 text-left">
             <div x-show="bookingModalOpen"
                  x-transition:enter="ease-out duration-150"
                  x-transition:enter-start="opacity-0 scale-95"
@@ -312,7 +373,7 @@ aria-labelledby="modal-booking-title" role="dialog" aria-modal="true" x-cloak>
                  x-transition:leave="ease-in duration-100"
                  x-transition:leave-start="opacity-100 scale-100"
                  x-transition:leave-end="opacity-0 scale-95"
-                 class="relative glass-modal rounded-2xl w-full max-w-5xl max-h-[92vh] flex flex-col overflow-hidden">
+                 class="relative glass-modal rounded-2xl w-full max-w-6xl max-h-[94vh] lg:max-h-[calc(90vh/0.765)] flex flex-col overflow-hidden">
 
                 {{-- Modal Header (Skala Desain & Komponen Persis Seperti Modal Formulir) --}}
                 <div class="px-7 py-5 bg-purple-deep/95 text-white flex items-center justify-between shrink-0">
@@ -325,7 +386,7 @@ aria-labelledby="modal-booking-title" role="dialog" aria-modal="true" x-cloak>
 
                     <div class="flex items-center gap-2.5 sm:gap-3 shrink-0">
                         {{-- Tombol Tutup (X) Bulat Semi-Transparan Persis Seperti Modal Formulir --}}
-                        <button type="button" @click="bookingModalOpen = false" 
+                        <button type="button" @click="requestCloseBookingModal()" 
                                 class="w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center transition cursor-pointer shrink-0 text-xl font-bold"
                                 title="Tutup">
                             &times;
@@ -355,7 +416,7 @@ aria-labelledby="modal-booking-title" role="dialog" aria-modal="true" x-cloak>
                     </div>
                     @endif
 
-                    <form action="{{ route('bookings.store') }}" method="POST" id="form-booking-modal" class="space-y-6">
+                    <form x-ref="bookingForm" action="{{ route('bookings.store') }}" method="POST" id="form-booking-modal" class="space-y-6">
                         @csrf
                         <input type="hidden" name="from_modal" value="1">
                         <input type="hidden" name="kategori" :value="serviceType">
@@ -984,7 +1045,7 @@ aria-labelledby="modal-booking-title" role="dialog" aria-modal="true" x-cloak>
                         {{-- MODAL FOOTER (TOMBOL AKSI KELUAR & SUBMIT)                --}}
                         {{-- ========================================================= --}}
                         <div class="flex items-center justify-end gap-3 pt-4 border-t border-[#EDE1FA]">
-                            <button type="button" @click="bookingModalOpen = false" 
+                            <button type="button" @click="requestCloseBookingModal()" 
                                     class="px-5 py-2.5 rounded-lg bg-white hover:bg-purple-50 text-purple-deep font-semibold border border-[#D9C2F0] text-sm shadow-xs transition cursor-pointer">
                                 Batal
                             </button>
@@ -999,4 +1060,11 @@ aria-labelledby="modal-booking-title" role="dialog" aria-modal="true" x-cloak>
             </div>
         </div>
     </div>
+
+    <x-ui.unsaved-changes-modal
+        show="unsavedBookingModalOpen"
+        cancel="unsavedBookingModalOpen = false"
+        confirm="confirmDiscardBookingModal()"
+        z-index="z-[130]"
+    />
 </div>

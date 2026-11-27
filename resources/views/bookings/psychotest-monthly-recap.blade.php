@@ -11,8 +11,8 @@
 @endphp
 
 <div class="space-y-6">
-    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <form method="GET" action="{{ route('psychotest-bookings.monthly-recap') }}" class="flex flex-wrap items-center gap-3">
+    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <form method="GET" action="{{ route('psychotest-bookings.monthly-recap') }}" class="flex flex-wrap items-center gap-2.5">
             <div>
                 <input type="month" name="month" value="{{ $month }}" class="h-[42px] px-3.5 rounded-lg glass-input text-sm font-medium text-black focus:outline-none focus:ring-2 focus:ring-purple-deep">
             </div>
@@ -28,7 +28,7 @@
             </button>
         </form>
 
-        <div class="flex flex-wrap items-center gap-3">
+        <div class="flex flex-wrap items-center gap-2.5">
             <a href="{{ route('psychotest-bookings.monthly-recap.export', array_filter(['month' => $month, 'scheme' => $scheme])) }}"
                class="h-[42px] px-4 rounded-lg bg-purple-deep hover:bg-purple-deep/90 text-white text-sm font-semibold shadow-xs transition inline-flex items-center justify-center gap-2 whitespace-nowrap">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
@@ -68,7 +68,7 @@
             <span class="text-xs text-white/80 font-medium">{{ $recapBookings->count() }} Booking</span>
         </div>
         <div class="overflow-x-auto custom-scrollbar">
-            <table class="w-full text-sm font-medium">
+            <table class="w-full text-[13px] font-medium">
                 <thead>
                     <tr class="bg-slate-100 text-slate-700 font-semibold select-none border-b border-slate-200">
                         <th class="px-6 py-3.5 text-left font-semibold">Tanggal</th>
@@ -94,12 +94,12 @@
                             $billableCand = max(0, $totalCand - $absentCand);
                         @endphp
                         <tr class="table-row-clickable hover:bg-slate-100 active:bg-slate-200 transition-colors duration-150 cursor-pointer">
-                            <td class="p-0"><a href="{{ $detailUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $b->tanggal_dijadwalkan ? $b->tanggal_dijadwalkan->format('d/m/Y') : '-' }}</a></td>
-                            <td class="p-0"><a href="{{ $detailUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $b->kategori === 'psikotes' ? 'Psikotes' : 'Konseling' }}</a></td>
-                            <td class="p-0"><a href="{{ $detailUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $b->billing_scheme }}</a></td>
-                            <td class="p-0"><a href="{{ $detailUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $b->company?->name ?? ($b->kategori === 'konseling' ? 'Internal UC / HCM' : ($b->client?->name ?? '-')) }}</a></td>
+                            <td class="p-0"><a href="{{ $detailUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-[13px] font-medium whitespace-nowrap">{{ $b->tanggal_dijadwalkan ? $b->tanggal_dijadwalkan->format('d/m/Y') : '-' }}</a></td>
+                            <td class="p-0"><a href="{{ $detailUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-[13px] font-medium whitespace-nowrap">{{ $b->kategori === 'psikotes' ? 'Psikotes' : 'Konseling' }}</a></td>
+                            <td class="p-0"><a href="{{ $detailUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-[13px] font-medium whitespace-nowrap">{{ $b->billing_scheme }}</a></td>
+                            <td class="p-0"><a href="{{ $detailUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-[13px] font-medium whitespace-nowrap">{{ $b->company?->name ?? ($b->kategori === 'konseling' ? 'Internal UC / HCM' : ($b->client?->name ?? '-')) }}</a></td>
                             <td class="p-0">
-                                <a href="{{ $detailUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-xs font-medium">
+                                <a href="{{ $detailUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-[13px] font-medium">
                                     @if($b->kategori === 'psikotes' && $b->candidates->isNotEmpty())
                                         <div class="space-y-0.5">
                                             @foreach($b->candidates as $cand)
@@ -111,9 +111,9 @@
                                     @endif
                                 </a>
                             </td>
-                            <td class="p-0"><a href="{{ $detailUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $b->pic_name ?? '-' }}</a></td>
+                            <td class="p-0"><a href="{{ $detailUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-[13px] font-medium whitespace-nowrap">{{ $b->pic_name ?? '-' }}</a></td>
                             <td class="p-0">
-                                <a href="{{ $detailUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">
+                                <a href="{{ $detailUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-[13px] font-medium whitespace-nowrap">
                                     @if($b->kategori === 'psikotes')
                                         {{ $b->service_package_name ?: '-' }} ({{ $billableCand }}/{{ $totalCand }} hadir{{ $absentCand > 0 ? ', ' . $absentCand . ' absen' : '' }})
                                     @else
@@ -121,10 +121,10 @@
                                     @endif
                                 </a>
                             </td>
-                            <td class="p-0"><a href="{{ $detailUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">Rp {{ number_format((float) ($b->price ?? 0), 0, ',', '.') }}</a></td>
-                            <td class="p-0"><a href="{{ $detailUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $b->final_price ? 'Rp ' . number_format((float) $b->final_price, 0, ',', '.') : '-' }}</a></td>
+                            <td class="p-0"><a href="{{ $detailUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-[13px] font-medium whitespace-nowrap">Rp {{ number_format((float) ($b->price ?? 0), 0, ',', '.') }}</a></td>
+                            <td class="p-0"><a href="{{ $detailUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-[13px] font-medium whitespace-nowrap">{{ $b->final_price ? 'Rp ' . number_format((float) $b->final_price, 0, ',', '.') : '-' }}</a></td>
                             <td class="p-0">
-                                <a href="{{ $detailUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">
+                                <a href="{{ $detailUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-[13px] font-medium whitespace-nowrap">
                                     {{ $b->billing_scheme === '-' ? 'Gratis / Deal Khusus' : match($b->payment_workflow_status) {
                                         'lunas' => 'Lunas',
                                         'lunas_overtime' => 'Lunas (Overtime)',
@@ -137,7 +137,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="10" class="px-6 py-10 text-center text-slate-400 text-xs font-medium">Tidak ada order berkode I atau R pada periode ini.</td>
+                            <td colspan="10" class="px-6 py-10 text-center text-slate-400 text-[13px] font-medium">Tidak ada order berkode I atau R pada periode ini.</td>
                         </tr>
                     @endforelse
                 </tbody>

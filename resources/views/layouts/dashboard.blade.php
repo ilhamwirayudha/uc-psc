@@ -78,15 +78,8 @@
                  sidebarTransitionReady ? 'transition-[margin] duration-150 ease-out' : ''
              ]"
              class="flex-1 flex flex-col min-w-0 @hasSection('lock_viewport') lg:h-full lg:min-h-0 @endif">
-            {{-- Sticky Editorial Header (Zero-Layout-Shift, GPU-Composited Opacity Fade) --}}
-            <header x-data="{ scrolled: false }"
-                    x-init="scrolled = window.scrollY > 4"
-                    @scroll.window="scrolled = window.scrollY > 4"
-                    class="sticky top-0 z-30 flex items-center justify-between gap-4 px-6 max-lg:h-16 max-lg:glass-topbar lg:pt-4 lg:pb-3">
-                {{-- Lapisan Frosted Backdrop (Fade Halus via Opacity Tanpa Lompatan Padding/Blur) --}}
-                <div aria-hidden="true"
-                     :class="scrolled ? 'opacity-100' : 'opacity-0'"
-                     class="pointer-events-none absolute inset-0 -z-10 max-lg:hidden bg-[#F3EBF9]/82 backdrop-blur-md shadow-[0_6px_20px_rgba(74,35,128,0.05)] transition-opacity duration-300 ease-out"></div>
+            {{-- Static Page Header (Tetap di Atas Halaman, Tidak Ikut Scroll) --}}
+            <header class="relative z-30 flex items-center justify-between gap-4 px-6 lg:px-7 max-lg:h-16 max-lg:glass-topbar lg:pt-5 lg:pb-4">
                 <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
                     {{-- Mobile Hamburger (Only on mobile < lg) --}}
                     <button 
@@ -343,27 +336,27 @@
                          x-transition:leave="transition ease-in duration-100"
                          x-transition:leave-start="opacity-100 translate-y-0 scale-100"
                          x-transition:leave-end="opacity-0 translate-y-1 scale-95"
-                         class="absolute right-0 mt-2 w-80 sm:w-[360px] bg-white rounded-xl shadow-[0_20px_50px_rgba(74,35,128,0.16)] border border-[#EDE1FA] overflow-hidden z-50">
-                        <div class="px-4 py-2.5 bg-white border-b border-slate-100 flex items-center justify-between gap-2">
-                            <div class="flex items-center gap-1.5">
-                                <h3 class="text-xs font-semibold text-black">Notifikasi</h3>
+                         class="absolute right-0 mt-2 w-96 sm:w-[440px] max-w-[calc(100vw-2rem)] bg-white rounded-xl shadow-[0_20px_50px_rgba(74,35,128,0.16)] border border-[#EDE1FA] overflow-hidden z-50">
+                        <div class="px-5 py-3.5 bg-white border-b border-slate-100 flex items-center justify-between gap-2.5">
+                            <div class="flex items-center gap-2">
+                                <h3 class="text-sm font-semibold text-black">Notifikasi</h3>
                                 <span x-show="unreadCount > 0" x-cloak
                                       x-text="unreadCount + ' baru'"
-                                      class="px-1.5 py-0.5 rounded-md bg-orange/15 text-orange text-[10px] font-semibold leading-none"></span>
+                                      class="px-2 py-0.5 rounded-md bg-orange/15 text-orange text-xs font-semibold leading-none"></span>
                             </div>
-                            <div class="flex items-center gap-2.5">
+                            <div class="flex items-center gap-3">
                                 <button type="button"
                                         @click="toggleSound()"
                                         :title="soundMuted ? 'Aktifkan suara notifikasi' : 'Matikan suara notifikasi'"
                                         :aria-label="soundMuted ? 'Aktifkan suara notifikasi' : 'Matikan suara notifikasi'"
-                                        class="p-1 rounded-md hover:bg-slate-100 transition cursor-pointer"
+                                        class="p-1.5 rounded-lg hover:bg-slate-100 transition cursor-pointer"
                                         :class="soundMuted ? 'text-slate-400' : 'text-purple-deep'">
-                                    <svg x-show="!soundMuted" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <svg x-show="!soundMuted" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                         <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
                                         <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
                                         <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
                                     </svg>
-                                    <svg x-show="soundMuted" x-cloak width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <svg x-show="soundMuted" x-cloak width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                         <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
                                         <line x1="23" y1="9" x2="17" y2="15"/>
                                         <line x1="17" y1="9" x2="23" y2="15"/>
@@ -372,21 +365,21 @@
                                 <button type="button"
                                         x-show="unreadCount > 0" x-cloak
                                         @click="markAllRead()"
-                                        class="text-[11px] font-medium text-purple-deep hover:underline cursor-pointer">
+                                        class="text-xs font-medium text-purple-deep hover:underline cursor-pointer">
                                     Tandai dibaca
                                 </button>
                             </div>
                         </div>
 
-                        <div class="max-h-80 overflow-y-auto custom-scrollbar divide-y divide-slate-200/70">
+                        <div class="max-h-[420px] overflow-y-auto custom-scrollbar divide-y divide-slate-200/70">
                             <template x-if="loading">
-                                <div class="px-4 py-6 text-center text-xs font-medium text-slate-400">
+                                <div class="px-5 py-8 text-center text-sm font-medium text-slate-400">
                                     Memuat notifikasi...
                                 </div>
                             </template>
 
                             <template x-if="!loading && items.length === 0">
-                                <div class="px-4 py-6 text-center text-xs font-medium text-slate-400">
+                                <div class="px-5 py-8 text-center text-sm font-medium text-slate-400">
                                     Belum ada notifikasi masuk.
                                 </div>
                             </template>
@@ -394,32 +387,32 @@
                             <template x-for="item in items" :key="item.id">
                                 <button type="button"
                                         @click="openItem(item)"
-                                        class="w-full text-left px-4 py-3 transition flex items-start gap-2.5 cursor-pointer"
+                                        class="w-full text-left px-5 py-3.5 transition flex items-start gap-3 cursor-pointer"
                                         :class="item.is_read ? 'bg-slate-100 hover:bg-slate-200/70' : 'bg-white hover:bg-slate-50'">
-                                    <span class="mt-1.5 w-2 h-2 rounded-full shrink-0"
+                                    <span class="mt-1.5 w-2.5 h-2.5 rounded-full shrink-0"
                                           :class="item.is_read ? 'bg-slate-300' : 'bg-orange'"></span>
                                     <div class="min-w-0 flex-1">
-                                        <div class="flex items-center justify-between gap-2">
-                                            <p class="text-xs font-medium truncate"
-                                               :class="item.is_read ? 'text-slate-600' : 'text-black'"
+                                        <div class="flex items-center justify-between gap-2.5">
+                                            <p class="text-sm font-medium truncate"
+                                               :class="item.is_read ? 'text-slate-700' : 'text-black'"
                                                x-text="item.headline"></p>
-                                            <span class="text-[10px] font-medium whitespace-nowrap shrink-0"
-                                                  :class="item.is_read ? 'text-slate-400' : 'text-orange'"
+                                            <span class="text-xs font-medium whitespace-nowrap shrink-0"
+                                                  :class="item.is_read ? 'text-slate-500' : 'text-orange'"
                                                   x-text="item.badge_label"></span>
                                         </div>
-                                        <p class="text-[11px] font-medium mt-0.5 leading-snug line-clamp-2"
-                                           :class="item.is_read ? 'text-slate-500' : 'text-slate-700'"
+                                        <p class="text-[13px] font-medium mt-1 leading-relaxed line-clamp-2"
+                                           :class="item.is_read ? 'text-slate-600' : 'text-slate-700'"
                                            x-text="item.description"></p>
-                                        <p class="text-[10px] font-medium text-slate-400 mt-1"
+                                        <p class="text-xs font-medium text-slate-500 mt-1.5"
                                            x-text="item.created_at_formatted + ' · ' + item.created_at_human"></p>
                                     </div>
                                 </button>
                             </template>
                         </div>
 
-                        <div class="px-4 py-2 border-t border-slate-100 text-center bg-white">
+                        <div class="px-5 py-3 border-t border-slate-100 text-center bg-white">
                             <a href="{{ auth()->user()->isAdmin() ? route('activity-logs.index') : route('profile.edit', ['tab' => 'log-aktivitas']) }}"
-                               class="text-xs font-medium text-purple-deep hover:underline">
+                               class="text-[13px] font-medium text-purple-deep hover:underline">
                                 Lihat semua log aktivitas &rarr;
                             </a>
                         </div>
@@ -431,8 +424,9 @@
                     @if(auth()->check())
                     @php
                         $topbarIsProfilePage = request()->routeIs('profile.*');
+                        $topbarRequestedTab = request('tab') === 'pengaturan' ? 'keamanan' : request('tab');
                         $topbarCurrentProfileTab = $topbarIsProfilePage
-                            ? (in_array(request('tab'), ['profil', 'log-aktivitas', 'pengaturan'], true) ? request('tab') : 'profil')
+                            ? (in_array($topbarRequestedTab, ['profil', 'log-aktivitas', 'keamanan', 'notifikasi'], true) ? $topbarRequestedTab : 'profil')
                             : '';
                     @endphp
                     <div class="relative shrink-0"
@@ -521,6 +515,22 @@
                                 </a>
 
                                 <a
+                                    href="{{ route('profile.edit', ['tab' => 'notifikasi']) }}"
+                                    @click="selectProfileTab($event, 'notifikasi')"
+                                    :class="isProfilePage && activeProfileTab === 'notifikasi'
+                                        ? 'bg-purple-50 text-purple-deep'
+                                        : 'text-black hover:bg-slate-50 hover:text-purple-deep'"
+                                    class="flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs sm:text-sm font-medium transition cursor-pointer"
+                                    role="menuitem"
+                                >
+                                    <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+                                        <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+                                    </svg>
+                                    <span>Notifikasi &amp; Integrasi</span>
+                                </a>
+
+                                <a
                                     href="{{ route('profile.edit', ['tab' => 'log-aktivitas']) }}"
                                     @click="selectProfileTab($event, 'log-aktivitas')"
                                     :class="isProfilePage && activeProfileTab === 'log-aktivitas'
@@ -537,19 +547,18 @@
                                 </a>
 
                                 <a
-                                    href="{{ route('profile.edit', ['tab' => 'pengaturan']) }}"
-                                    @click="selectProfileTab($event, 'pengaturan')"
-                                    :class="isProfilePage && activeProfileTab === 'pengaturan'
+                                    href="{{ route('profile.edit', ['tab' => 'keamanan']) }}"
+                                    @click="selectProfileTab($event, 'keamanan')"
+                                    :class="isProfilePage && activeProfileTab === 'keamanan'
                                         ? 'bg-purple-50 text-purple-deep'
                                         : 'text-black hover:bg-slate-50 hover:text-purple-deep'"
                                     class="flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs sm:text-sm font-medium transition cursor-pointer"
                                     role="menuitem"
                                 >
                                     <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                        <circle cx="12" cy="12" r="3"></circle>
-                                        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+                                        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
                                     </svg>
-                                    <span>Pengaturan</span>
+                                    <span>Keamanan</span>
                                 </a>
                             </div>
 
@@ -575,21 +584,21 @@
             </header>
 
             {{-- ========================================================================= --}}
-            {{-- TOAST NOTIFIKASI SUKSES / GAGAL (POJOK KANAN BAWAH, COMPACT)              --}}
+            {{-- TOAST NOTIFIKASI SUKSES / GAGAL (POJOK KANAN ATAS DI BAWAH HEADER)        --}}
             {{-- ========================================================================= --}}
             @if(session('success') || session('error') || $errors->any())
-            <div class="fixed bottom-4 right-4 sm:bottom-5 sm:right-5 z-[120] flex flex-col items-end gap-2.5 max-w-[calc(100vw-2rem)] sm:max-w-md pointer-events-none">
+            <div class="fixed top-[72px] right-4 sm:right-6 lg:top-[84px] lg:right-7 z-[120] flex flex-col items-end gap-2.5 max-w-[calc(100vw-2rem)] sm:max-w-md pointer-events-none">
                 @if(session('success'))
                 <div x-data="{ show: true }"
                     x-init="setTimeout(() => show = false, 3500)"
                     x-show="show"
                     x-cloak
                     x-transition:enter="transition ease-out duration-300 transform"
-                    x-transition:enter-start="opacity-0 translate-y-3"
+                    x-transition:enter-start="opacity-0 -translate-y-2"
                     x-transition:enter-end="opacity-100 translate-y-0"
                     x-transition:leave="transition ease-in duration-200 transform"
                     x-transition:leave-start="opacity-100 translate-y-0"
-                    x-transition:leave-end="opacity-0 translate-y-3"
+                    x-transition:leave-end="opacity-0 -translate-y-2"
                     class="pointer-events-auto w-auto bg-emerald-600/95 backdrop-blur-md text-white rounded-xl px-4 py-3 shadow-lg shadow-emerald-600/20 flex items-center gap-3">
                     <div class="w-7 h-7 rounded-lg bg-white/20 text-white flex items-center justify-center shrink-0">
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
@@ -611,11 +620,11 @@
                     x-show="show"
                     x-cloak
                     x-transition:enter="transition ease-out duration-300 transform"
-                    x-transition:enter-start="opacity-0 translate-y-3"
+                    x-transition:enter-start="opacity-0 -translate-y-2"
                     x-transition:enter-end="opacity-100 translate-y-0"
                     x-transition:leave="transition ease-in duration-200 transform"
                     x-transition:leave-start="opacity-100 translate-y-0"
-                    x-transition:leave-end="opacity-0 translate-y-3"
+                    x-transition:leave-end="opacity-0 -translate-y-2"
                     class="pointer-events-auto w-auto bg-rose-600/95 backdrop-blur-md text-white rounded-xl px-4 py-3 shadow-lg shadow-rose-600/20 flex items-center gap-3">
                     <div class="w-7 h-7 rounded-lg bg-white/20 text-white flex items-center justify-center shrink-0">
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
@@ -649,14 +658,14 @@
                     }
                 }"
                 @ucpsc-toast.window="add($event.detail)"
-                class="fixed bottom-4 right-4 sm:bottom-5 sm:right-5 z-[125] flex flex-col items-end gap-2.5 max-w-[calc(100vw-2rem)] sm:max-w-md pointer-events-none">
+                class="fixed top-[72px] right-4 sm:right-6 lg:top-[84px] lg:right-7 z-[125] flex flex-col items-end gap-2.5 max-w-[calc(100vw-2rem)] sm:max-w-md pointer-events-none">
                 <template x-for="t in toasts" :key="t.id">
                     <div x-transition:enter="transition ease-out duration-300 transform"
-                         x-transition:enter-start="opacity-0 translate-y-3"
+                         x-transition:enter-start="opacity-0 -translate-y-2"
                          x-transition:enter-end="opacity-100 translate-y-0"
                          x-transition:leave="transition ease-in duration-200 transform"
                          x-transition:leave-start="opacity-100 translate-y-0"
-                         x-transition:leave-end="opacity-0 translate-y-3"
+                         x-transition:leave-end="opacity-0 -translate-y-2"
                          :class="t.type === 'error'
                              ? 'bg-rose-600/95 shadow-rose-600/20'
                              : 'bg-emerald-600/95 shadow-emerald-600/20'"
@@ -769,67 +778,15 @@
         </div>
     </div>
 
-    {{-- ===== MODAL KONFIRMASI TINGGALKAN HALAMAN (CRISP ELEVATED MODAL) ===== --}}
-    <div x-show="showUnsavedModal" x-cloak class="fixed inset-0 z-50 overflow-y-auto" aria-labelledby="modal-unsaved-title" role="dialog" aria-modal="true">
-        {{-- Backdrop --}}
-        <div x-show="showUnsavedModal" 
-            x-transition:enter="ease-out duration-150"
-            x-transition:enter-start="opacity-0"
-            x-transition:enter-end="opacity-100"
-            x-transition:leave="ease-in duration-100"
-            x-transition:leave-start="opacity-100"
-            x-transition:leave-end="opacity-0"
-            class="fixed inset-0 bg-[#1F0E38]/55 transition-opacity"></div>
-
-        <div class="flex min-h-full items-center justify-center p-4 text-center">
-            <div x-show="showUnsavedModal"
-                x-transition:enter="ease-out duration-150"
-                x-transition:enter-start="opacity-0 translate-y-2 sm:translate-y-0 sm:scale-95"
-                x-transition:enter-end="opacity-100 translate-y-0 sm:scale-100"
-                x-transition:leave="ease-in duration-100"
-                x-transition:leave-start="opacity-100 translate-y-0 sm:scale-100"
-                x-transition:leave-end="opacity-0 translate-y-2 sm:translate-y-0 sm:scale-95"
-                class="relative transform overflow-hidden rounded-2xl bg-white/95 text-center shadow-[0_30px_70px_rgba(74,35,128,0.2)] transition-all sm:my-8 sm:w-full sm:max-w-md p-7 sm:p-9">
-                
-                {{-- Centered Top Icon Badge --}}
-                <div class="mx-auto w-14 h-14 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-600 flex items-center justify-center mb-5 shadow-xs relative z-10">
-                    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/>
-                        <line x1="12" y1="9" x2="12" y2="13"/>
-                        <line x1="12" y1="17" x2="12.01" y2="17"/>
-                    </svg>
-                </div>
-
-                {{-- Title & Description --}}
-                <h3 class="text-xl font-extrabold text-purple-deep tracking-tight mb-2 relative z-10" id="modal-unsaved-title">
-                    Tinggalkan Halaman?
-                </h3>
-                <p class="text-xs sm:text-sm text-[#6B5B85] leading-relaxed max-w-xs mx-auto mb-7 relative z-10">
-                    Data formulir yang telah Anda isi belum disimpan. Jika Anda keluar sekarang, draf pengisian akan hilang.
-                </p>
-
-                {{-- Symmetrical Action Buttons (Grid 2 Equal Columns) --}}
-                <div class="grid grid-cols-2 gap-3.5 pt-1 relative z-10">
-                    <button 
-                        type="button" 
-                        @click="showUnsavedModal = false"
-                        class="w-full py-3 rounded-lg text-xs sm:text-sm font-semibold text-purple-deep bg-white hover:bg-purple-50 border border-[#D9C2F0] shadow-xs transition-all duration-200 cursor-pointer flex items-center justify-center"
-                    >
-                        Batal
-                    </button>
-                    
-                    <button 
-                        type="button"
-                        @click="proceedUnsaved()" 
-                        class="w-full py-3 bg-red-500 hover:bg-red-600 text-white rounded-lg text-xs sm:text-sm font-semibold transition-all duration-200 shadow-xs cursor-pointer flex items-center justify-center relative overflow-hidden"
-                    >
-                        <span class="relative z-10">Ya, Tinggalkan</span>
-                    </button>
-                </div>
-
-            </div>
-        </div>
-    </div>
+    {{-- ===== MODAL KONFIRMASI PERUBAHAN BELUM DISIMPAN (GLOBAL GUARD) ===== --}}
+    <x-ui.unsaved-changes-modal
+        show="showUnsavedModal"
+        cancel="showUnsavedModal = false"
+        confirm="proceedUnsaved()"
+        title-id="modal-unsaved-title"
+        z-index="z-[130]"
+        :teleport="false"
+    />
 
     {{-- ===== MODAL BUAT BOOKING (GLOBAL) ===== --}}
     <x-booking-modal />

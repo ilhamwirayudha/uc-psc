@@ -248,4 +248,87 @@ class ColorConsistencyGuardTest extends TestCase
 
         $this->assertSame([], $violations, "Pelanggaran standar desain dropdown <select> terdeteksi:\n- " . implode("\n- ", $violations));
     }
+
+    public function test_page_toolbars_tables_and_form_inputs_have_consistent_dimensions(): void
+    {
+        $violations = [];
+
+        $toolbarPages = [
+            'bookings/booking-counseling-list.blade.php',
+            'bookings/booking-psychotest-list.blade.php',
+            'bookings/booking-all-overview.blade.php',
+            'bookings/psychotest-monthly-recap.blade.php',
+            'clients/client-list-table.blade.php',
+            'companies/company-list-table.blade.php',
+            'client-forms/incoming-form-log.blade.php',
+            'counselors/counselor-directory-table.blade.php',
+            'staff-management/staff-directory-table.blade.php',
+            'activity-logs/index.blade.php',
+        ];
+
+        foreach ($toolbarPages as $relative) {
+            $content = file_get_contents(resource_path('views/' . $relative));
+            $this->assertNotFalse($content, "Gagal membaca {$relative}");
+
+            // 1. Cek search input utama di toolbar (yang memakai glass-input & placeholder Cari)
+            if (preg_match_all('/<input\b[^>]*placeholder="Cari[^"]*"[^>]*>/is', $content, $matches, PREG_OFFSET_CAPTURE)) {
+                foreach ($matches[0] as [$tag, $offset]) {
+                    if (! str_contains($tag, 'glass-input')) {
+                        continue;
+                    }
+                    $line = substr_count(substr($content, 0, $offset), "\n") + 1;
+                    foreach (['h-[42px]', 'rounded-lg', 'text-sm'] as $req) {
+                        if (! str_contains($tag, $req)) {
+                            $violations[] = "{$relative}:{$line} — Input pencarian toolbar wajib memiliki `{$req}`.";
+                        }
+                    }
+                    $before = substr($content, max(0, $offset - 450), min(450, $offset));
+                    if (! str_contains($before, 'sm:w-96')) {
+                        $violations[] = "{$relative}:{$line} — Container kotak pencarian toolbar wajib memakai lebar seragam `sm:w-96`.";
+                    }
+                }
+            }
+
+            // 2. Cek dropdown filter toolbar (<select> yang memakai glass-input)
+            if (preg_match_all('/<select\b[^>]*glass-input[^>]*>/is', $content, $matches, PREG_OFFSET_CAPTURE)) {
+                foreach ($matches[0] as [$tag, $offset]) {
+                    $line = substr_count(substr($content, 0, $offset), "\n") + 1;
+                    foreach (['h-[42px]', 'rounded-lg', 'text-sm'] as $req) {
+                        if (! str_contains($tag, $req)) {
+                            $violations[] = "{$relative}:{$line} — Dropdown filter toolbar wajib memiliki `{$req}`.";
+                        }
+                    }
+                }
+            }
+
+            // 3. Cek seluruh tabel utama di halaman daftar memakai text-[13px] font-medium agar header & isi seragam (kecuali Dashboard yang tetap text-xs)
+            if (preg_match_all('/<table\b[^>]*class="([^"]+)"[^>]*>/i', $content, $matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE)) {
+                foreach ($matches as $m) {
+                    $cls = $m[1][0];
+                    $line = substr_count(substr($content, 0, $m[0][1]), "\n") + 1;
+                    if (! str_contains($cls, 'text-[13px]')) {
+                        $violations[] = "{$relative}:{$line} — Tabel daftar non-dashboard wajib memakai `text-[13px] font-medium` agar ukuran teks tabel seragam lintas halaman.";
+                    }
+                }
+            }
+        }
+
+        // 4. Pastikan tidak ada rounded-3xl pada seluruh view internal & tidak ada input/select/textarea rounded-xl di detail klien
+        foreach ($this->getInternalBladeFiles() as $relative) {
+            $content = file_get_contents(resource_path('views/' . $relative));
+            if ($content === false) {
+                continue;
+            }
+            if (preg_match('/\brounded-3xl\b/', $content)) {
+                $violations[] = "{$relative} — Dilarang menggunakan `rounded-3xl` (gunakan skala Modern Crisp: rounded-2xl / rounded-xl / rounded-lg).";
+            }
+        }
+
+        $profileDetail = file_get_contents(resource_path('views/clients/client-profile-detail.blade.php'));
+        if ($profileDetail !== false && preg_match('/<(input|select|textarea)\b[^>]*\brounded-xl\b/i', $profileDetail)) {
+            $violations[] = 'clients/client-profile-detail.blade.php — Input/select/textarea wajib memakai `rounded-lg` (bukan `rounded-xl`).';
+        }
+
+        $this->assertSame([], $violations, "Pelanggaran konsistensi ukuran komponen terdeteksi:\n- " . implode("\n- ", $violations));
+    }
 }

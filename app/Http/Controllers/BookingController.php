@@ -182,20 +182,103 @@ class BookingController extends Controller
                   ->select('bookings.*');
         } elseif ($cSort === 'tipe') {
             $query->join('clients', 'bookings.client_id', '=', 'clients.id')
-                  ->orderBy('clients.counseling_type', $cDir)
+                  ->orderByRaw("COALESCE(NULLIF(bookings.service_package_name, ''), clients.counseling_type, 'zzzz') {$cDir}")
+                  ->orderBy('bookings.id', 'desc')
                   ->select('bookings.*');
-        } else {
-            // Default: tanggal
+        } elseif ($cSort === 'status') {
+            $query->orderBy('bookings.status', $cDir)
+                  ->orderBy('bookings.id', 'desc');
+        } elseif ($cSort === 'pembayaran') {
+            $query->orderByRaw("COALESCE(bookings.payment_workflow_status, 'zzzz') {$cDir}")
+                  ->orderBy('bookings.id', 'desc');
+        } elseif ($cSort === 'tanggal') {
             $query->orderByRaw('COALESCE(bookings.tanggal_dijadwalkan, bookings.tanggal_booking_dibuat, bookings.created_at) ' . $cDir)
                   ->orderBy('bookings.id', $cDir);
+        } else {
+            // Default: tanggal terbaru
+            $query->orderByRaw('COALESCE(bookings.tanggal_dijadwalkan, bookings.tanggal_booking_dibuat, bookings.created_at) desc')
+                  ->orderBy('bookings.id', 'desc');
         }
 
         $counselingBookings = $query->get();
-        $pendingBiographyCount = auth()->user()->isAdmin()
+
+        $user = auth()->user();
+        $isAdmin = $user->isAdmin();
+        $isAdminOrStaff = $isAdmin || $user->isStaff();
+        $pendingBiographyCount = $isAdmin
             ? Booking::where('kategori', 'pending')->where('status', '!=', 'batal')->count()
             : 0;
 
-        return view('bookings.booking-counseling-list', compact('counselingBookings', 'cSort', 'cDir', 'pendingBiographyCount'));
+        // Daftar Formulir Konseling yang belum dibuatkan booking (khusus Admin & Staf)
+        $unbookedCounselingForms = collect();
+        if ($isAdminOrStaff) {
+            $unbookedCounselingForms = ClientForm::with('client:id,name')
+                ->whereHas('client')
+                ->whereIn('form_type', ['dewasa', 'anak', 'pra_nikah', 'pernikahan'])
+                ->where(fn ($q) => $q->where('booking_status', 'belum_dibooking')->orWhereNull('booking_id'))
+                ->orderByDesc('created_at')
+                ->orderByDesc('id')
+                ->get([
+                    'id', 'ticket_number', 'client_id', 'form_type', 'client_name', 'service_preference', 'created_at',
+                ]);
+        }
+        $unbookedCounselingCount = $unbookedCounselingForms->count();
+
+        $statusLabels = [
+            'data_masuk' => 'Data Masuk',
+            'waiting_list' => 'Waiting List',
+            'menunggu_konfirmasi' => 'Menunggu Konfirmasi',
+            'terjadwal_gocal' => 'Terjadwal (GCal)',
+            'reminder_h1' => 'Reminder H-1',
+            'perlu_bayar_overtime' => 'Perlu Bayar Overtime',
+            'perlu_sesi_lanjutan' => 'Perlu Sesi Lanjutan',
+            'selesai' => 'Selesai',
+            'batal' => 'Dibatalkan',
+        ];
+
+        $monthStart = now()->startOfMonth()->startOfDay();
+        $monthEnd = now()->endOfMonth()->endOfDay();
+
+        $kpiStats = [
+            'total' => $counselingBookings->count(),
+            'belum_dibooking' => $unbookedCounselingCount,
+            'sedang_berjalan' => $counselingBookings->filter(fn (Booking $b) => !in_array($b->status, ['selesai', 'batal'], true))->count(),
+            'belum_lunas' => $counselingBookings->filter(function (Booking $b) {
+                if ($b->status === 'batal') {
+                    return false;
+                }
+                if (in_array($b->billing_scheme, ['I', 'R', '-'], true)) {
+                    return false;
+                }
+                $isBasePaid = in_array($b->payment_workflow_status, ['lunas', 'lunas_overtime'], true);
+                $isOtUnpaid = (bool) $b->is_overtime && $b->overtime_payment_status !== 'lunas';
+
+                return !$isBasePaid || $isOtUnpaid;
+            })->count(),
+            'bulan_ini' => $counselingBookings->filter(function (Booking $b) use ($monthStart, $monthEnd) {
+                $dt = $b->tanggal_dijadwalkan ?? $b->created_at;
+
+                return $dt && $dt->between($monthStart, $monthEnd);
+            })->count(),
+            'selesai' => $counselingBookings->where('status', 'selesai')->count(),
+        ];
+
+        $counselorFilterOptions = $counselingBookings
+            ->filter(fn (Booking $b) => $b->counselor !== null)
+            ->mapWithKeys(fn (Booking $b) => [$b->counselor->id => $b->counselor->name])
+            ->sort()
+            ->all();
+
+        return view('bookings.booking-counseling-list', compact(
+            'counselingBookings',
+            'unbookedCounselingForms',
+            'cSort',
+            'cDir',
+            'pendingBiographyCount',
+            'statusLabels',
+            'kpiStats',
+            'counselorFilterOptions'
+        ));
     }
 
     /**
@@ -203,24 +286,66 @@ class BookingController extends Controller
      */
     public function psychotest(Request $request)
     {
+        $user = auth()->user();
+        $isAdmin = $user->isAdmin();
+        $isAdminOrStaff = $isAdmin || $user->isStaff();
+        $counselorId = (int) ($user->counselor_id ?? 0);
+
         $query = $this->buildScopedBookingQuery($request, 'psikotes', [
             'company:id,name',
             'client:id,name,pic_name,notes',
-            'candidates:id,booking_id,assigned_psikolog_id,is_kilat,kilat_sent_at,step_kirim_at,attendance_status',
+            'candidates:id,booking_id,candidate_name,assigned_psikolog_id,is_kilat,kilat_sent_at,step_psikotes_at,step_skoring_at,step_draft_hpp_at,step_editing_at,step_approval_at,step_cetak_at,step_kirim_at,attendance_status,client_deadline_date,psychologist_deadline_date',
             'candidates.assignedPsikolog:id,name',
-            'assignees:id,booking_id,counselor_id,role_type',
+            'assignees:id,booking_id,user_id,counselor_id,role_type',
             'assignees.counselor:id,name',
         ]);
+
+        // Filter Skema Invoice (khusus Admin/Staf)
+        $billingFilter = $request->input('billing_scheme');
+        if ($isAdminOrStaff && in_array($billingFilter, ['v', 'I', 'R', '-'], true)) {
+            if ($billingFilter === 'v') {
+                $query->where(fn ($q) => $q->where('bookings.billing_scheme', 'v')->orWhereNull('bookings.billing_scheme'));
+            } else {
+                $query->where('bookings.billing_scheme', $billingFilter);
+            }
+        } else {
+            $billingFilter = null;
+        }
+
+        // Filter Status Bayar (khusus Admin/Staf)
+        $paymentFilter = $request->input('payment');
+        if ($isAdminOrStaff && in_array($paymentFilter, ['belum', 'lunas', 'rekap'], true)) {
+            if ($paymentFilter === 'lunas') {
+                $query->where(fn ($q) => $q
+                    ->whereIn('bookings.payment_workflow_status', ['lunas', 'lunas_overtime'])
+                    ->orWhere('bookings.billing_scheme', '-'));
+            } elseif ($paymentFilter === 'rekap') {
+                $query->whereIn('bookings.billing_scheme', ['I', 'R']);
+            } else {
+                $query->where(fn ($q) => $q->whereNull('bookings.billing_scheme')->orWhere('bookings.billing_scheme', 'v'))
+                    ->where(fn ($q) => $q->whereNull('bookings.payment_workflow_status')->orWhereNotIn('bookings.payment_workflow_status', ['lunas', 'lunas_overtime']));
+            }
+        } else {
+            $paymentFilter = null;
+        }
 
         $pSort = $request->input('p_sort');
         $pDir = strtolower($request->input('p_dir', 'desc')) === 'asc' ? 'asc' : 'desc';
 
         if ($pSort === 'id') {
-            $query->orderBy('id', $pDir);
+            $query->orderBy('bookings.id', $pDir);
         } elseif ($pSort === 'klien') {
-            $query->join('clients', 'bookings.client_id', '=', 'clients.id')
-                  ->orderBy('clients.name', $pDir)
+            $query->leftJoin('companies', 'bookings.company_id', '=', 'companies.id')
+                  ->leftJoin('clients', 'bookings.client_id', '=', 'clients.id')
+                  ->orderByRaw("COALESCE(companies.name, clients.name, '') {$pDir}")
+                  ->orderBy('bookings.id', 'desc')
                   ->select('bookings.*');
+        } elseif ($pSort === 'skema') {
+            $query->orderByRaw("COALESCE(bookings.billing_scheme, 'v') {$pDir}")
+                  ->orderBy('bookings.id', 'desc');
+        } elseif ($pSort === 'bayar') {
+            $query->orderByRaw("CASE WHEN bookings.billing_scheme = '-' OR bookings.payment_workflow_status IN ('lunas', 'lunas_overtime') THEN 2 WHEN bookings.billing_scheme IN ('I', 'R') THEN 1 ELSE 0 END {$pDir}")
+                  ->orderBy('bookings.id', 'desc');
         } else {
             // Default: tanggal
             $query->orderByRaw('COALESCE(bookings.tanggal_dijadwalkan, bookings.tanggal_booking_dibuat, bookings.created_at) ' . $pDir)
@@ -228,33 +353,106 @@ class BookingController extends Controller
         }
 
         $psikotesBookings = $query->get();
+        $activePsychotestBookings = $psikotesBookings->filter(fn ($b) => $b->status !== 'selesai' && $b->status !== 'batal')->values();
+        $completedPsychotestBookings = $psikotesBookings->filter(fn ($b) => $b->status === 'selesai')->values();
 
-        // Panel Prioritas KILAT (Opsi A)
+        // Tab Prioritas KILAT (ikut menyaring berdasarkan skema, bayar, dan pencarian)
         $kilatQuery = BookingCandidate::with(['booking.company:id,name', 'booking.client:id,name', 'assignedPsikolog:id,name'])
             ->where('is_kilat', true)
             ->where('attendance_status', '!=', 'absen')
             ->whereNull('kilat_sent_at')
             ->whereNull('step_kirim_at')
-            ->whereHas('booking', fn ($q) => $q->where('kategori', 'psikotes')->where('status', '!=', 'batal'))
+            ->whereHas('booking', function ($q) use ($isAdminOrStaff, $billingFilter, $paymentFilter) {
+                $q->where('kategori', 'psikotes')->where('status', '!=', 'batal');
+                if ($isAdminOrStaff && $billingFilter) {
+                    if ($billingFilter === 'v') {
+                        $q->where(fn ($bq) => $bq->where('billing_scheme', 'v')->orWhereNull('billing_scheme'));
+                    } else {
+                        $q->where('billing_scheme', $billingFilter);
+                    }
+                }
+                if ($isAdminOrStaff && $paymentFilter) {
+                    if ($paymentFilter === 'lunas') {
+                        $q->where(fn ($pq) => $pq->whereIn('payment_workflow_status', ['lunas', 'lunas_overtime'])->orWhere('billing_scheme', '-'));
+                    } elseif ($paymentFilter === 'rekap') {
+                        $q->whereIn('billing_scheme', ['I', 'R']);
+                    } else {
+                        $q->where(fn ($pq) => $pq->whereNull('billing_scheme')->orWhere('billing_scheme', 'v'))
+                          ->where(fn ($pq) => $pq->whereNull('payment_workflow_status')->orWhereNotIn('payment_workflow_status', ['lunas', 'lunas_overtime']));
+                    }
+                }
+            })
             ->orderBy('client_deadline_date');
 
-        $user = auth()->user();
         if ($user->isPsikolog()) {
-            $kilatQuery->where('assigned_psikolog_id', (int) ($user->counselor_id ?? 0));
+            $kilatQuery->where('assigned_psikolog_id', $counselorId);
+        }
+        if ($request->filled('search')) {
+            $search = trim((string) $request->search);
+            $kilatQuery->where(function ($q) use ($search) {
+                $q->where('candidate_name', 'like', "%{$search}%")
+                  ->orWhereHas('booking.company', fn ($cq) => $cq->where('name', 'like', "%{$search}%"))
+                  ->orWhereHas('booking.client', fn ($cq) => $cq->where('name', 'like', "%{$search}%"));
+            });
         }
 
         $kilatQueue = $kilatQuery->get();
-        $unbookedFormsCount = ClientForm::whereHas('client')
-            ->whereIn('form_type', ['industri', 'non_industri', 'biography_en'])
-            ->where(fn ($q) => $q->where('booking_status', 'belum_dibooking')->orWhereNull('booking_id'))
-            ->count();
+
+        // Tab Formulir Psikotes Belum Dibooking (khusus Admin/Staf)
+        $unbookedForms = collect();
+        if ($isAdminOrStaff) {
+            $unbookedQuery = ClientForm::with('client:id,name,company_name')
+                ->whereHas('client')
+                ->whereIn('form_type', ['industri', 'non_industri', 'biography_en'])
+                ->where(fn ($q) => $q->where('booking_status', 'belum_dibooking')->orWhereNull('booking_id'))
+                ->orderByDesc('created_at')
+                ->orderByDesc('id');
+
+            if ($request->filled('search')) {
+                $search = trim((string) $request->search);
+                $unbookedQuery->where(function ($q) use ($search) {
+                    $q->where('client_name', 'like', "%{$search}%")
+                      ->orWhere('company_name', 'like', "%{$search}%")
+                      ->orWhereHas('client', fn ($cq) => $cq->where('name', 'like', "%{$search}%")->orWhere('company_name', 'like', "%{$search}%"));
+                });
+            }
+
+            $unbookedForms = $unbookedQuery->get([
+                'id', 'ticket_number', 'client_id', 'form_type', 'client_name', 'company_name', 'created_at',
+            ]);
+        }
+        $unbookedFormsCount = $unbookedForms->count();
+
+        $allowedTabs = ['menunggu_jadwal', 'terbooking', 'sedang_berjalan', 'kilat', 'terkirim', 'semua', 'berjalan', 'selesai'];
+        if ($isAdminOrStaff) {
+            $allowedTabs[] = 'belum_dibooking';
+        }
+        if ($isAdmin) {
+            $allowedTabs[] = 'belum_bayar';
+        }
+        $rawTab = (string) $request->query('tab', '');
+        $tabAliasMap = [
+            'semua' => '',
+            'berjalan' => 'sedang_berjalan',
+            'selesai' => 'terkirim',
+        ];
+        $activeTab = $tabAliasMap[$rawTab] ?? $rawTab;
+        if ($activeTab !== '' && !in_array($activeTab, $allowedTabs, true)) {
+            $activeTab = '';
+        }
 
         return view('bookings.booking-psychotest-list', compact(
             'psikotesBookings',
+            'activePsychotestBookings',
+            'completedPsychotestBookings',
             'pSort',
             'pDir',
+            'billingFilter',
+            'paymentFilter',
             'kilatQueue',
-            'unbookedFormsCount'
+            'unbookedForms',
+            'unbookedFormsCount',
+            'activeTab'
         ));
     }
 

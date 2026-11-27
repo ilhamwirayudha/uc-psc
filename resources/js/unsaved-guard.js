@@ -92,8 +92,8 @@
         setTimeout(initFormSnapshots, 300);
     }
 
-    // Dengarkan perubahan input untuk pushState history browser (agar back button bisa di-intercept)
-    document.addEventListener('input', function (e) {
+    // Dengarkan perubahan input & select/checkbox untuk pushState history browser (agar back button bisa di-intercept)
+    function markDirtyHistoryState() {
         if (!hasPushedHistoryState && window.checkFormDirty()) {
             hasPushedHistoryState = true;
             try {
@@ -102,7 +102,9 @@
                 // fallback jika history API dibatasi
             }
         }
-    });
+    }
+    document.addEventListener('input', markDirtyHistoryState);
+    document.addEventListener('change', markDirtyHistoryState);
 
     // 1. Intercept Link Klik (Tombol Kembali, Batal, Sidebar, Logo, Profil)
     document.addEventListener('click', function (e) {

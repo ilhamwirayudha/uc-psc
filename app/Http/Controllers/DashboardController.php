@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Booking;
+use App\Models\BookingAssignee;
 use App\Models\BookingCandidate;
 use App\Models\Client;
 use App\Models\ClientForm;
@@ -40,11 +41,12 @@ class DashboardController extends Controller
             ->where('status', '!=', 'batal')
             ->select([
                 'id', 'client_id', 'company_id', 'counselor_id', 'client_form_id',
+                'staff_penguji_id', 'staff_koreksi_id', 'staff_pelapor_id',
                 'kategori', 'status', 'billing_scheme', 'delivery_mode',
                 'price', 'final_price', 'overtime_price', 'overtime_units',
                 'overtime_final_price', 'is_overtime', 'payment_workflow_status',
                 'overtime_payment_status', 'gcal_sync_status', 'tanggal_dijadwalkan',
-                'session_start', 'tanggal_booking_dibuat', 'created_at', 'updated_at',
+                'session_start', 'session_end', 'tanggal_booking_dibuat', 'created_at', 'updated_at',
             ]);
 
         if ($user->isPsikolog()) {
@@ -87,6 +89,7 @@ class DashboardController extends Controller
             ->all();
 
         $allPsikotesCandidates = collect();
+        $allPsikotesAssignees = collect();
         if (!empty($activePsikotesBookingIds)) {
             $candQuery = BookingCandidate::query()
                 ->whereIn('booking_id', $activePsikotesBookingIds)
@@ -104,6 +107,10 @@ class DashboardController extends Controller
                 $candQuery->where('assigned_psikolog_id', $counselorId);
             }
             $allPsikotesCandidates = $candQuery->get();
+
+            $allPsikotesAssignees = BookingAssignee::query()
+                ->whereIn('booking_id', $activePsikotesBookingIds)
+                ->get(['id', 'booking_id', 'role_type', 'user_id', 'counselor_id']);
         }
 
         // 4. Kueri #4–#6 (masing-masing 1x saja): Hydrate relasi Clients, Companies, Counselors di memori
@@ -121,6 +128,7 @@ class DashboardController extends Controller
 
         $counselorIds = $allBookings->pluck('counselor_id')
             ->merge($allPsikotesCandidates->pluck('assigned_psikolog_id'))
+            ->merge($allPsikotesAssignees->pluck('counselor_id'))
             ->filter()->unique()->values()->all();
         $counselorsById = !empty($counselorIds)
             ? Counselor::whereIn('id', $counselorIds)->get(['id', 'name'])->keyBy('id')
@@ -705,30 +713,148 @@ class DashboardController extends Controller
         $counselingPipeline = $activeAnalytics['counseling_pipeline'];
         $analyticsSummary = $activeAnalytics['summary'];
 
-        // K. 6 KPI Siklus Hidup Klien ↔ Sinkron 1-to-1 dengan 6 Tab Tabel Rincian (Seluruh Data Tercatat)
-        $allActivePsikotesCandidates = $allPsikotesCandidates
-            ->filter(fn ($c) => is_null($c->step_kirim_at) && is_null($c->kilat_sent_at));
-        $startedPsychotestBookingIds = $allActivePsikotesCandidates
-            ->filter(fn ($c) => !is_null($c->step_psikotes_at))
-            ->pluck('booking_id')
-            ->unique()
-            ->all();
+        // K. 7 KPI Siklus Hidup Klien ↔ Sinkron 1-to-1 dengan Layanan Konseling, Layanan Psikotes, & 7 Tab Tabel Rincian
+        $nowServerMs = (int) (now('Asia/Jakarta')->getTimestamp() * 1000);
+        $overtimeToleranceMinutes = 30;
+        $waitingCounselingStatuses = ['data_masuk', 'waiting_list', 'menunggu_konfirmasi'];
 
         $allCounselingBookings = $allBookings->where('kategori', 'konseling');
-        $activePsychotestBookings = $allBookings->where('kategori', 'psikotes')->where('status', '!=', 'selesai');
-        $waitingSchedulePsikotesList = $activePsychotestBookings
-            ->filter(fn ($b) => is_null($b->tanggal_dijadwalkan) || !in_array($b->id, $startedPsychotestBookingIds, true));
-        $activeServicePsikotesList = $activePsychotestBookings
-            ->filter(fn ($b) => !is_null($b->tanggal_dijadwalkan) && in_array($b->id, $startedPsychotestBookingIds, true));
+        $allPsychotestBookings = $allBookings->where('kategori', 'psikotes');
+        $candidatesByBookingId = $allPsikotesCandidates->groupBy('booking_id');
+        $assigneesByBookingId = $allPsikotesAssignees->groupBy('booking_id');
 
-        $waitingScheduleKonselingList = $allCounselingBookings->whereIn('status', ['data_masuk', 'waiting_list', 'menunggu_konfirmasi']);
-        $activeServiceKonselingList = $allCounselingBookings->whereIn('status', ['terjadwal_gocal', 'reminder_h1', 'perlu_bayar_overtime', 'perlu_sesi_lanjutan']);
+        $waitingScheduleKonselingList = collect();
+        $bookedKonselingList = collect();
+        $activeServiceKonselingList = collect();
+        $completedKonselingList = collect();
+
+        foreach ($allCounselingBookings as $b) {
+            $b->dashboard_psychologist_label = $b->counselor?->name ?: '-';
+            $statusKey = (string) ($b->status ?: 'data_masuk');
+
+            $scheme = $b->billing_scheme ?: 'v';
+            $isBasePaid = in_array($b->payment_workflow_status, ['lunas', 'lunas_overtime'], true);
+            $isOtUnpaid = (bool) $b->is_overtime && $b->overtime_payment_status !== 'lunas';
+            $isUnpaidDirect = !in_array($scheme, ['-', 'I', 'R'], true) && ($isOtUnpaid || !$isBasePaid);
+
+            $startTs = null;
+            $toleranceEndTs = null;
+            if ($b->tanggal_dijadwalkan) {
+                $dateStr = $b->tanggal_dijadwalkan->format('Y-m-d');
+                $startTimeStr = $b->session_start ? substr((string) $b->session_start, 0, 5) : '00:00';
+                $startCarbon = Carbon::createFromFormat('Y-m-d H:i', "{$dateStr} {$startTimeStr}", 'Asia/Jakarta');
+                $startTs = (int) ($startCarbon->getTimestamp() * 1000);
+
+                if ($b->session_end) {
+                    $endTimeStr = substr((string) $b->session_end, 0, 5);
+                    $endCarbon = Carbon::createFromFormat('Y-m-d H:i', "{$dateStr} {$endTimeStr}", 'Asia/Jakarta');
+                    if ($endCarbon->lessThan($startCarbon)) {
+                        $endCarbon->addDay();
+                    }
+                } else {
+                    $endCarbon = $startCarbon->copy()->addMinutes(60);
+                }
+                $toleranceEndTs = (int) ($endCarbon->copy()->addMinutes($overtimeToleranceMinutes)->getTimestamp() * 1000);
+            }
+
+            $hasSchedulePairing = !empty($b->tanggal_dijadwalkan) && !empty($b->counselor_id);
+            $isWaitingBooking = !$hasSchedulePairing || in_array($statusKey, $waitingCounselingStatuses, true);
+
+            if ($isWaitingBooking) {
+                $waitingScheduleKonselingList->push($b);
+            } else {
+                $started = $startTs !== null && $nowServerMs >= $startTs;
+                $passedTolerance = $toleranceEndTs !== null && $nowServerMs > $toleranceEndTs;
+
+                if (($statusKey === 'selesai' || $passedTolerance) && !$isUnpaidDirect) {
+                    $completedKonselingList->push($b);
+                } elseif ($started || in_array($statusKey, ['selesai', 'perlu_bayar_overtime', 'perlu_sesi_lanjutan'], true)) {
+                    $activeServiceKonselingList->push($b);
+                } else {
+                    $bookedKonselingList->push($b);
+                }
+            }
+        }
+
+        $waitingSchedulePsikotesList = collect();
+        $bookedPsikotesList = collect();
+        $activeServicePsikotesList = collect();
+        $completedPsikotesList = collect();
+
+        foreach ($allPsychotestBookings as $b) {
+            $bCandidates = $candidatesByBookingId->get($b->id, collect());
+            $bAssignees = $assigneesByBookingId->get($b->id, collect());
+
+            // Label psikolog ringkas untuk tampilan tabel dashboard (tanpa kueri tambahan)
+            $psyNames = collect();
+            if ($b->counselor?->name) {
+                $psyNames->push($b->counselor->name);
+            }
+            foreach ($bAssignees as $a) {
+                if ($a->role_type === 'psikolog' && $a->counselor_id) {
+                    $cName = $counselorsById->get($a->counselor_id)?->name;
+                    if ($cName) {
+                        $psyNames->push($cName);
+                    }
+                }
+            }
+            foreach ($bCandidates as $cand) {
+                if ($cand->assignedPsikolog?->name) {
+                    $psyNames->push($cand->assignedPsikolog->name);
+                }
+            }
+            $uniquePsyNames = $psyNames->filter()->unique()->values();
+            $b->dashboard_psychologist_label = $uniquePsyNames->isNotEmpty()
+                ? ($uniquePsyNames->count() > 1
+                    ? $uniquePsyNames->first() . ' (+' . ($uniquePsyNames->count() - 1) . ')'
+                    : $uniquePsyNames->first())
+                : '-';
+
+            $statusKey = (string) ($b->status ?: 'data_masuk');
+            $isDelivered = $statusKey === 'selesai'
+                || ($bCandidates->isNotEmpty() && $bCandidates->every(fn ($c) => $c->isCompletedForDelivery()));
+
+            $hasDate = !empty($b->tanggal_dijadwalkan);
+            $hasPsikolog = !empty($b->counselor_id)
+                || $bAssignees->contains(fn ($a) => $a->role_type === 'psikolog' && (!empty($a->counselor_id) || !empty($a->user_id)))
+                || $bCandidates->contains(fn ($c) => !empty($c->assigned_psikolog_id));
+            $hasStaff = !empty($b->staff_penguji_id)
+                || !empty($b->staff_koreksi_id)
+                || !empty($b->staff_pelapor_id)
+                || $bAssignees->contains(fn ($a) => in_array($a->role_type, ['tester', 'skorer_manual', 'skorer_software', 'editor'], true) && !empty($a->user_id));
+            $hasFullPairing = $hasDate && $hasPsikolog && $hasStaff;
+
+            $startTs = null;
+            if ($b->tanggal_dijadwalkan) {
+                $dateStr = $b->tanggal_dijadwalkan->format('Y-m-d');
+                $startTimeStr = !empty($b->session_start) ? substr((string) $b->session_start, 0, 5) : '00:00';
+                $startCarbon = Carbon::createFromFormat('Y-m-d H:i', "{$dateStr} {$startTimeStr}", 'Asia/Jakarta');
+                $startTs = (int) ($startCarbon->getTimestamp() * 1000);
+            }
+
+            if ($isDelivered) {
+                $completedPsikotesList->push($b);
+            } elseif (!$hasFullPairing) {
+                $waitingSchedulePsikotesList->push($b);
+            } elseif ($startTs !== null && $nowServerMs >= $startTs) {
+                $activeServicePsikotesList->push($b);
+            } else {
+                $bookedPsikotesList->push($b);
+            }
+        }
 
         $waitingSchedulePsikotes = $waitingSchedulePsikotesList->count();
         $waitingScheduleKonseling = $waitingScheduleKonselingList->count();
         $waitingScheduleBookings = $waitingScheduleKonselingList
             ->merge($waitingSchedulePsikotesList)
             ->sortByDesc(fn ($b) => $b->tanggal_dijadwalkan ?? $b->tanggal_booking_dibuat ?? $b->created_at)
+            ->values();
+
+        $bookedPsikotes = $bookedPsikotesList->count();
+        $bookedKonseling = $bookedKonselingList->count();
+        $bookedBookings = $bookedKonselingList
+            ->merge($bookedPsikotesList)
+            ->sortBy(fn ($b) => ($b->tanggal_dijadwalkan ? Carbon::parse($b->tanggal_dijadwalkan)->format('Y-m-d') : '9999-12-31') . ' ' . ($b->session_start ?: '99:99'))
             ->values();
 
         $activeServicePsikotes = $activeServicePsikotesList->count();
@@ -738,13 +864,12 @@ class DashboardController extends Controller
             ->sortBy(fn ($b) => ($b->tanggal_dijadwalkan ? Carbon::parse($b->tanggal_dijadwalkan)->format('Y-m-d') : '9999-12-31') . ' ' . ($b->session_start ?: '99:99'))
             ->values();
 
-        $completedBookings = $allBookings
-            ->whereIn('kategori', ['konseling', 'psikotes'])
-            ->where('status', 'selesai')
+        $completedBookings = $completedKonselingList
+            ->merge($completedPsikotesList)
             ->sortByDesc(fn ($b) => $b->updated_at ?? $b->tanggal_dijadwalkan ?? $b->created_at)
             ->values();
-        $completedKonselingCount = $completedBookings->where('kategori', 'konseling')->count();
-        $completedPsikotesCount = $completedBookings->where('kategori', 'psikotes')->count();
+        $completedKonselingCount = $completedKonselingList->count();
+        $completedPsikotesCount = $completedPsikotesList->count();
 
         // L. Rekap Klien & Billing (Seluruh Data Tercatat)
         // Kueri Terpadu #4 (khusus Psikolog): daftar klien ditugaskan (seluruh data tercatat)
@@ -969,6 +1094,9 @@ class DashboardController extends Controller
             'waiting_schedule_total' => $waitingScheduleKonseling + $waitingSchedulePsikotes,
             'waiting_schedule_konseling' => $waitingScheduleKonseling,
             'waiting_schedule_psikotes' => $waitingSchedulePsikotes,
+            'booked_total' => $bookedKonseling + $bookedPsikotes,
+            'booked_konseling' => $bookedKonseling,
+            'booked_psikotes' => $bookedPsikotes,
             'active_service_total' => $activeServiceKonseling + $activeServicePsikotes,
             'active_service_konseling' => $activeServiceKonseling,
             'active_service_psikotes' => $activeServicePsikotes,
@@ -1092,15 +1220,17 @@ class DashboardController extends Controller
             ->take(15)
             ->values();
 
-        // Tab Default Pusat Rincian Status & Tindak Lanjut (1-to-1 dengan 6 KPI Cards)
+        // Tab Default Pusat Rincian Status & Tindak Lanjut (1-to-1 dengan 7 KPI Cards)
         if ($isAdminOrStaff && ($unbookedForms->isNotEmpty() || $pendingBiographyBookings->isNotEmpty())) {
             $defaultQueueTab = 'antrean';
         } elseif (!$isAdminOrStaff && $myPeriodClients->isNotEmpty()) {
             $defaultQueueTab = 'klien_saya';
         } elseif ($waitingScheduleBookings->isNotEmpty()) {
             $defaultQueueTab = 'menunggu_jadwal';
+        } elseif ($bookedBookings->isNotEmpty()) {
+            $defaultQueueTab = 'terbooking';
         } elseif ($activeServiceBookings->isNotEmpty()) {
-            $defaultQueueTab = 'layanan_aktif';
+            $defaultQueueTab = 'sedang_berjalan';
         } elseif ($kilatSlaCandidates->isNotEmpty()) {
             $defaultQueueTab = 'kilat_sla';
         } elseif ($user->isAdmin() && $unpaidDirectBookings->isNotEmpty()) {
@@ -1128,6 +1258,7 @@ class DashboardController extends Controller
             'pendingBiographyBookings',
             'myPeriodClients',
             'waitingScheduleBookings',
+            'bookedBookings',
             'activeServiceBookings',
             'unpaidDirectBookings',
             'completedBookings',

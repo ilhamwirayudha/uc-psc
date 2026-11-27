@@ -9,6 +9,7 @@
     activeTab: '{{ $activeTab }}',
     expandedPersonId: null,
     reassignModalOpen: false,
+    unsavedReassignModalOpen: false,
     reassignTaskType: '',
     reassignTargetId: '',
     reassignTitle: '',
@@ -24,7 +25,20 @@
         this.reassignTitle = title;
         this.reassignRoleKind = roleKind;
         this.newAssigneeId = '';
+        this.unsavedReassignModalOpen = false;
         this.reassignModalOpen = true;
+    },
+    requestCloseReassign() {
+        if (String(this.newAssigneeId || '').trim() !== '') {
+            this.unsavedReassignModalOpen = true;
+            return;
+        }
+        this.reassignModalOpen = false;
+    },
+    confirmDiscardReassign() {
+        this.unsavedReassignModalOpen = false;
+        this.reassignModalOpen = false;
+        this.newAssigneeId = '';
     }
 }" class="space-y-6">
 
@@ -50,7 +64,7 @@
         </div>
 
         <div class="overflow-x-auto custom-scrollbar">
-            <table class="w-full text-sm font-medium">
+            <table class="w-full text-[13px] font-medium">
                 <thead>
                     <tr class="bg-slate-100 text-slate-700 font-semibold select-none border-b border-slate-200">
                         <th class="px-6 py-3.5 text-left font-semibold">Nama Psikolog</th>
@@ -65,12 +79,12 @@
                     @forelse($psychologistWorkloads as $item)
                         @php $p = $item['counselor']; @endphp
                         <tr class="table-row-clickable hover:bg-slate-100 active:bg-slate-200 transition-colors duration-150 cursor-pointer" @click="togglePerson('p-{{ $p->id }}')">
-                            <td class="px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $p->name }}</td>
-                            <td class="px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $item['active_counseling_count'] }} sesi</td>
-                            <td class="px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $item['active_candidate_count'] }} kandidat</td>
-                            <td class="px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $item['kilat_count'] }}</td>
-                            <td class="px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $item['overdue_count'] }}</td>
-                            <td class="px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap text-right">{{ $item['total_active'] }} tugas</td>
+                            <td class="px-6 py-3.5 text-black text-[13px] font-medium whitespace-nowrap">{{ $p->name }}</td>
+                            <td class="px-6 py-3.5 text-black text-[13px] font-medium whitespace-nowrap">{{ $item['active_counseling_count'] }} sesi</td>
+                            <td class="px-6 py-3.5 text-black text-[13px] font-medium whitespace-nowrap">{{ $item['active_candidate_count'] }} kandidat</td>
+                            <td class="px-6 py-3.5 text-black text-[13px] font-medium whitespace-nowrap">{{ $item['kilat_count'] }}</td>
+                            <td class="px-6 py-3.5 text-black text-[13px] font-medium whitespace-nowrap">{{ $item['overdue_count'] }}</td>
+                            <td class="px-6 py-3.5 text-black text-[13px] font-medium whitespace-nowrap text-right">{{ $item['total_active'] }} tugas</td>
                         </tr>
                         <tr x-show="expandedPersonId === 'p-{{ $p->id }}'" x-cloak>
                             <td colspan="6" class="px-6 py-4 bg-slate-50">
@@ -134,7 +148,7 @@
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="6" class="px-6 py-10 text-center text-slate-400 text-xs font-medium">Belum ada Psikolog aktif.</td></tr>
+                        <tr><td colspan="6" class="px-6 py-10 text-center text-slate-400 text-[13px] font-medium">Belum ada Psikolog aktif.</td></tr>
                     @endforelse
                 </tbody>
             </table>
@@ -149,7 +163,7 @@
         </div>
 
         <div class="overflow-x-auto custom-scrollbar">
-            <table class="w-full text-sm font-medium">
+            <table class="w-full text-[13px] font-medium">
                 <thead>
                     <tr class="bg-slate-100 text-slate-700 font-semibold select-none border-b border-slate-200">
                         <th class="px-6 py-3.5 text-left font-semibold">Nama Staff</th>
@@ -163,11 +177,11 @@
                     @forelse($staffWorkloads as $item)
                         @php $s = $item['staff']; @endphp
                         <tr class="table-row-clickable hover:bg-slate-100 active:bg-slate-200 transition-colors duration-150 cursor-pointer" @click="togglePerson('s-{{ $s->id }}')">
-                            <td class="px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $s->name }}</td>
-                            <td class="px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $item['batch_count'] }} batch</td>
-                            <td class="px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $item['editor_count'] }} kandidat</td>
-                            <td class="px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $item['kilat_count'] }}</td>
-                            <td class="px-6 py-3.5 text-black text-xs font-medium whitespace-nowrap text-right">{{ $item['total_active'] }} tugas</td>
+                            <td class="px-6 py-3.5 text-black text-[13px] font-medium whitespace-nowrap">{{ $s->name }}</td>
+                            <td class="px-6 py-3.5 text-black text-[13px] font-medium whitespace-nowrap">{{ $item['batch_count'] }} batch</td>
+                            <td class="px-6 py-3.5 text-black text-[13px] font-medium whitespace-nowrap">{{ $item['editor_count'] }} kandidat</td>
+                            <td class="px-6 py-3.5 text-black text-[13px] font-medium whitespace-nowrap">{{ $item['kilat_count'] }}</td>
+                            <td class="px-6 py-3.5 text-black text-[13px] font-medium whitespace-nowrap text-right">{{ $item['total_active'] }} tugas</td>
                         </tr>
                         <tr x-show="expandedPersonId === 's-{{ $s->id }}'" x-cloak>
                             <td colspan="5" class="px-6 py-4 bg-slate-50">
@@ -229,7 +243,7 @@
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="5" class="px-6 py-10 text-center text-slate-400 text-xs font-medium">Belum ada Staff terdaftar.</td></tr>
+                        <tr><td colspan="5" class="px-6 py-10 text-center text-slate-400 text-[13px] font-medium">Belum ada Staff terdaftar.</td></tr>
                     @endforelse
                 </tbody>
             </table>
@@ -243,7 +257,7 @@
             <div class="relative w-full max-w-md rounded-2xl bg-white shadow-[0_30px_70px_rgba(74,35,128,0.2)] overflow-hidden">
                 <div class="px-6 py-4 bg-purple-deep/95 flex items-center justify-between text-white">
                     <h3 class="text-base font-semibold">Alihkan Penugasan</h3>
-                    <button type="button" @click="reassignModalOpen = false" class="p-1 rounded-lg text-white/80 hover:text-white hover:bg-white/15 cursor-pointer">
+                    <button type="button" @click="requestCloseReassign()" class="p-1 rounded-lg text-white/80 hover:text-white hover:bg-white/15 cursor-pointer">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
                     </button>
                 </div>
@@ -279,7 +293,7 @@
                     </div>
 
                     <div class="pt-3 flex items-center justify-end gap-3 border-t border-slate-100">
-                        <button type="button" @click="reassignModalOpen = false" class="px-5 py-2.5 rounded-lg bg-white hover:bg-purple-50 text-purple-deep font-semibold border border-[#D9C2F0] text-sm shadow-xs cursor-pointer">Batal</button>
+                        <button type="button" @click="requestCloseReassign()" class="px-5 py-2.5 rounded-lg bg-white hover:bg-purple-50 text-purple-deep font-semibold border border-[#D9C2F0] text-sm shadow-xs cursor-pointer">Batal</button>
                         <button type="submit" class="px-5 py-2.5 rounded-lg bg-purple-deep hover:bg-purple-deep/90 text-white font-semibold text-sm shadow-xs cursor-pointer inline-flex items-center gap-2">
                             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
                             <span>Simpan</span>
@@ -289,5 +303,12 @@
             </div>
         </div>
     </div>
+
+    <x-ui.unsaved-changes-modal
+        show="unsavedReassignModalOpen"
+        cancel="unsavedReassignModalOpen = false"
+        confirm="confirmDiscardReassign()"
+        z-index="z-[120]"
+    />
 </div>
 @endsection

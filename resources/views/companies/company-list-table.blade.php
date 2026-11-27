@@ -139,27 +139,27 @@
         }
     }
 }">
-    {{-- Header Filter & Action Bar --}}
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-5 shrink-0">
-        <form @submit.prevent="fetchResults()" method="GET" class="flex flex-wrap items-center gap-3 flex-1 max-w-2xl">
-            <div class="relative flex-1 min-w-[220px] max-w-md">
-                <svg class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+    {{-- Header Filter & Action Bar (Toolbar Standar Global: h-[42px], sm:w-96, text-sm, glass-input) --}}
+    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 mb-5 shrink-0">
+        <form @submit.prevent="fetchResults()" method="GET" class="flex flex-wrap items-center gap-2.5 flex-1 min-w-0">
+            <div class="relative w-full sm:w-96">
+                <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
                 <input type="text"
                     name="search"
                     x-model="search"
                     @input="onSearch()"
                     @keydown.enter.prevent="fetchResults()"
                     placeholder="Cari nama perusahaan, PIC, email, telepon, NIB, atau NPWP..."
-                    class="w-full h-[42px] pl-10 pr-10 rounded-lg glass-input text-sm font-medium text-black placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-purple-deep">
+                    class="w-full h-[42px] pl-10 pr-8 rounded-lg glass-input text-sm font-medium text-black placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-purple-deep">
                 <button type="button"
                     x-show="search.length > 0 && !loading"
                     @click="clearSearch()"
                     x-cloak
-                    class="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-red-500 transition p-0.5 rounded-md cursor-pointer"
+                    class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-red-500 transition p-0.5 rounded-md cursor-pointer"
                     title="Hapus pencarian">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
                 </button>
-                <div x-show="loading" x-cloak class="absolute right-3.5 top-1/2 -translate-y-1/2 text-purple-deep flex items-center justify-center">
+                <div x-show="loading" x-cloak class="absolute right-3 top-1/2 -translate-y-1/2 text-purple-deep flex items-center justify-center">
                     <svg class="animate-spin" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>
                 </div>
             </div>
@@ -196,7 +196,7 @@
     <div id="company-data-container" class="lg:flex-1 lg:flex lg:flex-col lg:min-h-0" :class="{ 'opacity-70 pointer-events-none transition-opacity duration-150': loading }">
         <div class="glass-card rounded-2xl overflow-hidden lg:flex-1 lg:flex lg:flex-col lg:min-h-0">
             <div class="overflow-auto custom-scrollbar lg:flex-1 lg:min-h-0">
-                <table class="w-full text-sm font-medium">
+                <table class="w-full text-[13px] font-medium">
                     <thead class="sticky top-0 z-10 bg-white">
                         <tr class="bg-purple-deep/95 text-white font-semibold select-none border-b border-purple-900/30">
                             <th class="text-center align-middle px-3 py-3.5 font-semibold w-16">No.</th>
@@ -409,36 +409,11 @@
     </template>
 
     {{-- Modal Konfirmasi Unsaved Changes (Tanpa Outline Putih & Tanpa Backdrop Close) --}}
-    <template x-teleport="body">
-        <div x-show="showUnsavedModal" x-cloak class="fixed inset-0 z-[120] overflow-y-auto" role="dialog" aria-modal="true">
-            <div x-show="showUnsavedModal" class="fixed inset-0 bg-[#1F0E38]/55 backdrop-blur-sm"></div>
-            <div class="flex min-h-full items-center justify-center p-4 text-center">
-                <div x-show="showUnsavedModal"
-                    class="relative rounded-2xl bg-white text-center shadow-[0_30px_70px_rgba(74,35,128,0.2)] sm:w-full sm:max-w-md p-7 sm:p-9">
-                    <div class="mx-auto w-14 h-14 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-600 flex items-center justify-center mb-5">
-                        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/>
-                            <line x1="12" y1="9" x2="12" y2="13"/>
-                            <line x1="12" y1="17" x2="12.01" y2="17"/>
-                        </svg>
-                    </div>
-                    <h3 class="text-xl font-extrabold text-purple-deep tracking-tight mb-2">Tinggalkan Formulir?</h3>
-                    <p class="text-xs sm:text-sm text-[#6B5B85] leading-relaxed max-w-xs mx-auto mb-7">
-                        Data perusahaan yang telah Anda isi belum disimpan. Jika ditutup sekarang, isian akan hilang.
-                    </p>
-                    <div class="grid grid-cols-2 gap-3.5">
-                        <button type="button" @click="showUnsavedModal = false"
-                            class="w-full py-3 rounded-lg text-xs sm:text-sm font-semibold text-purple-deep bg-white hover:bg-purple-50 border border-[#D9C2F0] shadow-xs transition cursor-pointer">
-                            Lanjut Mengisi
-                        </button>
-                        <button type="button" @click="confirmDiscardCreate()"
-                            class="w-full py-3 bg-red-500 hover:bg-red-600 text-white rounded-lg text-xs sm:text-sm font-semibold transition shadow-xs cursor-pointer">
-                            Ya, Tinggalkan
-                        </button>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </template>
+    <x-ui.unsaved-changes-modal
+        show="showUnsavedModal"
+        cancel="showUnsavedModal = false"
+        confirm="confirmDiscardCreate()"
+        z-index="z-[120]"
+    />
 </div>
 @endsection

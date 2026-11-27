@@ -19,7 +19,7 @@ class GoogleCalendarController extends Controller
     public function redirect(Request $request)
     {
         if (!$this->gcal->isConfigured()) {
-            return redirect()->route('profile.edit', ['tab' => 'pengaturan'])
+            return redirect()->route('profile.edit', ['tab' => 'notifikasi'])
                 ->with('error', 'Konfigurasi Google OAuth (GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET) belum diisi pada .env.');
         }
 
@@ -33,18 +33,18 @@ class GoogleCalendarController extends Controller
     {
         $expectedState = $request->session()->pull('gcal_oauth_state');
         if (!$expectedState || $request->get('state') !== $expectedState || !$request->filled('code')) {
-            return redirect()->route('profile.edit', ['tab' => 'pengaturan'])
+            return redirect()->route('profile.edit', ['tab' => 'notifikasi'])
                 ->with('error', 'Otorisasi Google Calendar dibatalkan atau state tidak valid.');
         }
 
         $connected = $this->gcal->exchangeCodeAndConnect(auth()->user(), (string) $request->get('code'));
 
         if (!$connected) {
-            return redirect()->route('profile.edit', ['tab' => 'pengaturan'])
+            return redirect()->route('profile.edit', ['tab' => 'notifikasi'])
                 ->with('error', 'Gagal menghubungkan akun Google Calendar.');
         }
 
-        return redirect()->route('profile.edit', ['tab' => 'pengaturan'])
+        return redirect()->route('profile.edit', ['tab' => 'notifikasi'])
             ->with('success', 'Akun Google Calendar pribadi berhasil dihubungkan.');
     }
 
@@ -52,7 +52,7 @@ class GoogleCalendarController extends Controller
     {
         $this->gcal->disconnect(auth()->user());
 
-        return redirect()->route('profile.edit', ['tab' => 'pengaturan'])
+        return redirect()->route('profile.edit', ['tab' => 'notifikasi'])
             ->with('success', 'Koneksi Google Calendar pribadi telah diputuskan.');
     }
 
