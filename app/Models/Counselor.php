@@ -26,6 +26,9 @@ class Counselor extends Model
 
     protected $fillable = [
         'name',
+        'gender',
+        'birth_place',
+        'birth_date',
         'photo',
         'phone',
         'email',
@@ -37,12 +40,29 @@ class Counselor extends Model
         'sipp_number',
         'str_number',
         'status',
+        'nip',
         'notes',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'birth_date' => 'date',
+        ];
+    }
 
     public function getPhotoUrlAttribute(): ?string
     {
         return PublicMediaStorage::url($this->photo);
+    }
+
+    public function getGenderLabelAttribute(): string
+    {
+        return match (strtolower((string) $this->gender)) {
+            'l', 'laki-laki', 'male' => 'Laki-laki',
+            'p', 'perempuan', 'female' => 'Perempuan',
+            default => '-',
+        };
     }
 
     public function getFullAddressAttribute(): string

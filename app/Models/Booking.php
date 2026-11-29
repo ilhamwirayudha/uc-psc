@@ -52,6 +52,7 @@ class Booking extends Model
         'payment_proof_path',
         'paid_at',
         'overtime_payment_status',
+        'overtime_finance_invoice_number',
         'overtime_va_number',
         'overtime_final_price',
         'is_payment_forfeited',
@@ -393,17 +394,27 @@ class Booking extends Model
      */
     public function isLoweringPrice(array $validated): bool
     {
+        $incomingPackageName = trim((string) ($validated['service_package_name'] ?? $validated['counseling_type'] ?? ''));
+        $currentPackageName = trim((string) ($this->service_package_name ?? $this->client?->counseling_type ?? ''));
+        $isSwitchingCounselingPackage = $incomingPackageName !== ''
+            && $incomingPackageName !== $currentPackageName;
+
         if (array_key_exists('final_price', $validated) && $validated['final_price'] !== null && $validated['final_price'] !== '') {
             $newFinal = (float) $validated['final_price'];
             if ($this->final_price !== null && $newFinal < (float) $this->final_price) {
                 return true;
             }
-            if ($this->final_price === null && $this->price !== null && $newFinal < (float) $this->price) {
-                return true;
+            if ($this->final_price === null) {
+                $effectiveBasePrice = ($isSwitchingCounselingPackage && array_key_exists('price', $validated) && $validated['price'] !== null && $validated['price'] !== '')
+                    ? (float) $validated['price']
+                    : ($this->price !== null ? (float) $this->price : null);
+                if ($effectiveBasePrice !== null && $newFinal < $effectiveBasePrice) {
+                    return true;
+                }
             }
         }
 
-        if (array_key_exists('price', $validated) && $validated['price'] !== null && $validated['price'] !== '') {
+        if (! $isSwitchingCounselingPackage && array_key_exists('price', $validated) && $validated['price'] !== null && $validated['price'] !== '') {
             $newPrice = (float) $validated['price'];
             if ($this->price !== null && $newPrice < (float) $this->price) {
                 return true;
@@ -441,7 +452,7 @@ class Booking extends Model
             }
         }
 
-        if (array_key_exists('price', $validated) && $validated['price'] !== null && (float) $validated['price'] !== (float) ($this->price ?? 0)) {
+        if (array_key_exists('price', $validated) && (float) ($validated['price'] ?? 0) !== (float) ($this->price ?? 0)) {
             return true;
         }
 
@@ -458,7 +469,11 @@ class Booking extends Model
 
     public function allowsDeliveryBeforePayment(): bool
     {
-        return in_array($this->billing_scheme, ['I', 'R', '-'], true);
+        if (in_array($this->billing_scheme, ['I', 'R', '-'], true)) {
+            return true;
+        }
+
+        return $this->delivery_mode === 'softcopy';
     }
 
     public function isSpecialNonIndustri(): bool

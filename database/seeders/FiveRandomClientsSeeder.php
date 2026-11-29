@@ -33,7 +33,7 @@ class FiveRandomClientsSeeder extends Seeder
             'client_phone' => $c1->phone,
             'consent_agreed' => true,
             'consent_agreed_at' => now()->subMinutes(50),
-            'service_preference' => 'Tatap Muka (Offline di UC PSC)',
+            'service_preference' => 'Offline (di UC PSC)',
             'created_at' => now()->subMinutes(50),
             'answers' => [
                 'nama_lengkap' => 'Kenzo Rafael Al-Ghifari',
@@ -83,7 +83,7 @@ class FiveRandomClientsSeeder extends Seeder
                 'pernah_konseling' => 'Belum pernah',
                 'kontak_darurat' => 'Nabila Paramitha (Ibu) - 081233887711',
                 'sumber_info' => 'Rekomendasi Guru BK Sekolah',
-                'preferensi_konseling' => 'Tatap Muka (Offline di UC PSC)',
+                'preferensi_konseling' => 'Offline (di UC PSC)',
             ]
         ]);
 
@@ -109,7 +109,7 @@ class FiveRandomClientsSeeder extends Seeder
             'client_phone' => $c2->phone,
             'consent_agreed' => true,
             'consent_agreed_at' => now()->subMinutes(40),
-            'service_preference' => 'Tatap Muka (Offline di UC PSC)',
+            'service_preference' => 'Offline (di UC PSC)',
             'created_at' => now()->subMinutes(40),
             'answers' => [
                 'nama_lengkap' => 'Natasha Stephanie Wijaya, B.Bus.',
@@ -152,7 +152,7 @@ class FiveRandomClientsSeeder extends Seeder
                 'pernah_konseling' => 'Belum pernah',
                 'kontak_darurat' => 'Kevin Jonathan (Calon Suami) - 081288334455',
                 'sumber_info' => 'Rekomendasi Teman & Alumni Universitas Ciputra',
-                'preferensi_konseling' => 'Tatap Muka (Offline di UC PSC)',
+                'preferensi_konseling' => 'Offline (di UC PSC)',
             ]
         ]);
 
@@ -283,7 +283,7 @@ class FiveRandomClientsSeeder extends Seeder
             'client_phone' => $c4->phone,
             'consent_agreed' => true,
             'consent_agreed_at' => now()->subMinutes(20),
-            'service_preference' => 'Tatap Muka (Offline di UC PSC)',
+            'service_preference' => 'Offline (di UC PSC)',
             'created_at' => now()->subMinutes(20),
             'answers' => [
                 'nama_lengkap' => 'dr. Hendra Kusuma, Sp.A',
@@ -335,7 +335,7 @@ class FiveRandomClientsSeeder extends Seeder
                 'pernah_konseling' => 'Pernah sesi konseling pranikah di gereja sebelum menikah',
                 'kontak_darurat' => 'Rudy Kusuma (Kakak Kandung) - 081233112233',
                 'sumber_info' => 'Rekomendasi Kolega Dokter',
-                'preferensi_konseling' => 'Tatap Muka (Offline di UC PSC)',
+                'preferensi_konseling' => 'Offline (di UC PSC)',
             ]
         ]);
 

@@ -312,7 +312,7 @@ class DashboardController extends Controller
             }
 
             $pRangeText = ($pStart && $pEnd)
-                ? $pStart->locale('id')->isoFormat('D MMM Y') . ' – ' . $pEnd->locale('id')->isoFormat('D MMM Y')
+                ? $pStart->locale('id')->isoFormat('D MMMM Y') . ' – ' . $pEnd->locale('id')->isoFormat('D MMMM Y')
                 : 'Seluruh riwayat data';
 
             $inP = function ($dt) use ($pStart, $pEnd): bool {
@@ -716,7 +716,6 @@ class DashboardController extends Controller
         // K. 7 KPI Siklus Hidup Klien ↔ Sinkron 1-to-1 dengan Layanan Konseling, Layanan Psikotes, & 7 Tab Tabel Rincian
         $nowServerMs = (int) (now('Asia/Jakarta')->getTimestamp() * 1000);
         $overtimeToleranceMinutes = 30;
-        $waitingCounselingStatuses = ['data_masuk', 'waiting_list', 'menunggu_konfirmasi'];
 
         $allCounselingBookings = $allBookings->where('kategori', 'konseling');
         $allPsychotestBookings = $allBookings->where('kategori', 'psikotes');
@@ -738,10 +737,10 @@ class DashboardController extends Controller
             $isUnpaidDirect = !in_array($scheme, ['-', 'I', 'R'], true) && ($isOtUnpaid || !$isBasePaid);
 
             $startTs = null;
-            $toleranceEndTs = null;
-            if ($b->tanggal_dijadwalkan) {
+            $endTs = null;
+            if ($b->tanggal_dijadwalkan && $b->session_start) {
                 $dateStr = $b->tanggal_dijadwalkan->format('Y-m-d');
-                $startTimeStr = $b->session_start ? substr((string) $b->session_start, 0, 5) : '00:00';
+                $startTimeStr = substr((string) $b->session_start, 0, 5);
                 $startCarbon = Carbon::createFromFormat('Y-m-d H:i', "{$dateStr} {$startTimeStr}", 'Asia/Jakarta');
                 $startTs = (int) ($startCarbon->getTimestamp() * 1000);
 
@@ -751,24 +750,26 @@ class DashboardController extends Controller
                     if ($endCarbon->lessThan($startCarbon)) {
                         $endCarbon->addDay();
                     }
-                } else {
-                    $endCarbon = $startCarbon->copy()->addMinutes(60);
+                    $endTs = (int) ($endCarbon->getTimestamp() * 1000);
                 }
-                $toleranceEndTs = (int) ($endCarbon->copy()->addMinutes($overtimeToleranceMinutes)->getTimestamp() * 1000);
             }
 
-            $hasSchedulePairing = !empty($b->tanggal_dijadwalkan) && !empty($b->counselor_id);
-            $isWaitingBooking = !$hasSchedulePairing || in_array($statusKey, $waitingCounselingStatuses, true);
+            $isRealizedOrCompleted = in_array($statusKey, ['selesai', 'perlu_bayar_overtime', 'perlu_sesi_lanjutan'], true);
+            $hasSchedulePairing = !empty($b->tanggal_dijadwalkan) && !empty($b->session_start) && !empty($b->counselor_id);
+            $isWaitingBooking = !$isRealizedOrCompleted && !$hasSchedulePairing;
 
             if ($isWaitingBooking) {
                 $waitingScheduleKonselingList->push($b);
             } else {
                 $started = $startTs !== null && $nowServerMs >= $startTs;
-                $passedTolerance = $toleranceEndTs !== null && $nowServerMs > $toleranceEndTs;
+                $hasEndedByTime = $endTs !== null && $nowServerMs > $endTs;
+                $isSessionFinished = $hasEndedByTime || $isRealizedOrCompleted;
 
-                if (($statusKey === 'selesai' || $passedTolerance) && !$isUnpaidDirect) {
-                    $completedKonselingList->push($b);
-                } elseif ($started || in_array($statusKey, ['selesai', 'perlu_bayar_overtime', 'perlu_sesi_lanjutan'], true)) {
+                if ($isSessionFinished) {
+                    if (!$isUnpaidDirect || !$user->isAdmin()) {
+                        $completedKonselingList->push($b);
+                    }
+                } elseif ($started) {
                     $activeServiceKonselingList->push($b);
                 } else {
                     $bookedKonselingList->push($b);
@@ -1190,7 +1191,7 @@ class DashboardController extends Controller
                 'tone' => $tone,
                 'title' => $entry->title ?: 'Aktivitas Sistem',
                 'subtitle' => $actorName !== '' ? ($actorName . ' · ' . $desc) : $desc,
-                'time_formatted' => $createdAt ? $createdAt->locale('id')->translatedFormat('j M Y, H:i') : '-',
+                'time_formatted' => $createdAt ? $createdAt->locale('id')->isoFormat('D MMMM Y, HH:mm') : '-',
                 'url' => $user->isAdmin()
                     ? route('activity-logs.index', ['highlight' => 'act-' . $entry->id])
                     : route('profile.edit', ['tab' => 'log-aktivitas']),
@@ -1206,7 +1207,7 @@ class DashboardController extends Controller
                 'tone' => 'form',
                 'title' => 'Formulir Masuk · ' . $clientName,
                 'subtitle' => $form->form_type_label . ' · ' . $form->followup_status_label,
-                'time_formatted' => $createdAt ? $createdAt->locale('id')->translatedFormat('j M Y, H:i') : '-',
+                'time_formatted' => $createdAt ? $createdAt->locale('id')->isoFormat('D MMMM Y, HH:mm') : '-',
                 'url' => $user->isAdmin()
                     ? route('activity-logs.index', ['highlight' => 'form-' . $form->id])
                     : route('incoming-forms.index', ['search' => $form->ticket_number, 'open' => $form->id]),

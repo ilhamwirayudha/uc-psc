@@ -221,7 +221,9 @@ class CompanyController extends Controller
             $query->orderBy('created_at', 'desc');
         }
 
-        $companies = $query->get();
+        $allowedPerPage = [15, 25, 50, 100];
+        $perPage = in_array((int) $request->query('per_page'), $allowedPerPage, true) ? (int) $request->query('per_page') : 15;
+        $companies = $query->paginate($perPage)->withQueryString();
 
         return view('companies.company-list-table', compact('companies', 'sort', 'direction'));
     }

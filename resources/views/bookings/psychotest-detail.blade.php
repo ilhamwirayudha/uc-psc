@@ -58,7 +58,7 @@
 
         <div class="flex flex-wrap items-center gap-3">
             <span class="px-3.5 py-2 rounded-lg bg-slate-50 border border-slate-200 text-xs font-medium text-black">
-                Status:
+                Tahap:
                 {{ match($booking->status) {
                     'selesai' => 'Selesai',
                     'batal' => 'Dibatalkan',
@@ -105,7 +105,7 @@
                                 Deadline Klien: <span class="text-black">{{ $kc->client_deadline_date ? $kc->client_deadline_date->locale('id')->isoFormat('D MMMM Y') : '-' }}</span>
                             </p>
                             <p class="text-xs font-medium text-slate-500">
-                                Status Kirim Kilat:
+                                Pengiriman Kilat:
                                 <span class="text-black">
                                     {{ $kc->kilat_sent_at ? 'Terkirim pada ' . $kc->kilat_sent_at->locale('id')->isoFormat('D MMMM Y, HH:mm') : 'Belum dikirim' }}
                                 </span>
@@ -372,7 +372,7 @@
                         <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black">{{ $booking->requires_outgoing_letter ? 'Ya (Wajib)' : 'Tidak Perlu' }}</div>
                     </div>
                     <div class="sm:col-span-2">
-                        <span class="text-xs font-medium text-slate-500 mb-1 block">Status Booking Psikotes</span>
+                        <span class="text-xs font-medium text-slate-500 mb-1 block">Tahap Booking Psikotes</span>
                         <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black">
                             {{ match($booking->status) {
                                 'selesai' => 'Selesai',
@@ -403,7 +403,7 @@
                                 <label class="text-xs font-medium text-slate-500 mb-1 block">Metode Pelaksanaan</label>
                                 <select name="session_type" class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] bg-white text-sm font-medium text-black min-h-[42px]">
                                     <option value="online" {{ $booking->session_type === 'online' ? 'selected' : '' }}>Online</option>
-                                    <option value="tatap_muka" {{ $booking->session_type !== 'online' ? 'selected' : '' }}>Offline (Tatap Muka)</option>
+                                    <option value="tatap_muka" {{ $booking->session_type !== 'online' ? 'selected' : '' }}>Offline</option>
                                 </select>
                             </div>
                             <div>
@@ -425,7 +425,7 @@
                                 </label>
                             </div>
                             <div class="sm:col-span-2">
-                                <label class="text-xs font-medium text-slate-500 mb-1 block">Status Booking Psikotes</label>
+                                <label class="text-xs font-medium text-slate-500 mb-1 block">Tahap Booking Psikotes</label>
                                 <select name="status" x-model="scheduleStatus" class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] bg-white text-sm font-medium text-black min-h-[42px]">
                                     <option value="baru" {{ $booking->status === 'baru' ? 'selected' : '' }}>Berjalan</option>
                                     <option value="selesai" {{ $booking->status === 'selesai' ? 'selected' : '' }}>Selesai</option>
@@ -482,7 +482,7 @@
                         </div>
                     </div>
                     <div>
-                        <span class="text-xs font-medium text-slate-500 mb-1 block">Status Pembayaran</span>
+                        <span class="text-xs font-medium text-slate-500 mb-1 block">Pembayaran</span>
                         <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black">
                             {{ match($booking->payment_workflow_status) {
                                 'draft_ke_finance' => 'Pengajuan Nota (Finance)',
@@ -521,7 +521,7 @@
                                 </select>
                             </div>
                             <div>
-                                <label class="text-xs font-medium text-slate-500 mb-1 block">Status Pembayaran *</label>
+                                <label class="text-xs font-medium text-slate-500 mb-1 block">Pembayaran *</label>
                                 <select name="payment_workflow_status" class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] bg-white text-sm font-medium text-black min-h-[42px]">
                                     <option value="menunggu_sesi_selesai" {{ $booking->payment_workflow_status === 'menunggu_sesi_selesai' ? 'selected' : '' }}>Belum Ada Tagihan</option>
                                     <option value="draft_ke_finance" {{ $booking->payment_workflow_status === 'draft_ke_finance' ? 'selected' : '' }}>Pengajuan Nota (Email ke Finance)</option>
@@ -531,7 +531,12 @@
                             </div>
                             <div>
                                 <label class="text-xs font-medium text-slate-500 mb-1 block">Nominal Final dari UC Finance (Rp)</label>
-                                <input type="number" name="final_price" value="{{ $booking->final_price }}" placeholder="Nominal akhir termasuk pajak / tarif khusus" class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] bg-white text-sm font-medium text-black min-h-[42px]">
+                                @php $initPsyFinalPrice = old('final_price', $booking->final_price !== null ? (int) round((float) $booking->final_price) : ''); @endphp
+                                <input type="hidden" name="final_price" value="{{ $initPsyFinalPrice }}">
+                                <input type="text" inputmode="numeric" autocomplete="off" data-rupiah-target="final_price"
+                                    value="{{ $initPsyFinalPrice !== '' && $initPsyFinalPrice !== null ? 'Rp ' . number_format((float) $initPsyFinalPrice, 0, ',', '.') : '' }}"
+                                    placeholder="Nominal akhir termasuk pajak / tarif khusus"
+                                    class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] bg-white text-sm font-medium text-black min-h-[42px]">
                             </div>
                             <div>
                                 <label class="text-xs font-medium text-slate-500 mb-1 block">Nomor Invoice Finance</label>
@@ -547,7 +552,7 @@
                             </div>
                             <div class="sm:col-span-2">
                                 <label class="text-xs font-medium text-slate-500 mb-1 block">
-                                    Alasan Perubahan Tarif / Status Pembayaran
+                                    Alasan Perubahan Tarif / Pembayaran
                                     @if($booking->isPaid())
                                         (Wajib diisi — transaksi sudah berstatus Lunas)
                                     @else

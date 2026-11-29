@@ -14,18 +14,15 @@
     <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <form method="GET" action="{{ route('psychotest-bookings.monthly-recap') }}" class="flex flex-wrap items-center gap-2.5">
             <div>
-                <input type="month" name="month" value="{{ $month }}" class="h-[42px] px-3.5 rounded-lg glass-input text-sm font-medium text-black focus:outline-none focus:ring-2 focus:ring-purple-deep">
+                <x-ui.month-picker name="month" :value="$month" />
             </div>
             <div>
-                <select name="scheme" class="h-[42px] px-3.5 rounded-lg glass-input text-sm font-medium text-black focus:outline-none focus:ring-2 focus:ring-purple-deep cursor-pointer">
+                <select name="scheme" onchange="this.form.submit()" class="h-[42px] px-3.5 rounded-lg glass-input text-sm font-medium text-black focus:outline-none focus:ring-2 focus:ring-purple-deep cursor-pointer">
                     <option value="">Semua Skema (I &amp; R)</option>
                     <option value="I" {{ $scheme === 'I' ? 'selected' : '' }}>Rekap Internal UC / HCM (I)</option>
                     <option value="R" {{ $scheme === 'R' ? 'selected' : '' }}>Rekap Perusahaan Tertentu (R)</option>
                 </select>
             </div>
-            <button type="submit" class="h-[42px] px-4 rounded-lg bg-purple-deep hover:bg-purple-deep/90 text-white text-sm font-semibold shadow-xs transition inline-flex items-center justify-center whitespace-nowrap cursor-pointer">
-                Tampilkan Rekap
-            </button>
         </form>
 
         <div class="flex flex-wrap items-center gap-2.5">
@@ -40,24 +37,39 @@
         </div>
     </div>
 
-    {{-- Ringkasan Total --}}
+    {{-- Ringkasan Total (KPI Cards View-Only + Hover Tooltip) --}}
     <div class="glass-card rounded-2xl p-6 grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div>
+        <div class="relative group select-none">
             <span class="text-xs font-medium text-slate-500 mb-1 block">Periode Rekap (Berdasarkan Tanggal Layanan)</span>
             <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black">
                 {{ $start->locale('id')->isoFormat('MMMM Y') }} ({{ $recapBookings->count() }} Order)
             </div>
+            <div role="tooltip" class="pointer-events-none opacity-0 invisible translate-y-1 group-hover:opacity-100 group-hover:visible group-hover:translate-y-0 transition-all duration-150 absolute left-0 top-full mt-2 w-72 z-40 rounded-xl bg-slate-900 text-white px-4 py-3 shadow-lg">
+                <span class="absolute -top-1 left-6 w-2.5 h-2.5 rotate-45 bg-slate-900"></span>
+                <p class="text-xs font-semibold text-white">Periode Rekap</p>
+                <p class="text-xs font-normal text-slate-200 leading-relaxed mt-1">Bulan pelaksanaan layanan dan total jumlah order skema Rekap Internal (I) maupun Rekap Perusahaan (R) pada periode terpilih.</p>
+            </div>
         </div>
-        <div>
+        <div class="relative group select-none">
             <span class="text-xs font-medium text-slate-500 mb-1 block">Total Harga Dasar Hadir (Sebelum Pajak)</span>
             <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black">
                 Rp {{ number_format($totalBase, 0, ',', '.') }}
             </div>
+            <div role="tooltip" class="pointer-events-none opacity-0 invisible translate-y-1 group-hover:opacity-100 group-hover:visible group-hover:translate-y-0 transition-all duration-150 absolute left-1/2 -translate-x-1/2 top-full mt-2 w-72 z-40 rounded-xl bg-slate-900 text-white px-4 py-3 shadow-lg">
+                <span class="absolute -top-1 left-1/2 -translate-x-1/2 w-2.5 h-2.5 rotate-45 bg-slate-900"></span>
+                <p class="text-xs font-semibold text-white">Total Harga Dasar Hadir</p>
+                <p class="text-xs font-normal text-slate-200 leading-relaxed mt-1">Akumulasi harga dasar katalog layanan berdasarkan peserta yang hadir (peserta absen tidak dihitung), sebelum penyesuaian pajak UC Finance.</p>
+            </div>
         </div>
-        <div>
+        <div class="relative group select-none">
             <span class="text-xs font-medium text-slate-500 mb-1 block">Estimasi Total Tagihan Final</span>
             <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black">
                 Rp {{ number_format($totalFinal, 0, ',', '.') }}
+            </div>
+            <div role="tooltip" class="pointer-events-none opacity-0 invisible translate-y-1 group-hover:opacity-100 group-hover:visible group-hover:translate-y-0 transition-all duration-150 absolute right-0 top-full mt-2 w-72 z-40 rounded-xl bg-slate-900 text-white px-4 py-3 shadow-lg">
+                <span class="absolute -top-1 right-6 w-2.5 h-2.5 rotate-45 bg-slate-900"></span>
+                <p class="text-xs font-semibold text-white">Estimasi Total Tagihan Final</p>
+                <p class="text-xs font-normal text-slate-200 leading-relaxed mt-1">Total nominal tagihan akhir sesuai angka final dari UC Finance (termasuk PPN/PPh atau tarif khusus); bila belum diinput, mengacu pada harga dasar.</p>
             </div>
         </div>
     </div>
@@ -71,7 +83,7 @@
             <table class="w-full text-[13px] font-medium">
                 <thead>
                     <tr class="bg-slate-100 text-slate-700 font-semibold select-none border-b border-slate-200">
-                        <th class="px-6 py-3.5 text-left font-semibold">Tanggal</th>
+                        <th class="px-6 py-3.5 text-center font-semibold">Tanggal</th>
                         <th class="px-6 py-3.5 text-left font-semibold">Layanan</th>
                         <th class="px-6 py-3.5 text-left font-semibold">Kode</th>
                         <th class="px-6 py-3.5 text-left font-semibold">Perusahaan / Unit</th>
@@ -80,7 +92,7 @@
                         <th class="px-6 py-3.5 text-left font-semibold">Paket &amp; Peserta Ditagih</th>
                         <th class="px-6 py-3.5 text-left font-semibold">Harga Dasar</th>
                         <th class="px-6 py-3.5 text-left font-semibold">Nominal Final</th>
-                        <th class="px-6 py-3.5 text-left font-semibold">Status Bayar</th>
+                        <th class="px-6 py-3.5 text-left font-semibold">Pembayaran</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-[#F3EAFB]">
@@ -94,7 +106,7 @@
                             $billableCand = max(0, $totalCand - $absentCand);
                         @endphp
                         <tr class="table-row-clickable hover:bg-slate-100 active:bg-slate-200 transition-colors duration-150 cursor-pointer">
-                            <td class="p-0"><a href="{{ $detailUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-[13px] font-medium whitespace-nowrap">{{ $b->tanggal_dijadwalkan ? $b->tanggal_dijadwalkan->format('d/m/Y') : '-' }}</a></td>
+                            <td class="p-0 text-center"><a href="{{ $detailUrl }}" class="block w-full h-full px-6 py-3.5 text-center text-black text-[13px] font-medium whitespace-nowrap">{{ $b->tanggal_dijadwalkan ? $b->tanggal_dijadwalkan->format('d/m/Y') : '-' }}</a></td>
                             <td class="p-0"><a href="{{ $detailUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-[13px] font-medium whitespace-nowrap">{{ $b->kategori === 'psikotes' ? 'Psikotes' : 'Konseling' }}</a></td>
                             <td class="p-0"><a href="{{ $detailUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-[13px] font-medium whitespace-nowrap">{{ $b->billing_scheme }}</a></td>
                             <td class="p-0"><a href="{{ $detailUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-[13px] font-medium whitespace-nowrap">{{ $b->company?->name ?? ($b->kategori === 'konseling' ? 'Internal UC / HCM' : ($b->client?->name ?? '-')) }}</a></td>

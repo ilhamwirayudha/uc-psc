@@ -33,7 +33,7 @@
 - **Standar Ukuran Toolbar Pencarian, Filter, & Tombol Aksi Global (Strict Rule)**:
   - Seluruh toolbar di semua halaman daftar/index **WAJIB** menggunakan ukuran dan gaya seragam (dilarang mencampur `text-xs` / `py-2` atau lebar kotak search yang berbeda-beda):
     - **Tinggi seragam:** `h-[42px]` untuk seluruh search input, `<select>` filter, `<input type="date|month">`, tombol sekunder (`Reset`, `Rekap Bulanan`, `Export`), dan tombol CTA utama.
-    - **Kotak Pencarian:** `w-full sm:w-96` dengan input `w-full h-[42px] pl-10 pr-8 glass-input rounded-lg text-sm font-medium text-black placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-purple-deep`.
+    - **Kotak Pencarian:** `w-full sm:w-96` dengan input `w-full h-[42px] pl-10 pr-9 glass-input rounded-lg text-sm font-medium text-black placeholder:text-slate-400 text-ellipsis focus:outline-none focus:ring-2 focus:ring-purple-deep` dan placeholder ringkas maksimal 48 karakter agar tidak pernah terpotong.
     - **Dropdown Filter (`<select>`) & Date Filter:** `h-[42px] px-3.5 glass-input rounded-lg text-sm font-medium text-black focus:outline-none focus:ring-2 focus:ring-purple-deep cursor-pointer`.
     - **Tombol Aksi Toolbar:** `h-[42px] px-4 rounded-lg text-sm font-semibold` (jarak antar item filter `gap-2.5`, antar sisi kiri-kanan `gap-3`).
 - **Desain Field Isian Data: Mode View (Read-Only) vs Mode Edit (Editable) (Strict Rule)**:
@@ -66,8 +66,8 @@
 
 ### 5. Penyajian Data Tabel & Siklus Pengurutan 3-Mode (Strict Rule)
 - **Dilarang Font Bold pada Teks di Dalam Tabel (Strict Rule)**: Dilarang keras menggunakan bobot font tebal (`font-bold`, `font-semibold`, `font-extrabold`, tag `<b>`, tag `<strong>`) untuk seluruh teks data yang berada di dalam baris/sel tabel (`<td>`). Seluruh teks isian tabel wajib konsisten menggunakan bobot netral `font-medium` (atau `font-normal`).
-- **Data Tabel Wajib Pure Teks Tanpa Styling**: Seluruh data isian di dalam kolom tabel di website ini **WAJIB murni teks biasa (pure text)** tanpa styling visual apapun.
-- **Dilarang Keras**: Menggunakan badge, pill, chip, background warna (`bg-purple-50`, `bg-slate-100`, dll.), border box, atau rounded container pada nilai data di dalam sel tabel.
+- **Data Tabel Wajib Pure Teks Tanpa Styling, Ikon, Emoji, Maupun Avatar (Strict Rule)**: Seluruh data isian di dalam kolom tabel (`<td>`) di website ini **WAJIB murni teks biasa (pure text)** tanpa styling visual, ikon SVG, emoji, maupun foto profil/avatar bulat (avatar/foto profil hanya ditampilkan pada halaman Detail atau modal profil).
+- **Dilarang Keras**: Menggunakan badge, pill, chip, avatar/foto profil, ikon SVG, emoji, background warna (`bg-purple-50`, `bg-slate-100`, dll.), border box, atau rounded container pada nilai data di dalam sel tabel (`<td>`). Terkunci otomatis di `ColorConsistencyGuardTest::test_directory_table_data_cells_are_strict_pure_text`.
 - **Format Standar**: Nilai data disajikan langsung sebagai teks netral (`text-black text-xs font-medium whitespace-nowrap`).
 - **Wajib Siklus 3-Mode Sorting (Dilarang Toggle Biner 2-Arah)**:
   - **State Awal (Default)**: Saat halaman pertama kali dimuat, indikator sort wajib **non-aktif / netral (`sortCol = null`)** dengan ikon netral (`↕`, `text-white/70` pada header tabel ungu). Dilarang langsung aktif dengan panah satu arah.
@@ -76,9 +76,9 @@
 - **Efek Hover Baris Tabel Clickable**: Baris tabel yang dapat diklik (*clickable row*) **wajib menggelap saat kursor hover melewatinya** (`table-row-clickable hover:bg-slate-100 active:bg-slate-200 transition-colors duration-150 cursor-pointer`) untuk memberi indikasi interaktif seperti tombol.
 - Rujukan aturan lengkap tersedia pada [table-data-styling.md](file:///.agents/rules/table-data-styling.md).
 
-### 6. Standar Format Tanggal & Waktu (Strict Rule)
-- **Kolom Tabel**: Seluruh penulisan tanggal dan waktu di dalam kolom tabel wajib menggunakan format numerik ringkas `29/10/2026 12:10` (format `d/m/Y H:i` tanpa detik dan tanpa `WIB`).
-- **Desain Card & Field**: Seluruh penulisan tanggal dan waktu di dalam card, subcard, modal, atau field data wajib menggunakan format Bahasa Indonesia baku tanpa imbuhan WIB: `29 Oktober 2026, 12:10` (format `D MMMM Y, HH:mm`).
+### 6. Standar Format & Perataan Tanggal & Waktu (Strict Rule)
+- **Kolom Tabel:** Seluruh penulisan tanggal dan waktu di dalam kolom tabel wajib menggunakan format numerik ringkas `29/10/2026 12:10` (format `d/m/Y H:i` tanpa detik dan tanpa `WIB`), serta **wajib rata tengah (`text-center`)** baik pada header (`<th>`) maupun sel isian (`<td>`) untuk seluruh kolom tanggal, jam mulai, jam selesai, waktu masuk, dan deadline agar sejajar rapi di tengah kolom.
+- **Desain Card & Field:** Seluruh penulisan tanggal dan waktu di dalam card, subcard, modal, atau field data wajib menggunakan format Bahasa Indonesia baku tanpa imbuhan WIB: `29 Oktober 2026, 12:10` (format `D MMMM Y, HH:mm`).
 - Rujukan aturan lengkap tersedia pada [datetime-formatting.md](file:///.agents/rules/datetime-formatting.md).
 
 ### 7. Standarisasi Desain Tombol (Strict Rule)
@@ -108,12 +108,14 @@
   - Seluruh penambahan form, mode edit, modal pengeditan, atau komponen pengisian data baru di masa depan **WAJIB secara otomatis mengimplementasikan handling proteksi unsaved changes ini tanpa perlu diminta ulang atau ditest manual**.
 - Rujukan aturan lengkap dan catatan post-mortem tersedia pada [unsaved-changes-guard.md](file:///.agents/rules/unsaved-changes-guard.md).
 
-### 10. Sinkronisasi Biodata Klien & Standar Modal Formulir (Dossier) (Strict Rule)
-- **Auto-Sync Biodata ke Berkas Formulir**:
-  - Setiap kali data master klien diperbarui dan disimpan pada tab Biodata Klien (`/clients/{id}`), backend **WAJIB otomatis menyinkronkan (auto-sync)** data perubahan (nama, tanggal/tempat lahir, gender, telepon, email, agama, pendidikan, alamat) ke seluruh arsip berkas formulir klien di tabel `client_forms.answers` melalui method `Client::syncToClientForms()`.
-  - Staf cukup melakukan perbaikan 1 kali di tab Biodata Klien untuk menjamin konsistensi data di seluruh sistem.
+### 10. Arsip Formulir Permanen (Immutable Snapshot) & Standar Modal Formulir (Dossier) (Strict Rule)
+- **Arsip Formulir Bersifat Permanen (Immutable / Read-Only)**:
+  - Setiap formulir yang dikirim klien melalui halaman formulir publik (`client_forms`) merupakan **snapshot permanen** (memuat Lembar Persetujuan / *Informed Consent* dan cap waktu pengisian) yang terpisah dari data master website.
+  - Saat formulir masuk pertama kali, data boleh disalin (**satu arah**) untuk membuat/melengkapi data master klien di tabel `clients`.
+  - **Dilarang Keras** menyinkronkan balik perubahan Biodata Klien di website (`clients`) ke tabel `client_forms` (`client_name`, `client_phone`, maupun `answers`), dan **dilarang** menyediakan fitur edit jawaban pada modal arsip formulir (`canEditClientDossier: false`, `PUT /formulir-klien/{clientForm}` mengembalikan `403`).
+  - Perubahan/koreksi data klien (termasuk Biodata Pasangan di `clients.partner_biodata`) hanya berlaku pada data master website (`clients`), sementara arsip formulir di **Log Formulir Masuk**, **Hasil Respon Formulir**, dan **Modal Dossier Detail Klien** tetap utuh sesuai isian asli klien saat mengirim formulir.
 - **Presisi Modal Formulir 1-to-1 Per Jenis Layanan**:
-  - Tampilan modal berkas formulir (`client-profile-detail.blade.php` dan `client-forms-summary-results.blade.php`) **WAJIB** presisi 1-to-1 sesuai template formulir aslinya (`dewasa`, `pra_nikah`, `pernikahan`, `anak`, `non_industri`, `biography_en`, `industri`).
+  - Tampilan modal berkas formulir (`client-profile-detail.blade.php`, `incoming-form-log.blade.php`, dan `client-forms-summary-results.blade.php`) **WAJIB** presisi 1-to-1 sesuai template formulir aslinya (`dewasa`, `pra_nikah`, `pernikahan`, `anak`, `non_industri`, `biography_en`, `industri`) dan bersifat **100% read-only**.
   - **Dilarang Keras** menampilkan section atau field formulir lain yang tidak relevan (seperti pertanyaan psikologis konseling dewasa di modal pra-nikah dengan nilai `-`).
   - **Judul Head Card Modal**: Wajib menggunakan nama jenis formulir/layanan (misal: "Konseling Pra-Nikah"), bukan nama klien.
   - **Waktu Pengisian Form**: Diletakkan di subcard Lembar Persetujuan pada sisi kanan dengan teks hitam pekat (`text-black text-base font-medium`).
@@ -142,3 +144,18 @@
 - **Internal Scroll di Dalam Kontainer Data:** Jika konten tabel, daftar, atau panel melebihi tinggi area yang tersedia, scroll **wajib** terjadi di dalam kontainer card/tabelnya (`flex flex-col lg:flex-1 lg:min-h-0` dengan body `overflow-auto custom-scrollbar flex-1 min-h-0` dan footer/paginasi `shrink-0`), bukan menggeser seluruh halaman keluar dari batas bawah sidebar.
 - **Pengecualian Tunggal — Modal / Pop-up:** Halaman/tampilan yang diperbolehkan untuk di-scroll secara bebas hanyalah **modal / pop-up** (misal modal detail berkas formulir, modal edit data, modal tambah booking), karena isi data di dalam modal bersifat variatif dan panjang.
 - Rujukan aturan lengkap tersedia pada [viewport-lock-layout.md](file:///.agents/rules/viewport-lock-layout.md).
+
+### 14. Standar KPI Cards Global — Non-Clickable & Hover Tooltip Penjelasan (Dengan Pengecualian Halaman Layanan)
+- **Standar Global (View-Only Display):** Secara default, KPI Cards / kartu ringkasan angka metrik di halaman website ini (Dashboard, Log Formulir Masuk, Rekap Bulanan, dan modul non-layanan lainnya) **DILARANG KERAS** bersifat klikabel (`<a>`, `<button>`, `@click`, `onclick`, atau `cursor-pointer`). KPI Cards murni berfungsi sebagai **tampilan informasi** saja (aksi filter dilakukan melalui toolbar).
+- **Pengecualian Khusus Halaman Layanan (`Layanan Konseling` & `Layanan Psikotes`):** Pada dua halaman operasional layanan tersebut, seluruh KPI Cards bersifat **klikabel sebagai pintasan *autoscroll*** menuju card tabel tahap yang diwakilinya (`scrollToSection()`).
+- **Wajib Hover Tooltip Penjelasan:** Setiap KPI Card **WAJIB** dibungkus kontainer `relative group` dengan kartu `select-none` dan memiliki popover tooltip hover (`role="tooltip"`, `pointer-events-none opacity-0 invisible group-hover:opacity-100 group-hover:visible`, latar `bg-slate-900 text-white rounded-xl px-4 py-3 shadow-lg z-40`) yang menjelaskan secara singkat dan jelas arti informasi/metrik yang diwakilkan oleh KPI Card tersebut.
+- **Posisi Tooltip Aman Anti-Terpotong:** Kartu paling kiri menggunakan `left-0` (panah `left-6`), kartu tengah menggunakan `left-1/2 -translate-x-1/2`, dan kartu paling kanan menggunakan `right-0` (panah `right-6`).
+
+### 15. Kamus Istilah Antarmuka Website — 1 Kata = 1 Makna Spesifik (Strict Rule)
+Berlaku khusus pada **tampilan antarmuka website dashboard** (bukan label pertanyaan Google Form/biodata klien) untuk seluruh komponen saat ini maupun pembuatan fitur kedepannya (*current and future creation*). Dilarang mencampuradukkan kata **"Status"** untuk banyak konsep berbeda:
+- **`Tahap`:** Khusus alur siklus hidup / bagian tabel layanan (`Semua Tahap`, `Tahap Sesi`, `Tahap Layanan`, `Tahap Sesi Booking`, `Tahap Booking Psikotes`, `Rincian Tahap & Tindak Lanjut`).
+- **`Pembayaran` / `Bayar`:** Khusus kondisi pelunasan & penagihan (`Semua Pembayaran`, `Pembayaran Konseling`, `Pembayaran Overtime`, `Bayar Konseling`, `Bayar Overtime`, `Pembayaran`).
+- **`Tindak Lanjut`:** Khusus antrean baca/booking pada Log Formulir Masuk (`Semua Tindak Lanjut`, kolom `Tindak Lanjut`).
+- **`Progres`:** Khusus kemajuan pengerjaan tugas psikotes/laporan (`Progres Draft HPP`, `Progres Editing`, `Progres Laporan`, `Progres / Aksi`).
+- **`Kalender (GCal)` / `Pengiriman Kilat`:** Khusus sinkronisasi Google Calendar & pengiriman cepat KILAT.
+- **`Status`:** Dikunci **khusus untuk 1 makna saja** di seluruh tampilan website, yaitu **keaktifan entitas (`Aktif` / `Nonaktif`)** pada Psikolog, Perusahaan, dan Akun Tim.

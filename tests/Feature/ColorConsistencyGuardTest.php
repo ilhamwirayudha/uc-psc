@@ -277,14 +277,20 @@ class ColorConsistencyGuardTest extends TestCase
                         continue;
                     }
                     $line = substr_count(substr($content, 0, $offset), "\n") + 1;
-                    foreach (['h-[42px]', 'rounded-lg', 'text-sm'] as $req) {
+                    foreach (['h-[42px]', 'rounded-lg', 'text-sm', 'pr-9'] as $req) {
                         if (! str_contains($tag, $req)) {
                             $violations[] = "{$relative}:{$line} — Input pencarian toolbar wajib memiliki `{$req}`.";
                         }
                     }
+                    if (preg_match('/placeholder="([^"]+)"/i', $tag, $phMatch)) {
+                        $phLen = mb_strlen($phMatch[1]);
+                        if ($phLen > 48) {
+                            $violations[] = "{$relative}:{$line} — Teks placeholder pencarian terlalu panjang ({$phLen} karakter, maks 48 karakter) agar tidak terpotong di dalam `sm:w-96`.";
+                        }
+                    }
                     $before = substr($content, max(0, $offset - 450), min(450, $offset));
                     if (! str_contains($before, 'sm:w-96')) {
-                        $violations[] = "{$relative}:{$line} — Container kotak pencarian toolbar wajib memakai lebar seragam `sm:w-96`.";
+                        $violations[] = "{$relative}:{$line} — Container kotak pencarian toolbar wajib memakai lebar seragam `sm:w-96` agar proporsional lintas halaman.";
                     }
                 }
             }
@@ -330,5 +336,115 @@ class ColorConsistencyGuardTest extends TestCase
         }
 
         $this->assertSame([], $violations, "Pelanggaran konsistensi ukuran komponen terdeteksi:\n- " . implode("\n- ", $violations));
+    }
+
+    public function test_directory_table_data_cells_are_strict_pure_text(): void
+    {
+        $violations = [];
+
+        $strictPureTextTables = [
+            'clients/client-list-table.blade.php',
+            'companies/company-list-table.blade.php',
+            'counselors/counselor-directory-table.blade.php',
+            'counselors/counselor-detail.blade.php',
+            'client-forms/incoming-form-log.blade.php',
+            'bookings/booking-counseling-list.blade.php',
+            'bookings/booking-psychotest-list.blade.php',
+            'activity-logs/index.blade.php',
+        ];
+
+        $emojiRegex = '/[\x{1F300}-\x{1FAFF}\x{2600}-\x{27BF}]/u';
+
+        foreach ($strictPureTextTables as $relative) {
+            $content = file_get_contents(resource_path('views/' . $relative));
+            $this->assertNotFalse($content, "Gagal membaca {$relative}");
+
+            if (! preg_match_all('/<tbody\b[^>]*>(.*?)<\/tbody>/is', $content, $tbodies, PREG_OFFSET_CAPTURE)) {
+                continue;
+            }
+
+            foreach ($tbodies[1] as [$tbodyHtml, $tbodyOffset]) {
+                if (! preg_match_all('/<td\b([^>]*)>(.*?)<\/td>/is', $tbodyHtml, $tds, PREG_SET_ORDER | PREG_OFFSET_CAPTURE)) {
+                    continue;
+                }
+                foreach ($tds as $tdMatch) {
+                    $tdAttrs = $tdMatch[1][0];
+                    $tdInner = $tdMatch[2][0];
+                    // Lewati empty state (colspan)
+                    if (preg_match('/\bcolspan\s*=/i', $tdAttrs)) {
+                        continue;
+                    }
+                    $line = substr_count(substr($content, 0, $tbodyOffset + $tdMatch[0][1]), "\n") + 1;
+                    if (preg_match('/<(svg|img)\b/i', $tdInner)) {
+                        $violations[] = "{$relative}:{$line} — Sel data tabel (<td>) dilarang berisi ikon <svg> atau gambar/avatar <img> (wajib pure text).";
+                    }
+                    if (preg_match($emojiRegex, $tdInner)) {
+                        $violations[] = "{$relative}:{$line} — Sel data tabel (<td>) dilarang berisi emoji (wajib pure text).";
+                    }
+                }
+            }
+        }
+
+        $this->assertSame([], $violations, "Pelanggaran aturan tabel pure text tanpa ikon/emoji/avatar terdeteksi:\n- " . implode("\n- ", $violations));
+    }
+
+    /**
+     * Memastikan seluruh view internal, controller, dan model presenter mematuhi standar
+     * format tanggal & jam (tanpa detik H:i:s, tanpa WIB, tanpa bulan singkatan d M Y / j M Y).
+     */
+    public function test_internal_views_and_presenters_follow_strict_datetime_formatting_standards(): void
+    {
+        $violations = [];
+
+        foreach ($this->getInternalBladeFiles() as $relative) {
+            $content = file_get_contents(resource_path('views/' . $relative));
+            $this->assertNotFalse($content, "Gagal membaca {$relative}");
+
+            $patterns = [
+                '/\-\>format\(\s*[\'"]H:i:s[\'"]\s*\)/' => 'Dilarang menampilkan detik H:i:s pada tampilan UI (gunakan H:i).',
+                '/\-\>translatedFormat\(\s*[\'"][^\'"]*H:i:s[^\'"]*[\'"]\s*\)/' => 'Dilarang menampilkan detik H:i:s pada tampilan UI.',
+                '/\-\>format\(\s*[\'"]d M Y[\'"]\s*\)/' => 'Dilarang menggunakan format d M Y (gunakan d/m/Y di tabel atau D MMMM Y di card).',
+                '/\-\>translatedFormat\(\s*[\'"](?:d F Y|j M Y)[^\'"]*[\'"]\s*\)/' => 'Gunakan isoFormat(\'D MMMM Y\') untuk card atau format(\'d/m/Y\') untuk tabel.',
+                '/(?:\+|\.)\s*[\'"]\s*WIB[\'"]|\$\{[^}]+\}\s*WIB\b/' => 'Dilarang menampilkan akhiran WIB pada tanggal/jam UI.',
+            ];
+
+            foreach ($patterns as $regex => $message) {
+                if (preg_match_all($regex, $content, $matches, PREG_OFFSET_CAPTURE)) {
+                    foreach ($matches[0] as [$matchText, $offset]) {
+                        $line = substr_count(substr($content, 0, $offset), "\n") + 1;
+                        $violations[] = "{$relative}:{$line} ({$matchText}) — {$message}";
+                    }
+                }
+            }
+        }
+
+        $presenterFiles = [
+            app_path('Http/Controllers/BookingController.php'),
+            app_path('Http/Controllers/DashboardController.php'),
+            app_path('Models/Client.php'),
+        ];
+
+        foreach ($presenterFiles as $file) {
+            $relative = str_replace(base_path() . DIRECTORY_SEPARATOR, '', $file);
+            $content = file_get_contents($file);
+            $this->assertNotFalse($content, "Gagal membaca {$relative}");
+
+            $presenterPatterns = [
+                '/\-\>format\(\s*[\'"]d M Y(?:, H:i)?[\'"]\s*\)/' => 'Gunakan locale(\'id\')->isoFormat(\'D MMMM Y\') / isoFormat(\'D MMMM Y, HH:mm\').',
+                '/\-\>translatedFormat\(\s*[\'"]j M Y,\s*H:i[\'"]\s*\)/' => 'Gunakan locale(\'id\')->isoFormat(\'D MMMM Y, HH:mm\').',
+                '/\.\s*[\'"]\s*WIB[\'"]/' => 'Dilarang menambahkan akhiran WIB pada presenter UI.',
+            ];
+
+            foreach ($presenterPatterns as $regex => $message) {
+                if (preg_match_all($regex, $content, $matches, PREG_OFFSET_CAPTURE)) {
+                    foreach ($matches[0] as [$matchText, $offset]) {
+                        $line = substr_count(substr($content, 0, $offset), "\n") + 1;
+                        $violations[] = "{$relative}:{$line} ({$matchText}) — {$message}";
+                    }
+                }
+            }
+        }
+
+        $this->assertSame([], $violations, "Pelanggaran standar format tanggal & waktu terdeteksi:\n- " . implode("\n- ", $violations));
     }
 }

@@ -44,7 +44,6 @@ class RouteSmokeTest extends TestCase
             route('psychotest-bookings.monthly-recap'),
             route('psychotest-bookings.show', $psychotestBooking),
             route('bookings.index'),
-            route('bookings.show', $counselingBooking),
             route('calendar.index'),
             route('staff-management.index'),
             route('staff-management.index', ['role' => 'staff']),
@@ -60,6 +59,13 @@ class RouteSmokeTest extends TestCase
             $response = $this->get($url);
             $response->assertStatus(200);
         }
+
+        // Detail booking konseling sekarang terpadu pada modal di Layanan Konseling (?open_detail=)
+        $this->get(route('bookings.show', $counselingBooking))
+            ->assertRedirect(route('bookings.counseling', ['open_detail' => $counselingBooking->id]));
+        $this->getJson(route('bookings.detail-json', $counselingBooking))
+            ->assertStatus(200)
+            ->assertJsonPath('booking.id', $counselingBooking->id);
     }
 
     public function test_staff_and_psikolog_can_load_scoped_pages(): void

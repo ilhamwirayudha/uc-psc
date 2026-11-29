@@ -25,6 +25,43 @@ class BookingController extends Controller
     use AuthorizesRequests;
 
     /**
+     * Format data klien untuk konsumsi modal booking (Buat & Detail/Edit).
+     */
+    private function formatClientForModal(Client $client): array
+    {
+        $latestForm = $client->clientForms->first();
+        $jobTitle = $client->occupation;
+        if ($jobTitle && str_contains($jobTitle, ' - ')) {
+            $parts = explode(' - ', $jobTitle);
+            $jobTitle = trim($parts[0]);
+        }
+        $formattedDob = ($client->birth_place ?? '-') . ($client->dob ? ', ' . $client->dob->locale('id')->isoFormat('D MMMM Y') : '');
+
+        return [
+            'id' => $client->id,
+            'name' => $client->name,
+            'pic_name' => $client->pic_name,
+            'company_name' => $client->company_name,
+            'company_name_display' => $client->company_name ?? ($client->pic_name ?? '-'),
+            'jenis' => $client->jenis,
+            'phone' => $client->phone,
+            'email' => $client->email,
+            'occupation' => $client->occupation,
+            'occupation_display' => $jobTitle ?: '-',
+            'gender_display' => $client->gender_label ?: '-',
+            'birth_place_display' => $client->birth_place ?: '-',
+            'dob_display' => $client->dob ? $client->dob->locale('id')->isoFormat('D MMMM Y') : '-',
+            'formatted_dob' => $formattedDob ?: '-',
+            'education_display' => $client->education_label ?? ($client->education ?? '-'),
+            'religion_display' => $client->religion_label ?: '-',
+            'address_display' => $client->address ?? '-',
+            'latest_form_type_label' => $latestForm ? $latestForm->form_type_label : null,
+            'latest_form_date' => $latestForm && $latestForm->created_at ? $latestForm->created_at->locale('id')->isoFormat('D MMMM Y, HH:mm') : null,
+            'latest_form_raw_type' => $latestForm ? $latestForm->form_type : null,
+        ];
+    }
+
+    /**
      * Endpoint JSON ringan untuk lazy-load data modal Buat Booking saat modal dibuka.
      */
     public function modalData(Request $request)
@@ -42,36 +79,7 @@ class BookingController extends Controller
             $clientQuery->visibleToUser($user);
         }
 
-        $clients = $clientQuery->get()->map(function (Client $client) {
-            $latestForm = $client->clientForms->first();
-            $jobTitle = $client->occupation;
-            if ($jobTitle && str_contains($jobTitle, ' - ')) {
-                $parts = explode(' - ', $jobTitle);
-                $jobTitle = trim($parts[0]);
-            }
-            $formattedDob = ($client->birth_place ?? '-') . ($client->dob ? ', ' . $client->dob->locale('id')->isoFormat('D MMMM Y') : '');
-
-            return [
-                'id' => $client->id,
-                'name' => $client->name,
-                'pic_name' => $client->pic_name,
-                'company_name' => $client->company_name,
-                'company_name_display' => $client->company_name ?? ($client->pic_name ?? '-'),
-                'jenis' => $client->jenis,
-                'phone' => $client->phone,
-                'email' => $client->email,
-                'occupation' => $client->occupation,
-                'occupation_display' => $jobTitle ?: '-',
-                'gender_display' => $client->gender_label ?: '-',
-                'formatted_dob' => $formattedDob ?: '-',
-                'education_display' => $client->education_label ?? ($client->education ?? '-'),
-                'religion_display' => $client->religion_label ?: '-',
-                'address_display' => $client->address ?? '-',
-                'latest_form_type_label' => $latestForm ? $latestForm->form_type_label : null,
-                'latest_form_date' => $latestForm && $latestForm->created_at ? $latestForm->created_at->locale('id')->isoFormat('D MMMM Y, HH:mm') : null,
-                'latest_form_raw_type' => $latestForm ? $latestForm->form_type : null,
-            ];
-        })->values();
+        $clients = $clientQuery->get()->map(fn (Client $client) => $this->formatClientForModal($client))->values();
 
         $counselors = Counselor::where('status', 'active')->orderBy('name')->get(['id', 'name']);
         $staffs = User::whereIn('role', ['staff', 'admin'])->orderBy('name')->get(['id', 'name']);
@@ -82,6 +90,111 @@ class BookingController extends Controller
             'counselors' => $counselors,
             'staffs' => $staffs,
             'companies' => $companies,
+        ]);
+    }
+
+    /**
+     * Endpoint JSON detail booking konseling untuk mode Detail/Edit pada modal booking terpadu.
+     */
+    public function detailJson(Booking $booking)
+    {
+        $this->authorize('view', $booking);
+
+        $booking->load([
+            'clientForm:id,client_id,form_type,service_preference,created_at',
+            'client.clientForms' => fn ($q) => $q->select(['id', 'client_id', 'form_type', 'service_preference', 'created_at'])->latest(),
+            'counselor:id,name',
+        ]);
+
+        $user = auth()->user();
+        $isAdmin = $user->isAdmin();
+
+        $formEntryLabel = $booking->clientForm?->created_at
+            ? $booking->clientForm->created_at->locale('id')->isoFormat('D MMMM Y, HH:mm')
+            : ($booking->tanggal_booking_dibuat
+                ? $booking->tanggal_booking_dibuat->locale('id')->isoFormat('D MMMM Y')
+                : '-');
+
+        $rawPkg = trim((string) ($booking->service_package_name ?? ''));
+        $counselingJenis = '';
+        $counselingMetode = '';
+        $counselingKlien = '';
+        $counselingKategori = '';
+        if ($rawPkg !== '' && preg_match('/^Konseling\s+(Pro|Reguler)\s*-\s*(Offline|Online)\s*-\s*(WNI|WNA)\s*-\s*(Umum|Kerja Sama)$/i', $rawPkg, $m)) {
+            $counselingJenis = strcasecmp($m[1], 'Pro') === 0 ? 'Pro' : 'Reguler';
+            $counselingMetode = strcasecmp($m[2], 'Online') === 0 ? 'Online' : 'Offline';
+            $counselingKlien = strtoupper($m[3]) === 'WNA' ? 'WNA' : 'WNI';
+            $counselingKategori = strcasecmp($m[4], 'Kerja Sama') === 0 ? 'Kerja Sama' : 'Umum';
+        }
+
+        $startTime = $booking->session_start ? substr($booking->session_start, 0, 5) : '';
+        $endTime = $booking->session_end ? substr($booking->session_end, 0, 5) : '';
+        if ((empty($startTime) || empty($endTime)) && !empty($booking->notes) && preg_match('/(?:Waktu|Jam)\s*:\s*([0-9]{1,2}:[0-9]{2})(?:\s*-\s*([0-9]{1,2}:[0-9]{2}))?/i', $booking->notes, $matches)) {
+            if (empty($startTime)) $startTime = $matches[1] ?? '';
+            if (empty($endTime)) $endTime = $matches[2] ?? '';
+        }
+
+        $rawFormPref = trim((string) ($booking->clientForm?->service_preference ?? $booking->client?->clientForms?->first()?->service_preference ?? ''));
+        $servicePrefLabel = $rawFormPref !== '' ? ucfirst(strtolower($rawFormPref)) : '-';
+
+        return response()->json([
+            'booking' => [
+                'id' => $booking->id,
+                'kategori' => $booking->kategori,
+                'client_id' => $booking->client_id,
+                'display_client_name' => $booking->display_client_name,
+                'form_type_label' => $booking->clientForm?->form_type_label,
+                'service_preference_label' => $servicePrefLabel,
+                'counselor_id' => $booking->counselor_id ? (string) $booking->counselor_id : '',
+                'counselor_name' => $booking->counselor?->name,
+                'service_package_name' => $rawPkg,
+                'counseling_jenis' => $counselingJenis,
+                'counseling_metode' => $counselingMetode,
+                'counseling_klien' => $counselingKlien,
+                'counseling_kategori' => $counselingKategori,
+                'price' => $booking->price !== null ? (int) $booking->price : null,
+                'final_price' => $isAdmin && $booking->final_price !== null ? (int) $booking->final_price : '',
+                'overtime_price' => $booking->overtime_price !== null ? (int) $booking->overtime_price : null,
+                'billing_scheme' => $booking->billing_scheme ?: 'v',
+                'tanggal_booking_dibuat' => $booking->tanggal_booking_dibuat ? $booking->tanggal_booking_dibuat->format('Y-m-d') : '',
+                'tanggal_formulir_masuk_label' => $formEntryLabel,
+                'tanggal_dijadwalkan' => $booking->tanggal_dijadwalkan ? $booking->tanggal_dijadwalkan->format('Y-m-d') : '',
+                'start_time' => $startTime,
+                'end_time' => $endTime,
+                'session_type' => $booking->session_type ?? '',
+                'location' => $booking->location ?? '',
+                'status' => $booking->status ?: 'data_masuk',
+                'notes' => $booking->notes ?? '',
+                'session_notes' => $booking->session_notes ?? '',
+                'payment_workflow_status' => $isAdmin ? ($booking->payment_workflow_status ?: 'menunggu_sesi_selesai') : 'menunggu_sesi_selesai',
+                'va_number' => $isAdmin ? ($booking->va_number ?? '') : '',
+                'finance_invoice_number' => $isAdmin ? ($booking->finance_invoice_number ?? '') : '',
+                'payment_proof_notes' => $isAdmin ? ($booking->payment_proof_notes ?? '') : '',
+                'is_overtime' => (bool) $booking->is_overtime,
+                'overtime_minutes' => (int) ($booking->overtime_minutes ?? 0),
+                'overtime_units' => (int) ($booking->overtime_units ?? 0),
+                'overtime_payment_status' => $isAdmin ? ($booking->overtime_payment_status ?: 'tidak_ada') : 'tidak_ada',
+                'overtime_finance_invoice_number' => $isAdmin ? ($booking->overtime_finance_invoice_number ?? '') : '',
+                'overtime_va_number' => $isAdmin ? ($booking->overtime_va_number ?? '') : '',
+                'overtime_final_price' => $isAdmin && $booking->overtime_final_price !== null ? (int) $booking->overtime_final_price : '',
+                'is_paid' => $isAdmin ? $booking->isPaid() : false,
+                'is_payment_forfeited' => (bool) $booking->is_payment_forfeited,
+                'forfeited_reason' => $booking->forfeited_reason ?? '',
+                'rescheduled_by' => $booking->rescheduled_by ?: 'client',
+                'paid_at_label' => $isAdmin && $booking->paid_at ? $booking->paid_at->locale('id')->isoFormat('D MMMM Y, HH:mm') : null,
+            ],
+            'client' => $booking->client ? $this->formatClientForModal($booking->client) : null,
+            'permissions' => [
+                'can_update' => $user->can('update', $booking),
+                'can_delete' => $user->can('delete', $booking),
+                'can_view_billing' => $isAdmin,
+                'is_financial_locked' => $booking->isFinancialLockedFor($user),
+            ],
+            'urls' => [
+                'update_url' => route('bookings.update', $booking),
+                'delete_url' => route('bookings.destroy', $booking),
+                'client_url' => $booking->client ? route('clients.show', $booking->client) : null,
+            ],
         ]);
     }
 
@@ -156,9 +269,9 @@ class BookingController extends Controller
     public function counseling(Request $request)
     {
         $query = $this->buildScopedBookingQuery($request, 'konseling', [
-            'client:id,name,counseling_type,notes',
+            'client:id,name,phone,email,counseling_type,notes',
             'counselor:id,name',
-            'clientForm:id,form_type,client_name',
+            'clientForm:id,form_type,client_name,created_at',
         ]);
 
         $cSort = $request->input('c_sort');
@@ -212,7 +325,7 @@ class BookingController extends Controller
         // Daftar Formulir Konseling yang belum dibuatkan booking (khusus Admin & Staf)
         $unbookedCounselingForms = collect();
         if ($isAdminOrStaff) {
-            $unbookedCounselingForms = ClientForm::with('client:id,name')
+            $unbookedCounselingForms = ClientForm::with('client:id,name,pic_name,company_name,phone,email,counseling_type,notes,occupation,gender,birth_place,dob,education,religion,address')
                 ->whereHas('client')
                 ->whereIn('form_type', ['dewasa', 'anak', 'pra_nikah', 'pernikahan'])
                 ->where(fn ($q) => $q->where('booking_status', 'belum_dibooking')->orWhereNull('booking_id'))
@@ -269,6 +382,14 @@ class BookingController extends Controller
             ->sort()
             ->all();
 
+        $allRegisteredCounselors = Counselor::orderByRaw("CASE WHEN status = 'active' THEN 0 ELSE 1 END")
+            ->orderBy('name')
+            ->get(['id', 'name', 'status']);
+
+        $activeCounselors = $allRegisteredCounselors
+            ->where('status', 'active')
+            ->values();
+
         return view('bookings.booking-counseling-list', compact(
             'counselingBookings',
             'unbookedCounselingForms',
@@ -277,8 +398,92 @@ class BookingController extends Controller
             'pendingBiographyCount',
             'statusLabels',
             'kpiStats',
-            'counselorFilterOptions'
+            'counselorFilterOptions',
+            'allRegisteredCounselors',
+            'activeCounselors'
         ));
+    }
+
+    /**
+     * Aksi cepat 1-klik untuk Layanan Konseling (Tandai Lunas H-1, Selesaikan Sesi Sekarang, Tandai Overtime Lunas).
+     */
+    public function quickAction(Request $request, Booking $booking)
+    {
+        $this->authorize('update', $booking);
+
+        $validated = $request->validate([
+            'action' => 'required|in:mark_base_paid,finish_session_now,mark_overtime_paid',
+            'end_time' => 'nullable|date_format:H:i',
+        ]);
+
+        $user = auth()->user();
+        $action = $validated['action'];
+
+        if (in_array($action, ['mark_base_paid', 'mark_overtime_paid'], true) && !$user->isAdmin()) {
+            abort(403, 'Hanya Admin yang dapat memperbarui pembayaran.');
+        }
+
+        if ($action === 'mark_base_paid') {
+            $booking->update([
+                'payment_workflow_status' => 'lunas',
+                'paid_at' => $booking->paid_at ?? now(),
+            ]);
+
+            return $this->redirectAfterMutation($request, (string) $booking->kategori, 'success', 'Pembayaran konseling berhasil ditandai Lunas.');
+        }
+
+        if ($action === 'mark_overtime_paid') {
+            $booking->update([
+                'overtime_payment_status' => 'lunas',
+            ]);
+
+            return $this->redirectAfterMutation($request, (string) $booking->kategori, 'success', 'Pembayaran overtime berhasil ditandai Lunas.');
+        }
+
+        // finish_session_now: catat jam selesai sekarang & hitung durasi/overtime otomatis
+        $endTime = !empty($validated['end_time'])
+            ? $validated['end_time']
+            : now('Asia/Jakarta')->format('H:i');
+
+        $updatePayload = [
+            'session_end' => $endTime,
+        ];
+
+        $otNotice = '';
+        if ($booking->session_start) {
+            $sh = (int) substr((string) $booking->session_start, 0, 2);
+            $sm = (int) substr((string) $booking->session_start, 3, 2);
+            $eh = (int) substr($endTime, 0, 2);
+            $em = (int) substr($endTime, 3, 2);
+            $totalMins = ($eh * 60 + $em) - ($sh * 60 + $sm);
+            if ($totalMins <= 0) {
+                $totalMins += 1440;
+            }
+            $updatePayload['actual_duration_minutes'] = $totalMins;
+            $standard = (int) ($booking->session_duration_standard ?: 60);
+            $otUnits = $totalMins > ($standard + 30)
+                ? Booking::calculateOvertimeUnits($totalMins, $standard)
+                : 0;
+            if ($otUnits > 0) {
+                $updatePayload['is_overtime'] = true;
+                $updatePayload['overtime_minutes'] = $totalMins - $standard;
+                $updatePayload['overtime_units'] = $otUnits;
+                if ($booking->overtime_payment_status === 'tidak_ada' || empty($booking->overtime_payment_status)) {
+                    $updatePayload['overtime_payment_status'] = 'menunggu_nota';
+                }
+                $otNotice = " — terdeteksi Overtime ({$otUnits} blok).";
+            } else {
+                $updatePayload['is_overtime'] = false;
+                $updatePayload['overtime_minutes'] = 0;
+                $updatePayload['overtime_units'] = 0;
+                $updatePayload['overtime_payment_status'] = 'tidak_ada';
+            }
+        }
+
+        $booking->update($updatePayload);
+        app(GoogleCalendarService::class)->syncBooking($booking);
+
+        return $this->redirectAfterMutation($request, (string) $booking->kategori, 'success', "Jam selesai sesi dicatat ({$endTime}){$otNotice}");
     }
 
     /**
@@ -561,9 +766,22 @@ class BookingController extends Controller
             'end_time' => 'nullable|string',
             'session_type' => 'nullable|in:tatap_muka,online,whatsapp',
             'location' => 'nullable|string|max:255',
-            'counseling_type' => 'nullable|string|max:255',
+            'counseling_type' => $request->boolean('require_counseling_package')
+                ? 'required|string|max:255'
+                : 'nullable|string|max:255',
             'price' => 'nullable|numeric',
             'overtime_price' => 'nullable|numeric',
+            'payment_workflow_status' => 'nullable|in:menunggu_sesi_selesai,draft_ke_finance,menunggu_bayar,lunas,lunas_overtime',
+            'final_price' => 'nullable|numeric|min:0',
+            'finance_invoice_number' => 'nullable|string|max:120',
+            'va_number' => 'nullable|string|max:120',
+            'payment_proof_notes' => 'nullable|string|max:1000',
+            'overtime_payment_status' => 'nullable|string|max:40',
+            'overtime_finance_invoice_number' => 'nullable|string|max:100',
+            'overtime_va_number' => 'nullable|string|max:50',
+            'overtime_final_price' => 'nullable|numeric|min:0',
+        ], [
+            'counseling_type.required' => 'Lengkapi 4 pilihan Paket Layanan (Jenis, Metode, Klien, Kategori) terlebih dahulu sebelum menyimpan booking.',
         ]);
 
         if (!empty($validated['company_id']) && empty($validated['pic_name'])) {
@@ -578,8 +796,22 @@ class BookingController extends Controller
         if ($request->filled('end_time')) {
             $validated['session_end'] = $request->input('end_time');
         }
-        if ($request->filled('counseling_type')) {
-            $validated['service_package_name'] = $request->input('counseling_type');
+        if ($validated['kategori'] === 'konseling' && in_array($validated['status'], ['data_masuk', 'waiting_list'], true)) {
+            $hasFullSchedule = !empty($validated['tanggal_dijadwalkan'])
+                && !empty($validated['session_start'])
+                && !empty($validated['counselor_id']);
+            if ($hasFullSchedule) {
+                $validated['status'] = 'terjadwal_gocal';
+            } elseif (!empty($validated['tanggal_dijadwalkan']) || !empty($validated['counselor_id'])) {
+                $validated['status'] = 'waiting_list';
+            }
+        }
+        if ($request->has('counseling_type')) {
+            $validated['service_package_name'] = trim((string) $request->input('counseling_type')) ?: null;
+            if ($validated['service_package_name'] === null && !$request->filled('price')) {
+                $validated['price'] = null;
+                $validated['overtime_price'] = null;
+            }
         }
 
         // Resolusi harga katalog resmi untuk Psikotes bila memilih service_tier + service_package_key
@@ -599,38 +831,65 @@ class BookingController extends Controller
         $validated['delivery_mode'] = $validated['delivery_mode'] ?? 'softcopy';
         $validated['requires_outgoing_letter'] = $request->boolean('requires_outgoing_letter');
 
+        if (!auth()->user()->isAdmin()) {
+            unset(
+                $validated['payment_workflow_status'],
+                $validated['final_price'],
+                $validated['finance_invoice_number'],
+                $validated['va_number'],
+                $validated['payment_proof_notes'],
+                $validated['overtime_payment_status'],
+                $validated['overtime_finance_invoice_number'],
+                $validated['overtime_va_number'],
+                $validated['overtime_final_price']
+            );
+        } elseif (!empty($validated['payment_workflow_status']) && in_array($validated['payment_workflow_status'], ['lunas', 'lunas_overtime'], true)) {
+            $validated['paid_at'] = now();
+        }
+
         if ($validated['billing_scheme'] === '-') {
             $validated['payment_workflow_status'] = 'lunas';
             $validated['paid_at'] = now();
         }
 
-        $extraNotes = [];
-        if ($request->filled('start_time') || $request->filled('end_time')) {
-            $startTime = $request->input('start_time');
-            $endTime = $request->input('end_time');
-            $timeRange = trim(($startTime ?? '') . ($endTime ? ' - ' . $endTime : ''), ' -');
-            if ($timeRange) {
-                $extraNotes[] = "Waktu: " . $timeRange;
+        // Kalkulasi otomatis overtime konseling bila Jam Mulai & Jam Selesai diisi > 90 menit
+        if ($validated['kategori'] === 'konseling' && !empty($validated['session_start']) && !empty($validated['session_end'])) {
+            $sh = (int) substr((string) $validated['session_start'], 0, 2);
+            $sm = (int) substr((string) $validated['session_start'], 3, 2);
+            $eh = (int) substr((string) $validated['session_end'], 0, 2);
+            $em = (int) substr((string) $validated['session_end'], 3, 2);
+            $totalMins = ($eh * 60 + $em) - ($sh * 60 + $sm);
+            if ($totalMins < 0) {
+                $totalMins += 1440;
+            }
+            if ($totalMins > 0) {
+                $validated['actual_duration_minutes'] = $totalMins;
+                $standard = 60;
+                $otUnits = $totalMins > ($standard + 30) ? Booking::calculateOvertimeUnits($totalMins, $standard) : 0;
+                if ($otUnits > 0) {
+                    $validated['is_overtime'] = true;
+                    $validated['overtime_minutes'] = $totalMins - $standard;
+                    $validated['overtime_units'] = $otUnits;
+                    if (($validated['billing_scheme'] ?? 'v') === '-') {
+                        $validated['overtime_payment_status'] = 'lunas';
+                    } elseif (empty($validated['overtime_payment_status']) || $validated['overtime_payment_status'] === 'tidak_ada') {
+                        $validated['overtime_payment_status'] = 'menunggu_nota';
+                    }
+                } else {
+                    $validated['is_overtime'] = false;
+                    $validated['overtime_minutes'] = 0;
+                    $validated['overtime_units'] = 0;
+                    $validated['overtime_payment_status'] = 'tidak_ada';
+                    $validated['overtime_final_price'] = null;
+                    $validated['overtime_finance_invoice_number'] = null;
+                    $validated['overtime_va_number'] = null;
+                }
             }
         }
-        if ($request->filled('session_type')) {
-            $sessionTypeLabel = match($request->input('session_type')) {
-                'online' => 'Online',
-                'whatsapp' => 'WhatsApp',
-                default => 'Tatap Muka',
-            };
-            $extraNotes[] = "Tipe Sesi: " . $sessionTypeLabel;
-        }
-        if ($request->filled('location')) {
-            $extraNotes[] = "Lokasi: " . $request->input('location');
-        }
 
-        if (!empty($extraNotes)) {
-            $sessionInfo = implode(' | ', $extraNotes);
-            $validated['notes'] = !empty($validated['notes'])
-                ? $validated['notes'] . "\n[" . $sessionInfo . "]"
-                : $sessionInfo;
-        }
+        $validated['notes'] = isset($validated['notes']) && trim((string) $validated['notes']) !== ''
+            ? trim((string) $validated['notes'])
+            : null;
 
         $cleanParticipants = collect($validated['participants'] ?? [])
             ->map(fn ($p) => trim((string) $p))
@@ -656,7 +915,13 @@ class BookingController extends Controller
                 ->first();
         }
         if ($linkedForm) {
-            $booking->update(['client_form_id' => $linkedForm->id]);
+            $freezeDate = $linkedForm->created_at
+                ? $linkedForm->created_at->toDateString()
+                : $booking->tanggal_booking_dibuat;
+            $booking->update([
+                'client_form_id' => $linkedForm->id,
+                'tanggal_booking_dibuat' => $freezeDate,
+            ]);
             $linkedForm->update([
                 'booking_id' => $booking->id,
                 'booking_status' => 'sudah_dibooking',
@@ -772,12 +1037,7 @@ class BookingController extends Controller
 
         app(GoogleCalendarService::class)->syncBooking($booking);
 
-        if ($request->filled('from_modal')) {
-            return redirect()->back()->with('success', 'Booking berhasil dibuat.');
-        }
-
-        return redirect()->route($validated['kategori'] === 'psikotes' ? 'bookings.psychotest' : 'bookings.counseling')
-            ->with('success', 'Booking berhasil dibuat.');
+        return $this->redirectAfterMutation($request, $validated['kategori'], 'success', 'Booking berhasil dibuat.');
     }
 
     /**
@@ -790,6 +1050,10 @@ class BookingController extends Controller
         }
 
         $this->authorize('view', $booking);
+
+        if ($booking->kategori === 'konseling') {
+            return redirect()->route('bookings.counseling', ['open_detail' => $booking->id]);
+        }
 
         $booking->load([
             'client.clientForms' => fn($q) => $q->latest(),
@@ -810,7 +1074,7 @@ class BookingController extends Controller
             'googleCalendarEvents.user',
         ]);
 
-        $jamDibuat = $booking->created_at ? $booking->created_at->format('H:i') . ' WIB' : '-';
+        $jamDibuat = $booking->created_at ? $booking->created_at->format('H:i') : '-';
         $jamSesi = null;
         $startTime = $booking->session_start ? substr($booking->session_start, 0, 5) : '';
         $endTime = $booking->session_end ? substr($booking->session_end, 0, 5) : '';
@@ -852,8 +1116,8 @@ class BookingController extends Controller
                 'kategori' => $b->kategori,
                 'status' => $b->status,
                 'status_label' => ucfirst(str_replace('_', ' ', $b->status)),
-                'tanggal_dibuat' => $b->tanggal_booking_dibuat->format('d M Y'),
-                'tanggal_dijadwalkan' => $b->tanggal_dijadwalkan ? $b->tanggal_dijadwalkan->format('d M Y') : 'Belum Dijadwalkan',
+                'tanggal_dibuat' => $b->tanggal_booking_dibuat ? $b->tanggal_booking_dibuat->locale('id')->isoFormat('D MMMM Y') : '-',
+                'tanggal_dijadwalkan' => $b->tanggal_dijadwalkan ? $b->tanggal_dijadwalkan->locale('id')->isoFormat('D MMMM Y') : 'Belum Dijadwalkan',
                 'counselor_name' => $b->counselor?->name,
                 'staff_penguji_name' => $b->staffPenguji?->name,
                 'notes' => $b->notes,
@@ -918,7 +1182,9 @@ class BookingController extends Controller
             'end_time' => 'nullable|string',
             'session_type' => 'nullable|in:tatap_muka,online,whatsapp',
             'location' => 'nullable|string|max:255',
-            'counseling_type' => 'nullable|string|max:255',
+            'counseling_type' => $request->boolean('require_counseling_package')
+                ? 'required|string|max:255'
+                : 'nullable|string|max:255',
             'price' => 'nullable|numeric',
             'final_price' => 'nullable|numeric|min:0',
             'overtime_price' => 'nullable|numeric',
@@ -930,10 +1196,13 @@ class BookingController extends Controller
             'finance_invoice_number' => 'nullable|string|max:100',
             'payment_proof_notes' => 'nullable|string|max:2000',
             'overtime_payment_status' => 'nullable|string|max:40',
+            'overtime_finance_invoice_number' => 'nullable|string|max:100',
             'overtime_va_number' => 'nullable|string|max:50',
             'overtime_final_price' => 'nullable|numeric|min:0',
             'rescheduled_by' => 'nullable|in:client,psychologist',
             'audit_reason' => 'nullable|string|max:500',
+        ], [
+            'counseling_type.required' => 'Lengkapi 4 pilihan Paket Layanan (Jenis, Metode, Klien, Kategori) terlebih dahulu sebelum menyimpan booking.',
         ]);
 
         // Kunci perubahan finansial pada transaksi Lunas untuk non-Admin
@@ -955,10 +1224,17 @@ class BookingController extends Controller
         }
         unset($validated['audit_reason']);
 
-        $validated['tanggal_booking_dibuat'] = $validated['tanggal_booking_dibuat'] ?? $booking->tanggal_booking_dibuat ?? now()->toDateString();
+        // Tanggal formulir masuk / pembuatan booking bersifat beku (immutable) setelah tercatat
+        $validated['tanggal_booking_dibuat'] = $booking->tanggal_booking_dibuat
+            ? $booking->tanggal_booking_dibuat->format('Y-m-d')
+            : ($booking->clientForm?->created_at?->toDateString() ?? now()->toDateString());
         $validated['status'] = $validated['status'] ?? $booking->status ?? 'data_masuk';
-        if ($request->filled('counseling_type')) {
-            $validated['service_package_name'] = $request->input('counseling_type');
+        if ($request->has('counseling_type')) {
+            $validated['service_package_name'] = trim((string) $request->input('counseling_type')) ?: null;
+            if ($validated['service_package_name'] === null && !$request->filled('price')) {
+                $validated['price'] = null;
+                $validated['overtime_price'] = null;
+            }
         }
 
         // Sinkronisasi start_time / end_time ke session_start / session_end
@@ -967,6 +1243,27 @@ class BookingController extends Controller
         }
         if ($request->has('end_time')) {
             $validated['session_end'] = $request->input('end_time') ?: null;
+        }
+
+        // Sinkronisasi otomatis status konseling dengan kelengkapan jadwal (tanggal + jam mulai + psikolog)
+        if ($validated['kategori'] === 'konseling') {
+            $effectiveDate = array_key_exists('tanggal_dijadwalkan', $validated)
+                ? $validated['tanggal_dijadwalkan']
+                : $booking->tanggal_dijadwalkan;
+            $effectiveStart = array_key_exists('session_start', $validated)
+                ? $validated['session_start']
+                : $booking->session_start;
+            $effectiveCounselor = array_key_exists('counselor_id', $validated)
+                ? $validated['counselor_id']
+                : $booking->counselor_id;
+            $hasFullSchedule = !empty($effectiveDate) && !empty($effectiveStart) && !empty($effectiveCounselor);
+            $statusExplicitlyChanged = $request->filled('status') && $validated['status'] !== $booking->status;
+
+            if ($hasFullSchedule && in_array($validated['status'], ['data_masuk', 'waiting_list', 'menunggu_konfirmasi'], true) && !$statusExplicitlyChanged) {
+                $validated['status'] = 'terjadwal_gocal';
+            } elseif (!$hasFullSchedule && in_array($validated['status'], ['terjadwal_gocal', 'reminder_h1'], true) && !$statusExplicitlyChanged) {
+                $validated['status'] = (!empty($effectiveDate) || !empty($effectiveCounselor)) ? 'waiting_list' : 'data_masuk';
+            }
         }
 
         // Deteksi Reschedule Konseling: jika reschedule < 24 jam atau saat sesi dan sudah lunas => HANGUS & BAYAR ULANG
@@ -1015,29 +1312,34 @@ class BookingController extends Controller
             }
         }
 
-        // Kalkulasi otomatis durasi riil & overtime kelipatan blok 60 mnt setelah toleransi 30 mnt (Opsi A).
-        // Hanya tandai overtime jika sesi memasuki status realisasi/pasca-sesi (bukan perencanaan slot awal).
-        $startTime = $validated['session_start'] ?? $booking->session_start;
-        $endTime = $validated['session_end'] ?? $booking->session_end;
-        $isRealizedStatus = in_array($validated['status'], ['perlu_bayar_overtime', 'perlu_sesi_lanjutan', 'selesai'], true);
-        if ($startTime && $endTime) {
-            $sh = (int) substr($startTime, 0, 2);
-            $sm = (int) substr($startTime, 3, 2);
-            $eh = (int) substr($endTime, 0, 2);
-            $em = (int) substr($endTime, 3, 2);
+        // Kalkulasi otomatis durasi & overtime konseling kelipatan blok 60 mnt setelah toleransi 30 mnt (> 90 mnt).
+        $startTime = array_key_exists('session_start', $validated) ? $validated['session_start'] : $booking->session_start;
+        $endTime = array_key_exists('session_end', $validated) ? $validated['session_end'] : $booking->session_end;
+        if ($validated['kategori'] === 'konseling' && $startTime && $endTime) {
+            $sh = (int) substr((string) $startTime, 0, 2);
+            $sm = (int) substr((string) $startTime, 3, 2);
+            $eh = (int) substr((string) $endTime, 0, 2);
+            $em = (int) substr((string) $endTime, 3, 2);
             $totalMins = ($eh * 60 + $em) - ($sh * 60 + $sm);
+            if ($totalMins < 0) {
+                $totalMins += 1440;
+            }
             if ($totalMins > 0) {
                 $validated['actual_duration_minutes'] = $totalMins;
                 $standard = (int) ($booking->session_duration_standard ?: 60);
-                // Rule UC PSC: 1 sesi = 60 mnt + toleransi 30 mnt (>90 mnt), lalu kelipatan blok 60 mnt (Opsi A)
-                $otUnits = ($isRealizedStatus && $totalMins > ($standard + 30))
+                // Rule UC PSC: 1 sesi = 60 mnt + toleransi 30 mnt (>90 mnt), lalu kelipatan blok 60 mnt
+                $otUnits = ($totalMins > ($standard + 30))
                     ? Booking::calculateOvertimeUnits($totalMins, $standard)
                     : 0;
                 if ($otUnits > 0) {
                     $validated['is_overtime'] = true;
                     $validated['overtime_minutes'] = $totalMins - $standard;
                     $validated['overtime_units'] = $otUnits;
-                    if (empty($validated['overtime_payment_status']) && $booking->overtime_payment_status === 'tidak_ada') {
+                    $effectiveScheme = $validated['billing_scheme'] ?? $booking->billing_scheme ?? 'v';
+                    $incomingOtStatus = $validated['overtime_payment_status'] ?? $booking->overtime_payment_status;
+                    if ($effectiveScheme === '-') {
+                        $validated['overtime_payment_status'] = 'lunas';
+                    } elseif (empty($incomingOtStatus) || $incomingOtStatus === 'tidak_ada') {
                         $validated['overtime_payment_status'] = 'menunggu_nota';
                     }
                 } else {
@@ -1045,8 +1347,20 @@ class BookingController extends Controller
                     $validated['overtime_minutes'] = 0;
                     $validated['overtime_units'] = 0;
                     $validated['overtime_payment_status'] = 'tidak_ada';
+                    $validated['overtime_final_price'] = null;
+                    $validated['overtime_finance_invoice_number'] = null;
+                    $validated['overtime_va_number'] = null;
                 }
             }
+        } elseif ($validated['kategori'] === 'konseling' && array_key_exists('session_end', $validated) && empty($endTime)) {
+            $validated['actual_duration_minutes'] = 0;
+            $validated['is_overtime'] = false;
+            $validated['overtime_minutes'] = 0;
+            $validated['overtime_units'] = 0;
+            $validated['overtime_payment_status'] = 'tidak_ada';
+            $validated['overtime_final_price'] = null;
+            $validated['overtime_finance_invoice_number'] = null;
+            $validated['overtime_va_number'] = null;
         }
 
         if ($wasPending && $validated['kategori'] === 'psikotes' && in_array($validated['status'], ['data_masuk', 'waiting_list', 'menunggu_konfirmasi'], true)) {
@@ -1202,14 +1516,22 @@ class BookingController extends Controller
 
         if ($wasPending && $booking->kategori === 'konseling') {
             $booking->client?->update(['service_type' => 'konseling']);
-            return redirect()->back()
-                ->with('success', 'Booking berhasil diklasifikasikan ke Layanan Konseling.')
-                ->with('updated_card', $submittedCard);
+            return $this->redirectAfterMutation(
+                $request,
+                'konseling',
+                'success',
+                'Booking berhasil diklasifikasikan ke Layanan Konseling.',
+                ['updated_card' => $submittedCard]
+            );
         }
 
-        return redirect()->back()
-            ->with('success', $successMsg)
-            ->with('updated_card', $submittedCard);
+        return $this->redirectAfterMutation(
+            $request,
+            (string) $booking->kategori,
+            'success',
+            $successMsg,
+            ['updated_card' => $submittedCard]
+        );
     }
 
     /**
@@ -1253,8 +1575,57 @@ class BookingController extends Controller
             }
         }
 
-        return redirect()->route($kategori === 'psikotes' ? 'bookings.psychotest' : 'bookings.counseling')
-            ->with('success', 'Booking berhasil dihapus.');
+        return $this->redirectAfterMutation($request, (string) $kategori, 'success', 'Booking berhasil dihapus.');
+    }
+
+    /**
+     * Redirect setelah mutasi booking agar tetap berada di tab dan filter aktif saat berasal dari modal.
+     */
+    private function redirectAfterMutation(
+        Request $request,
+        string $kategori,
+        string $flashKey,
+        string $flashMessage,
+        array $extraFlash = []
+    ): \Illuminate\Http\RedirectResponse {
+        $validCounselingTabs = [
+            'belum_dibooking',
+            'menunggu_jadwal',
+            'terbooking',
+            'sedang_berjalan',
+            'belum_bayar',
+            'selesai',
+        ];
+        $returnTab = trim((string) $request->input('return_tab', ''));
+
+        if ($kategori === 'konseling' && in_array($returnTab, $validCounselingTabs, true)) {
+            $counselingPath = parse_url(route('bookings.counseling'), PHP_URL_PATH) ?: '/layanan-konseling';
+            $previousUrl = url()->previous();
+            $query = [];
+
+            if ($previousUrl && parse_url($previousUrl, PHP_URL_PATH) === $counselingPath) {
+                $previousQuery = parse_url($previousUrl, PHP_URL_QUERY);
+                if (is_string($previousQuery) && $previousQuery !== '') {
+                    parse_str($previousQuery, $query);
+                    unset($query['open_detail'], $query['open_booking'], $query['client_id']);
+                }
+            }
+
+            $query['tab'] = $returnTab;
+            $response = redirect()->route('bookings.counseling', $query)->with($flashKey, $flashMessage);
+        } elseif ($request->filled('from_modal')) {
+            $response = redirect()->back()->with($flashKey, $flashMessage);
+        } else {
+            $response = redirect()
+                ->route($kategori === 'psikotes' ? 'bookings.psychotest' : 'bookings.counseling')
+                ->with($flashKey, $flashMessage);
+        }
+
+        foreach ($extraFlash as $key => $value) {
+            $response->with($key, $value);
+        }
+
+        return $response;
     }
 
     /**

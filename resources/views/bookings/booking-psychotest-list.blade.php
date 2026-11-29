@@ -97,7 +97,7 @@
             || !empty($booking->staff_pelapor_id)
             || $booking->assignees->contains(fn ($a) => in_array($a->role_type, ['tester', 'skorer_manual', 'skorer_software', 'editor'], true) && !empty($a->user_id));
 
-        $hasFullPairing = $hasDate && $hasPsikolog && $hasStaff;
+        $hasFullPairing = $hasDate && ($booking->isSpecialNonIndustri() ? $hasStaff : $hasPsikolog);
         $isUnpaidDirect = !$isCancelled && !in_array($scheme, ['I', 'R', '-'], true) && !$booking->isPaid();
 
         if ($isCancelled) {
@@ -159,6 +159,17 @@
     ];
 
     $alpinePsychotestMeta = $preparedPsychotestRows->map(fn ($r) => [
+        'id' => $r['id'],
+        'url' => $r['url'],
+        'date' => $r['date'],
+        'client' => $r['client'],
+        'pic' => $r['pic'],
+        'package' => $r['package'],
+        'psychologist' => $r['psychologist'],
+        'progress' => $r['progress'],
+        'deadline' => $r['deadline'],
+        'scheme' => $r['scheme'],
+        'payment' => $r['payment'],
         'x' => $r['is_cancelled'],
         'd' => $r['is_delivered'],
         'p' => $r['has_full_pairing'],
@@ -190,12 +201,12 @@
         ['key' => 'sedang_berjalan', 'title' => 'Layanan Sedang Berjalan', 'empty' => 'Tidak ada layanan psikotes yang sedang berjalan saat ini.'],
     ];
 
-    $postKilatSections = [
-        ['key' => 'terkirim', 'title' => 'Terkirim', 'empty' => 'Belum ada layanan psikotes yang tuntas sampai tahap pengiriman hasil.'],
-    ];
+    $postKilatSections = [];
     if ($isAdmin) {
         $postKilatSections[] = ['key' => 'belum_bayar', 'title' => 'Belum Bayar', 'empty' => 'Seluruh tagihan layanan psikotes reguler telah lunas.'];
     }
+    $postKilatSections[] = ['key' => 'terkirim', 'title' => 'Terkirim', 'empty' => 'Belum ada layanan psikotes yang tuntas sampai tahap pengiriman hasil.'];
+
     $stageFilterOptions = [];
     if ($isAdminOrStaff) {
         $stageFilterOptions[] = ['key' => 'belum_dibooking', 'label' => 'Formulir Belum Dibooking'];
@@ -204,10 +215,10 @@
     $stageFilterOptions[] = ['key' => 'terbooking', 'label' => 'Terbooking'];
     $stageFilterOptions[] = ['key' => 'sedang_berjalan', 'label' => 'Layanan Sedang Berjalan'];
     $stageFilterOptions[] = ['key' => 'kilat', 'label' => 'Klien KILAT'];
-    $stageFilterOptions[] = ['key' => 'terkirim', 'label' => 'Terkirim'];
     if ($isAdmin) {
         $stageFilterOptions[] = ['key' => 'belum_bayar', 'label' => 'Belum Bayar'];
     }
+    $stageFilterOptions[] = ['key' => 'terkirim', 'label' => 'Terkirim'];
     $availableStageKeys = array_column($stageFilterOptions, 'key');
     $initialSelectedStages = array_values(array_intersect((array) request('stages', []), $availableStageKeys));
 @endphp
@@ -227,8 +238,11 @@
          unbookedRows: @js($preparedUnbookedForms),
          unbookedSortCol: null,
          unbookedSortDir: 'asc',
+         sectionSorts: {},
          kilatCount: {{ $kilatQueue->count() }},
          unbookedCount: {{ $unbookedFormsCount }},
+         highlightedSection: null,
+         highlightTimer: null,
          init() {
              setInterval(() => { this.nowMs = Date.now(); }, 30000);
              const initialTarget = @js($activeTab);
@@ -238,6 +252,25 @@
                      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
                  });
              }
+         },
+         scrollToSection(key) {
+             if (this.selectedStages.length > 0 && !this.selectedStages.includes(key)) {
+                 this.selectedStages = [];
+             }
+             this.$nextTick(() => {
+                 const el = document.getElementById('psikotes-sec-' + key);
+                 if (el) {
+                     el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                 }
+                 this.highlightedSection = null;
+                 if (this.highlightTimer) clearTimeout(this.highlightTimer);
+                 this.$nextTick(() => {
+                     this.highlightedSection = key;
+                     this.highlightTimer = setTimeout(() => {
+                         this.highlightedSection = null;
+                     }, 4300);
+                 });
+             });
          },
          toggleUnbookedSort(col) {
              if (this.unbookedSortCol !== col) {
@@ -277,12 +310,12 @@
              this.selectedStages = this.stageOptions.map(o => o.key);
          },
          stageFilterLabel() {
-             if (this.selectedStages.length === 0) return 'Semua Status';
+             if (this.selectedStages.length === 0) return 'Semua Tahap';
              if (this.selectedStages.length === 1) {
                  const found = this.stageOptions.find(o => o.key === this.selectedStages[0]);
-                 return found ? found.label : '1 Status Dipilih';
+                 return found ? found.label : '1 Tahap Dipilih';
              }
-             return `${this.selectedStages.length} Status Dipilih`;
+             return `${this.selectedStages.length} Tahap Dipilih`;
          },
          hasAnyFilter() {
              return this.hasActiveFilter || this.selectedStages.length > 0;
@@ -338,15 +371,63 @@
                  if (this.matchesSectionRow(sectionKey, i)) num++;
              }
              return num || 1;
+         },
+         toggleSectionSort(secKey, col) {
+             const cur = this.sectionSorts[secKey] || { col: null, dir: 'asc' };
+             if (cur.col !== col) {
+                 this.sectionSorts = { ...this.sectionSorts, [secKey]: { col, dir: 'asc' } };
+             } else if (cur.dir === 'asc') {
+                 this.sectionSorts = { ...this.sectionSorts, [secKey]: { col, dir: 'desc' } };
+             } else {
+                 this.sectionSorts = { ...this.sectionSorts, [secKey]: { col: null, dir: 'asc' } };
+             }
+         },
+         sectionSortCol(secKey) {
+             return this.sectionSorts[secKey]?.col || null;
+         },
+         sectionSortDir(secKey) {
+             return this.sectionSorts[secKey]?.dir || 'asc';
+         },
+         sortedSectionRows(secKey) {
+             const list = [];
+             for (let i = 0; i < this.rowsMeta.length; i++) {
+                 if (this.matchesSectionRow(secKey, i)) {
+                     list.push(this.rowsMeta[i]);
+                 }
+             }
+             const col = this.sectionSortCol(secKey);
+             if (!col) return list;
+             const dir = this.sectionSortDir(secKey) === 'asc' ? 1 : -1;
+             const fieldMap = {
+                 klien: 'client',
+                 skema: 'scheme',
+                 bayar: 'payment',
+             };
+             return [...list].sort((a, b) => {
+                 if (col === 'tanggal') {
+                     const aEmpty = a.st === null || a.st === undefined;
+                     const bEmpty = b.st === null || b.st === undefined;
+                     if (aEmpty !== bEmpty) return aEmpty ? 1 : -1;
+                     return ((a.st || 0) - (b.st || 0)) * dir;
+                 }
+                 const fk = fieldMap[col] || col;
+                 const av = String(a[fk] ?? '').trim();
+                 const bv = String(b[fk] ?? '').trim();
+                 const aEmpty = av === '' || av === '-';
+                 const bEmpty = bv === '' || bv === '-';
+                 if (aEmpty !== bEmpty) return aEmpty ? 1 : -1;
+                 return av.localeCompare(bv, 'id', { sensitivity: 'base' }) * dir;
+             });
          }
      }">
 
-    {{-- 1. 7 KPI CARDS (1 Baris Ringkas Desktop, Display View-Only dengan Hover Tooltip — Sinkron Dashboard) --}}
+    {{-- 1. 7 KPI CARDS (Pintasan Autoscroll ke Tabel Tahap + Hover Tooltip) --}}
     <div class="grid {{ $kpiColClass }} gap-2.5 shrink-0">
         @if($isAdminOrStaff)
         {{-- KPI 1: Warm Ochre (#D4942A) = Belum Dibooking --}}
         <div class="relative group">
-            <div class="w-full h-full text-left bg-[#D4942A] border border-[#B47A1D]/30 text-white rounded-2xl p-3.5 shadow-xs flex items-center justify-between gap-2 select-none">
+            <button type="button" @click="scrollToSection('belum_dibooking')"
+                    class="w-full h-full text-left bg-[#D4942A] border border-[#B47A1D]/30 text-white rounded-2xl p-3.5 shadow-xs flex items-center justify-between gap-2 select-none cursor-pointer hover:brightness-95 active:scale-[0.99] transition-all duration-150">
                 <div class="min-w-0">
                     <span class="text-xs font-medium text-white/90 block truncate">Belum Dibooking</span>
                     <span class="text-2xl font-semibold text-white block leading-tight mt-1" x-text="stageCount('belum_dibooking')">{{ $initialStageCounts['belum_dibooking'] }}</span>
@@ -354,18 +435,19 @@
                 <div class="w-9 h-9 rounded-xl bg-white/15 border border-white/20 text-white flex items-center justify-center shrink-0">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
                 </div>
-            </div>
+            </button>
             <div role="tooltip" class="pointer-events-none opacity-0 invisible translate-y-1 group-hover:opacity-100 group-hover:visible group-hover:translate-y-0 transition-all duration-150 absolute left-0 top-full mt-2 w-72 z-40 rounded-xl bg-slate-900 text-white px-4 py-3 shadow-lg">
                 <span class="absolute -top-1 left-6 w-2.5 h-2.5 rotate-45 bg-slate-900"></span>
                 <p class="text-xs font-semibold text-white">Formulir Belum Dibooking</p>
-                <p class="text-xs font-normal text-slate-200 leading-relaxed mt-1">Seluruh formulir pendaftaran psikotes (Industri, Non-Industri, Biography) yang masuk tetapi belum dibuatkan jadwal booking.</p>
+                <p class="text-xs font-normal text-slate-200 leading-relaxed mt-1">Seluruh formulir pendaftaran psikotes (Industri, Non-Industri, Biography) yang masuk tetapi belum dibuatkan jadwal booking. Klik untuk menuju tabelnya.</p>
             </div>
         </div>
         @endif
 
         {{-- KPI 2: Burnt Terracotta (#D46B34) = Menunggu Jadwal --}}
         <div class="relative group">
-            <div class="w-full h-full text-left bg-[#D46B34] border border-[#AE5323]/30 text-white rounded-2xl p-3.5 shadow-xs flex items-center justify-between gap-2 select-none">
+            <button type="button" @click="scrollToSection('menunggu_jadwal')"
+                    class="w-full h-full text-left bg-[#D46B34] border border-[#AE5323]/30 text-white rounded-2xl p-3.5 shadow-xs flex items-center justify-between gap-2 select-none cursor-pointer hover:brightness-95 active:scale-[0.99] transition-all duration-150">
                 <div class="min-w-0">
                     <span class="text-xs font-medium text-white/90 block truncate">Menunggu Jadwal</span>
                     <span class="text-2xl font-semibold text-white block leading-tight mt-1" x-text="stageCount('menunggu_jadwal')">{{ $initialStageCounts['menunggu_jadwal'] }}</span>
@@ -373,17 +455,18 @@
                 <div class="w-9 h-9 rounded-xl bg-white/15 border border-white/20 text-white flex items-center justify-center shrink-0">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
                 </div>
-            </div>
+            </button>
             <div role="tooltip" class="pointer-events-none opacity-0 invisible translate-y-1 group-hover:opacity-100 group-hover:visible group-hover:translate-y-0 transition-all duration-150 absolute {{ $isAdminOrStaff ? 'left-1/2 -translate-x-1/2' : 'left-0' }} top-full mt-2 w-72 z-40 rounded-xl bg-slate-900 text-white px-4 py-3 shadow-lg">
                 <span class="absolute -top-1 {{ $isAdminOrStaff ? 'left-1/2 -translate-x-1/2' : 'left-6' }} w-2.5 h-2.5 rotate-45 bg-slate-900"></span>
                 <p class="text-xs font-semibold text-white">Menunggu Jadwal</p>
-                <p class="text-xs font-normal text-slate-200 leading-relaxed mt-1">Booking psikotes yang masih dalam proses penentuan jadwal atau menunggu konfirmasi &amp; pairing lengkap psikolog serta staf penguji.</p>
+                <p class="text-xs font-normal text-slate-200 leading-relaxed mt-1">Booking psikotes yang masih dalam proses penentuan jadwal atau menunggu konfirmasi &amp; pairing lengkap psikolog serta staf penguji. Klik untuk menuju tabelnya.</p>
             </div>
         </div>
 
         {{-- KPI 3: Slate Steel (#566A82) = Terbooking --}}
         <div class="relative group">
-            <div class="w-full h-full text-left bg-[#566A82] border border-[#3E4F63]/30 text-white rounded-2xl p-3.5 shadow-xs flex items-center justify-between gap-2 select-none">
+            <button type="button" @click="scrollToSection('terbooking')"
+                    class="w-full h-full text-left bg-[#566A82] border border-[#3E4F63]/30 text-white rounded-2xl p-3.5 shadow-xs flex items-center justify-between gap-2 select-none cursor-pointer hover:brightness-95 active:scale-[0.99] transition-all duration-150">
                 <div class="min-w-0">
                     <span class="text-xs font-medium text-white/90 block truncate">Terbooking</span>
                     <span class="text-2xl font-semibold text-white block leading-tight mt-1" x-text="stageCount('terbooking')">{{ $initialStageCounts['terbooking'] }}</span>
@@ -391,17 +474,18 @@
                 <div class="w-9 h-9 rounded-xl bg-white/15 border border-white/20 text-white flex items-center justify-center shrink-0">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
                 </div>
-            </div>
+            </button>
             <div role="tooltip" class="pointer-events-none opacity-0 invisible translate-y-1 group-hover:opacity-100 group-hover:visible group-hover:translate-y-0 transition-all duration-150 absolute left-1/2 -translate-x-1/2 top-full mt-2 w-72 z-40 rounded-xl bg-slate-900 text-white px-4 py-3 shadow-lg">
                 <span class="absolute -top-1 left-1/2 -translate-x-1/2 w-2.5 h-2.5 rotate-45 bg-slate-900"></span>
                 <p class="text-xs font-semibold text-white">Terbooking</p>
-                <p class="text-xs font-normal text-slate-200 leading-relaxed mt-1">Jadwal pelaksanaan serta pairing psikolog dan staf penguji sudah lengkap, menunggu waktu mulai tes.</p>
+                <p class="text-xs font-normal text-slate-200 leading-relaxed mt-1">Jadwal pelaksanaan serta pairing psikolog dan staf penguji sudah lengkap, menunggu waktu mulai tes. Klik untuk menuju tabelnya.</p>
             </div>
         </div>
 
         {{-- KPI 4: Cerulean Steel (#3A82B8) = Sedang Berjalan --}}
         <div class="relative group">
-            <div class="w-full h-full text-left bg-[#3A82B8] border border-[#296390]/30 text-white rounded-2xl p-3.5 shadow-xs flex items-center justify-between gap-2 select-none">
+            <button type="button" @click="scrollToSection('sedang_berjalan')"
+                    class="w-full h-full text-left bg-[#3A82B8] border border-[#296390]/30 text-white rounded-2xl p-3.5 shadow-xs flex items-center justify-between gap-2 select-none cursor-pointer hover:brightness-95 active:scale-[0.99] transition-all duration-150">
                 <div class="min-w-0">
                     <span class="text-xs font-medium text-white/90 block truncate">Sedang Berjalan</span>
                     <span class="text-2xl font-semibold text-white block leading-tight mt-1" x-text="stageCount('sedang_berjalan')">{{ $initialStageCounts['sedang_berjalan'] }}</span>
@@ -409,17 +493,18 @@
                 <div class="w-9 h-9 rounded-xl bg-white/15 border border-white/20 text-white flex items-center justify-center shrink-0">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
                 </div>
-            </div>
+            </button>
             <div role="tooltip" class="pointer-events-none opacity-0 invisible translate-y-1 group-hover:opacity-100 group-hover:visible group-hover:translate-y-0 transition-all duration-150 absolute left-1/2 -translate-x-1/2 top-full mt-2 w-72 z-40 rounded-xl bg-slate-900 text-white px-4 py-3 shadow-lg">
                 <span class="absolute -top-1 left-1/2 -translate-x-1/2 w-2.5 h-2.5 rotate-45 bg-slate-900"></span>
                 <p class="text-xs font-semibold text-white">Layanan Sedang Berjalan</p>
-                <p class="text-xs font-normal text-slate-200 leading-relaxed mt-1">Waktu device sudah memasuki jadwal tes dan pengerjaan psikolog serta staf belum mencapai tahap kirim hasil.</p>
+                <p class="text-xs font-normal text-slate-200 leading-relaxed mt-1">Waktu device sudah memasuki jadwal tes dan pengerjaan psikolog serta staf belum mencapai tahap kirim hasil. Klik untuk menuju tabelnya.</p>
             </div>
         </div>
 
         {{-- KPI 5: Berry Magenta (#A6437A) = Klien KILAT --}}
         <div class="relative group">
-            <div class="w-full h-full text-left bg-[#A6437A] border border-[#7F2F5C]/30 text-white rounded-2xl p-3.5 shadow-xs flex items-center justify-between gap-2 select-none">
+            <button type="button" @click="scrollToSection('kilat')"
+                    class="w-full h-full text-left bg-[#A6437A] border border-[#7F2F5C]/30 text-white rounded-2xl p-3.5 shadow-xs flex items-center justify-between gap-2 select-none cursor-pointer hover:brightness-95 active:scale-[0.99] transition-all duration-150">
                 <div class="min-w-0">
                     <span class="text-xs font-medium text-white/90 block truncate">Klien KILAT</span>
                     <span class="text-2xl font-semibold text-white block leading-tight mt-1" x-text="stageCount('kilat')">{{ $initialStageCounts['kilat'] }}</span>
@@ -427,36 +512,19 @@
                 <div class="w-9 h-9 rounded-xl bg-white/15 border border-white/20 text-white flex items-center justify-center shrink-0">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
                 </div>
-            </div>
+            </button>
             <div role="tooltip" class="pointer-events-none opacity-0 invisible translate-y-1 group-hover:opacity-100 group-hover:visible group-hover:translate-y-0 transition-all duration-150 absolute left-1/2 -translate-x-1/2 top-full mt-2 w-72 z-40 rounded-xl bg-slate-900 text-white px-4 py-3 shadow-lg">
                 <span class="absolute -top-1 left-1/2 -translate-x-1/2 w-2.5 h-2.5 rotate-45 bg-slate-900"></span>
                 <p class="text-xs font-semibold text-white">Klien KILAT</p>
-                <p class="text-xs font-normal text-slate-200 leading-relaxed mt-1">Kandidat psikotes jalur prioritas KILAT (H+1) yang aktif dan masih dalam antrean pengiriman cepat.</p>
-            </div>
-        </div>
-
-        {{-- KPI 6: Muted Emerald (#2E8B6E) = Terkirim --}}
-        <div class="relative group">
-            <div class="w-full h-full text-left bg-[#2E8B6E] border border-[#1F6A53]/30 text-white rounded-2xl p-3.5 shadow-xs flex items-center justify-between gap-2 select-none">
-                <div class="min-w-0">
-                    <span class="text-xs font-medium text-white/90 block truncate">Terkirim</span>
-                    <span class="text-2xl font-semibold text-white block leading-tight mt-1" x-text="stageCount('terkirim')">{{ $initialStageCounts['terkirim'] }}</span>
-                </div>
-                <div class="w-9 h-9 rounded-xl bg-white/15 border border-white/20 text-white flex items-center justify-center shrink-0">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
-                </div>
-            </div>
-            <div role="tooltip" class="pointer-events-none opacity-0 invisible translate-y-1 group-hover:opacity-100 group-hover:visible group-hover:translate-y-0 transition-all duration-150 absolute {{ $isAdmin ? 'left-1/2 -translate-x-1/2' : 'right-0' }} top-full mt-2 w-72 z-40 rounded-xl bg-slate-900 text-white px-4 py-3 shadow-lg">
-                <span class="absolute -top-1 {{ $isAdmin ? 'left-1/2 -translate-x-1/2' : 'right-6' }} w-2.5 h-2.5 rotate-45 bg-slate-900"></span>
-                <p class="text-xs font-semibold text-white">Hasil Terkirim</p>
-                <p class="text-xs font-normal text-slate-200 leading-relaxed mt-1">Booking psikotes yang seluruh kandidat aktifnya telah tuntas hingga tahap pengiriman hasil.</p>
+                <p class="text-xs font-normal text-slate-200 leading-relaxed mt-1">Kandidat psikotes jalur prioritas KILAT (H+1) yang aktif dan masih dalam antrean pengiriman cepat. Klik untuk menuju tabelnya.</p>
             </div>
         </div>
 
         @if($isAdmin)
-        {{-- KPI 7 (Admin): Muted Crimson (#C44952) = Belum Bayar --}}
+        {{-- KPI 6 (Admin): Muted Crimson (#C44952) = Belum Bayar --}}
         <div class="relative group">
-            <div class="w-full h-full text-left bg-[#C44952] border border-[#9E353D]/30 text-white rounded-2xl p-3.5 shadow-xs flex items-center justify-between gap-2 select-none">
+            <button type="button" @click="scrollToSection('belum_bayar')"
+                    class="w-full h-full text-left bg-[#C44952] border border-[#9E353D]/30 text-white rounded-2xl p-3.5 shadow-xs flex items-center justify-between gap-2 select-none cursor-pointer hover:brightness-95 active:scale-[0.99] transition-all duration-150">
                 <div class="min-w-0">
                     <span class="text-xs font-medium text-white/90 block truncate">Belum Bayar</span>
                     <span class="text-2xl font-semibold text-white block leading-tight mt-1" x-text="stageCount('belum_bayar')">{{ $initialStageCounts['belum_bayar'] }}</span>
@@ -464,14 +532,33 @@
                 <div class="w-9 h-9 rounded-xl bg-white/15 border border-white/20 text-white flex items-center justify-center shrink-0">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
                 </div>
-            </div>
-            <div role="tooltip" class="pointer-events-none opacity-0 invisible translate-y-1 group-hover:opacity-100 group-hover:visible group-hover:translate-y-0 transition-all duration-150 absolute right-0 top-full mt-2 w-72 z-40 rounded-xl bg-slate-900 text-white px-4 py-3 shadow-lg">
-                <span class="absolute -top-1 right-6 w-2.5 h-2.5 rotate-45 bg-slate-900"></span>
+            </button>
+            <div role="tooltip" class="pointer-events-none opacity-0 invisible translate-y-1 group-hover:opacity-100 group-hover:visible group-hover:translate-y-0 transition-all duration-150 absolute left-1/2 -translate-x-1/2 top-full mt-2 w-72 z-40 rounded-xl bg-slate-900 text-white px-4 py-3 shadow-lg">
+                <span class="absolute -top-1 left-1/2 -translate-x-1/2 w-2.5 h-2.5 rotate-45 bg-slate-900"></span>
                 <p class="text-xs font-semibold text-white">Belum Bayar</p>
-                <p class="text-xs font-normal text-slate-200 leading-relaxed mt-1">Tagihan layanan psikotes reguler yang belum lunas (di luar skema Rekap Bulanan I/R dan Gratis).</p>
+                <p class="text-xs font-normal text-slate-200 leading-relaxed mt-1">Tagihan layanan psikotes reguler yang belum lunas (di luar skema Rekap Bulanan I/R dan Gratis). Klik untuk menuju tabelnya.</p>
             </div>
         </div>
         @endif
+
+        {{-- KPI 7 (Paling Kanan): Muted Emerald (#2E8B6E) = Terkirim --}}
+        <div class="relative group">
+            <button type="button" @click="scrollToSection('terkirim')"
+                    class="w-full h-full text-left bg-[#2E8B6E] border border-[#1F6A53]/30 text-white rounded-2xl p-3.5 shadow-xs flex items-center justify-between gap-2 select-none cursor-pointer hover:brightness-95 active:scale-[0.99] transition-all duration-150">
+                <div class="min-w-0">
+                    <span class="text-xs font-medium text-white/90 block truncate">Terkirim</span>
+                    <span class="text-2xl font-semibold text-white block leading-tight mt-1" x-text="stageCount('terkirim')">{{ $initialStageCounts['terkirim'] }}</span>
+                </div>
+                <div class="w-9 h-9 rounded-xl bg-white/15 border border-white/20 text-white flex items-center justify-center shrink-0">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+                </div>
+            </button>
+            <div role="tooltip" class="pointer-events-none opacity-0 invisible translate-y-1 group-hover:opacity-100 group-hover:visible group-hover:translate-y-0 transition-all duration-150 absolute right-0 top-full mt-2 w-72 z-40 rounded-xl bg-slate-900 text-white px-4 py-3 shadow-lg">
+                <span class="absolute -top-1 right-6 w-2.5 h-2.5 rotate-45 bg-slate-900"></span>
+                <p class="text-xs font-semibold text-white">Hasil Terkirim</p>
+                <p class="text-xs font-normal text-slate-200 leading-relaxed mt-1">Booking psikotes yang seluruh kandidat aktifnya telah tuntas hingga tahap pengiriman hasil. Klik untuk menuju tabelnya.</p>
+            </div>
+        </div>
     </div>
 
     {{-- 2. TOOLBAR PENCARIAN, FILTER & TOMBOL AKSI (Tinggi Seragam 42px) --}}
@@ -491,7 +578,7 @@
                     <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
                 </svg>
                 <input type="text" name="search" value="{{ request('search') }}" placeholder="Cari klien, perusahaan, atau kandidat..."
-                    class="w-full h-[42px] pl-10 pr-8 glass-input rounded-lg text-sm font-medium text-black placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-purple-deep">
+                    class="w-full h-[42px] pl-10 pr-9 glass-input rounded-lg text-sm font-medium text-black placeholder:text-slate-400 text-ellipsis focus:outline-none focus:ring-2 focus:ring-purple-deep">
                 @if(request('search'))
                     <a href="{{ request()->fullUrlWithQuery(['search' => null]) }}" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-red-500 transition cursor-pointer" title="Hapus pencarian">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
@@ -506,7 +593,7 @@
                         :aria-expanded="stageMenuOpen.toString()"
                         aria-haspopup="listbox"
                         class="h-[42px] px-3.5 glass-input rounded-lg text-sm font-medium text-black focus:outline-none focus:ring-2 focus:ring-purple-deep cursor-pointer inline-flex items-center justify-between gap-2.5 min-w-[168px]">
-                    <span class="truncate" x-text="stageFilterLabel()">Semua Status</span>
+                    <span class="truncate" x-text="stageFilterLabel()">Semua Tahap</span>
                     <svg class="w-4 h-4 text-slate-500 shrink-0 transition-transform duration-150" :class="stageMenuOpen ? 'rotate-180' : ''" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
                 </button>
 
@@ -556,9 +643,9 @@
                     <option value="-" {{ $billingFilter === '-' ? 'selected' : '' }}>Gratis (-)</option>
                 </select>
 
-                <select name="payment" onchange="this.form.submit()" aria-label="Filter Status Bayar"
+                <select name="payment" onchange="this.form.submit()" aria-label="Filter Pembayaran"
                     class="h-[42px] px-3.5 glass-input rounded-lg text-sm font-medium text-black focus:outline-none focus:ring-2 focus:ring-purple-deep cursor-pointer">
-                    <option value="">Semua Status Bayar</option>
+                    <option value="">Semua Pembayaran</option>
                     <option value="belum" {{ $paymentFilter === 'belum' ? 'selected' : '' }}>Belum Lunas</option>
                     <option value="rekap" {{ $paymentFilter === 'rekap' ? 'selected' : '' }}>Rekap Bulanan (I/R)</option>
                     <option value="lunas" {{ $paymentFilter === 'lunas' ? 'selected' : '' }}>Lunas / Gratis</option>
@@ -584,6 +671,11 @@
                 class="h-[42px] px-4 bg-white hover:bg-purple-50 border border-[#D9C2F0] text-black hover:text-purple-deep text-sm font-semibold rounded-lg shadow-xs transition inline-flex items-center justify-center gap-2 whitespace-nowrap">
                 <span>Rekap Bulanan (I/R)</span>
             </a>
+            <a href="{{ route('psychotest-bookings.create') }}"
+                class="h-[42px] px-4 bg-orange hover:bg-orange/90 text-white text-sm font-semibold rounded-lg shadow-xs transition inline-flex items-center justify-center gap-1.5 whitespace-nowrap">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                <span>Buat Booking</span>
+            </a>
         </div>
         @endif
     </div>
@@ -608,6 +700,7 @@
         @if($isAdminOrStaff)
         <section id="psikotes-sec-belum_dibooking"
                  x-show="isSectionVisible('belum_dibooking')"
+                 :class="highlightedSection === 'belum_dibooking' ? 'kpi-target-flash' : ''"
                  class="scroll-mt-24 bg-white rounded-2xl border border-[#EDE1FA] shadow-xs overflow-hidden">
             <div class="px-5 py-3.5 bg-purple-deep/95 text-white border-b border-purple-900/30 flex items-center justify-between gap-3">
                 <h2 class="text-sm font-semibold text-white tracking-tight">Formulir Belum Dibooking</h2>
@@ -626,7 +719,20 @@
                                 'form_type_label' => 'Jenis Formulir',
                                 'created_ts' => 'Waktu Masuk',
                             ] as $ufColKey => $ufColLabel)
-                            <th class="px-4 py-3 text-left whitespace-nowrap">
+                            <th class="px-4 py-3 {{ $ufColKey === 'created_ts' ? 'text-center' : 'text-left' }} whitespace-nowrap">
+                                @if($ufColKey === 'created_ts')
+                                <span class="inline-flex items-center justify-center">
+                                    <span class="w-4 shrink-0" aria-hidden="true"></span>
+                                    <button type="button"
+                                            @click="toggleUnbookedSort('{{ $ufColKey }}')"
+                                            :class="unbookedSortCol === '{{ $ufColKey }}' ? 'bg-purple-deep/10 text-purple-deep font-bold' : 'text-slate-700 hover:text-purple-deep font-semibold'"
+                                            class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md transition cursor-pointer">
+                                        <span>{{ $ufColLabel }}</span>
+                                        <span class="w-2.5 text-center" :class="unbookedSortCol === '{{ $ufColKey }}' ? 'text-purple-deep' : 'text-slate-400'"
+                                              x-text="unbookedSortCol === '{{ $ufColKey }}' ? (unbookedSortDir === 'asc' ? '↑' : '↓') : '↕'">↕</span>
+                                    </button>
+                                </span>
+                                @else
                                 <button type="button"
                                         @click="toggleUnbookedSort('{{ $ufColKey }}')"
                                         :class="unbookedSortCol === '{{ $ufColKey }}' ? 'bg-purple-deep/10 text-purple-deep font-bold' : 'text-slate-700 hover:text-purple-deep font-semibold'"
@@ -635,6 +741,7 @@
                                     <span :class="unbookedSortCol === '{{ $ufColKey }}' ? 'text-purple-deep' : 'text-slate-400'"
                                           x-text="unbookedSortCol === '{{ $ufColKey }}' ? (unbookedSortDir === 'asc' ? '↑' : '↓') : '↕'">↕</span>
                                 </button>
+                                @endif
                             </th>
                             @endforeach
                         </tr>
@@ -649,11 +756,11 @@
                         @else
                             <template x-for="(uf, idx) in sortedUnbookedRows()" :key="uf.id">
                                 <tr class="table-row-clickable hover:bg-slate-100 active:bg-slate-200 transition-colors duration-150 cursor-pointer">
-                                    <td class="p-0 text-center"><a :href="uf.url" class="block w-full h-full px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap" x-text="idx + 1"></a></td>
+                                    <td class="p-0 text-center"><a :href="uf.url" class="block w-full h-full px-4 py-3.5 text-center text-black text-[13px] font-medium whitespace-nowrap" x-text="idx + 1"></a></td>
                                     <td class="p-0"><a :href="uf.url" class="block w-full h-full px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap" x-text="uf.client_name"></a></td>
                                     <td class="p-0"><a :href="uf.url" class="block w-full h-full px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap" x-text="uf.company"></a></td>
                                     <td class="p-0"><a :href="uf.url" class="block w-full h-full px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap" x-text="uf.form_type_label"></a></td>
-                                    <td class="p-0"><a :href="uf.url" class="block w-full h-full px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap" x-text="uf.created_text"></a></td>
+                                    <td class="p-0 text-center"><a :href="uf.url" class="block w-full h-full px-4 py-3.5 text-center text-black text-[13px] font-medium whitespace-nowrap" x-text="uf.created_text"></a></td>
                                 </tr>
                             </template>
                         @endif
@@ -667,6 +774,7 @@
         @foreach($preKilatSections as $sec)
         <section id="psikotes-sec-{{ $sec['key'] }}"
                  x-show="isSectionVisible('{{ $sec['key'] }}')"
+                 :class="highlightedSection === '{{ $sec['key'] }}' ? 'kpi-target-flash' : ''"
                  class="scroll-mt-24 bg-white rounded-2xl border border-[#EDE1FA] shadow-xs overflow-hidden">
             <div class="px-5 py-3.5 bg-purple-deep/95 text-white border-b border-purple-900/30 flex items-center justify-between gap-3">
                 <h2 class="text-sm font-semibold text-white tracking-tight">{{ $sec['title'] }}</h2>
@@ -680,19 +788,31 @@
                         <tr class="bg-slate-100 text-slate-700 border-b border-slate-200 select-none">
                             <th class="px-4 py-3 text-center whitespace-nowrap font-semibold w-12">No.</th>
                             @foreach($bookingHeaders as $col)
-                            <th class="px-4 py-3 text-left whitespace-nowrap font-semibold">
+                            @php $isDateCol = in_array($col['key'], ['tanggal', 'deadline'], true); @endphp
+                            <th class="px-4 py-3 {{ $isDateCol ? 'text-center' : 'text-left' }} whitespace-nowrap font-semibold">
                                 @if($col['sortable'])
-                                    <a href="{{ $getNextPsychotestSortUrl($col['key']) }}"
-                                       class="inline-flex items-center gap-1.5 px-2 py-0.5 -mx-2 rounded-md transition cursor-pointer {{ $pSort === $col['key'] ? 'bg-purple-deep/10 text-purple-deep font-bold' : 'text-slate-700 hover:text-purple-deep font-semibold' }}">
+                                    @if($isDateCol)
+                                    <span class="inline-flex items-center justify-center">
+                                        <span class="w-4 shrink-0" aria-hidden="true"></span>
+                                        <button type="button"
+                                                @click="toggleSectionSort('{{ $sec['key'] }}', '{{ $col['key'] }}')"
+                                                :class="sectionSortCol('{{ $sec['key'] }}') === '{{ $col['key'] }}' ? 'bg-purple-deep/10 text-purple-deep font-bold' : 'text-slate-700 hover:text-purple-deep font-semibold'"
+                                                class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md transition cursor-pointer">
+                                            <span>{{ $col['label'] }}</span>
+                                            <span class="w-2.5 text-center" :class="sectionSortCol('{{ $sec['key'] }}') === '{{ $col['key'] }}' ? 'text-purple-deep' : 'text-slate-400'"
+                                                  x-text="sectionSortCol('{{ $sec['key'] }}') === '{{ $col['key'] }}' ? (sectionSortDir('{{ $sec['key'] }}') === 'asc' ? '↑' : '↓') : '↕'">↕</span>
+                                        </button>
+                                    </span>
+                                    @else
+                                    <button type="button"
+                                            @click="toggleSectionSort('{{ $sec['key'] }}', '{{ $col['key'] }}')"
+                                            :class="sectionSortCol('{{ $sec['key'] }}') === '{{ $col['key'] }}' ? 'bg-purple-deep/10 text-purple-deep font-bold' : 'text-slate-700 hover:text-purple-deep font-semibold'"
+                                            class="inline-flex items-center gap-1.5 px-2 py-0.5 -mx-2 rounded-md transition cursor-pointer">
                                         <span>{{ $col['label'] }}</span>
-                                        <span class="{{ $pSort === $col['key'] ? 'text-purple-deep' : 'text-slate-400' }}">
-                                            @if($pSort === $col['key'])
-                                                {{ $pDir === 'asc' ? '↑' : '↓' }}
-                                            @else
-                                                ↕
-                                            @endif
-                                        </span>
-                                    </a>
+                                        <span :class="sectionSortCol('{{ $sec['key'] }}') === '{{ $col['key'] }}' ? 'text-purple-deep' : 'text-slate-400'"
+                                              x-text="sectionSortCol('{{ $sec['key'] }}') === '{{ $col['key'] }}' ? (sectionSortDir('{{ $sec['key'] }}') === 'asc' ? '↑' : '↓') : '↕'">↕</span>
+                                    </button>
+                                    @endif
                                 @else
                                     {{ $col['label'] }}
                                 @endif
@@ -701,23 +821,22 @@
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-[#F3EAFB] bg-white">
-                        @foreach($preparedPsychotestRows as $idx => $row)
-                            <tr x-show="matchesSectionRow('{{ $sec['key'] }}', {{ $idx }})"
-                                class="table-row-clickable hover:bg-slate-100 active:bg-slate-200 transition-colors duration-150 cursor-pointer">
-                                <td class="p-0 text-center"><a href="{{ $row['url'] }}" class="block w-full h-full px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap" x-text="rowNumberInSection('{{ $sec['key'] }}', {{ $idx }})">{{ $idx + 1 }}</a></td>
-                                <td class="p-0"><a href="{{ $row['url'] }}" class="block w-full h-full px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap">{{ $row['date'] }}</a></td>
-                                <td class="p-0"><a href="{{ $row['url'] }}" class="block w-full h-full px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap">{{ $row['client'] }}</a></td>
-                                <td class="p-0"><a href="{{ $row['url'] }}" class="block w-full h-full px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap">{{ $row['pic'] }}</a></td>
-                                <td class="p-0"><a href="{{ $row['url'] }}" class="block w-full h-full px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap">{{ $row['package'] }}</a></td>
-                                <td class="p-0"><a href="{{ $row['url'] }}" class="block w-full h-full px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap">{{ $row['psychologist'] }}</a></td>
-                                <td class="p-0"><a href="{{ $row['url'] }}" class="block w-full h-full px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap">{{ $row['progress'] }}</a></td>
-                                <td class="p-0"><a href="{{ $row['url'] }}" class="block w-full h-full px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap">{{ $row['deadline'] }}</a></td>
+                        <template x-for="(row, rIdx) in sortedSectionRows('{{ $sec['key'] }}')" :key="'{{ $sec['key'] }}-' + row.id">
+                            <tr class="table-row-clickable hover:bg-slate-100 active:bg-slate-200 transition-colors duration-150 cursor-pointer">
+                                <td class="p-0 text-center"><a :href="row.url" class="block w-full h-full px-4 py-3.5 text-center text-black text-[13px] font-medium whitespace-nowrap" x-text="rIdx + 1"></a></td>
+                                <td class="p-0 text-center"><a :href="row.url" class="block w-full h-full px-4 py-3.5 text-center text-black text-[13px] font-medium whitespace-nowrap" x-text="row.date"></a></td>
+                                <td class="p-0"><a :href="row.url" class="block w-full h-full px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap" x-text="row.client"></a></td>
+                                <td class="p-0"><a :href="row.url" class="block w-full h-full px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap" x-text="row.pic"></a></td>
+                                <td class="p-0"><a :href="row.url" class="block w-full h-full px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap" x-text="row.package"></a></td>
+                                <td class="p-0"><a :href="row.url" class="block w-full h-full px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap" x-text="row.psychologist"></a></td>
+                                <td class="p-0"><a :href="row.url" class="block w-full h-full px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap" x-text="row.progress"></a></td>
+                                <td class="p-0 text-center"><a :href="row.url" class="block w-full h-full px-4 py-3.5 text-center text-black text-[13px] font-medium whitespace-nowrap" x-text="row.deadline"></a></td>
                                 @if($isAdminOrStaff)
-                                    <td class="p-0"><a href="{{ $row['url'] }}" class="block w-full h-full px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap">{{ $row['scheme'] }}</a></td>
-                                    <td class="p-0"><a href="{{ $row['url'] }}" class="block w-full h-full px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap">{{ $row['payment'] }}</a></td>
+                                    <td class="p-0"><a :href="row.url" class="block w-full h-full px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap" x-text="row.scheme"></a></td>
+                                    <td class="p-0"><a :href="row.url" class="block w-full h-full px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap" x-text="row.payment"></a></td>
                                 @endif
                             </tr>
-                        @endforeach
+                        </template>
                         <tr x-show="stageCount('{{ $sec['key'] }}') === 0" x-cloak>
                             <td colspan="{{ $isAdminOrStaff ? 10 : 8 }}" class="px-4 py-8 text-center text-slate-400 text-xs font-medium bg-white">
                                 {{ $sec['empty'] }}
@@ -732,6 +851,7 @@
         {{-- SEKSI 5: KLIEN KILAT --}}
         <section id="psikotes-sec-kilat"
                  x-show="isSectionVisible('kilat')"
+                 :class="highlightedSection === 'kilat' ? 'kpi-target-flash' : ''"
                  class="scroll-mt-24 bg-white rounded-2xl border border-[#EDE1FA] shadow-xs overflow-hidden">
             <div class="px-5 py-3.5 bg-purple-deep/95 text-white border-b border-purple-900/30 flex items-center justify-between gap-3">
                 <h2 class="text-sm font-semibold text-white tracking-tight">Klien KILAT</h2>
@@ -747,8 +867,8 @@
                             <th class="px-4 py-3 text-left whitespace-nowrap font-semibold">Kandidat</th>
                             <th class="px-4 py-3 text-left whitespace-nowrap font-semibold">Klien / Perusahaan</th>
                             <th class="px-4 py-3 text-left whitespace-nowrap font-semibold">Psikolog</th>
-                            <th class="px-4 py-3 text-left whitespace-nowrap font-semibold">Deadline Klien</th>
-                            <th class="px-4 py-3 text-left whitespace-nowrap font-semibold">Sisa Waktu</th>
+                            <th class="px-4 py-3 text-center whitespace-nowrap font-semibold">Deadline Klien</th>
+                            <th class="px-4 py-3 text-center whitespace-nowrap font-semibold">Sisa Waktu</th>
                             <th class="px-4 py-3 text-right whitespace-nowrap font-semibold">Aksi</th>
                         </tr>
                     </thead>
@@ -766,12 +886,12 @@
                                 $kcClient = $kc->booking?->company?->name ?? $kc->booking?->client?->name ?? '-';
                             @endphp
                             <tr class="table-row-clickable hover:bg-slate-100 active:bg-slate-200 transition-colors duration-150 cursor-pointer">
-                                <td class="p-0 text-center"><a href="{{ $kcUrl }}" class="block w-full h-full px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap">{{ $loop->iteration }}</a></td>
+                                <td class="p-0 text-center"><a href="{{ $kcUrl }}" class="block w-full h-full px-4 py-3.5 text-center text-black text-[13px] font-medium whitespace-nowrap">{{ $loop->iteration }}</a></td>
                                 <td class="p-0"><a href="{{ $kcUrl }}" class="block w-full h-full px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap">{{ $kc->candidate_name }}</a></td>
                                 <td class="p-0"><a href="{{ $kcUrl }}" class="block w-full h-full px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap">{{ $kcClient }}</a></td>
                                 <td class="p-0"><a href="{{ $kcUrl }}" class="block w-full h-full px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap">{{ $kc->assignedPsikolog?->name ?? '-' }}</a></td>
-                                <td class="p-0"><a href="{{ $kcUrl }}" class="block w-full h-full px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap">{{ $deadlineKlien ? $deadlineKlien->format('d/m/Y') : '-' }}</a></td>
-                                <td class="p-0"><a href="{{ $kcUrl }}" class="block w-full h-full px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap">{{ $countdownLabel }}</a></td>
+                                <td class="p-0 text-center"><a href="{{ $kcUrl }}" class="block w-full h-full px-4 py-3.5 text-center text-black text-[13px] font-medium whitespace-nowrap">{{ $deadlineKlien ? $deadlineKlien->format('d/m/Y') : '-' }}</a></td>
+                                <td class="p-0 text-center"><a href="{{ $kcUrl }}" class="block w-full h-full px-4 py-3.5 text-center text-black text-[13px] font-medium whitespace-nowrap">{{ $countdownLabel }}</a></td>
                                 <td class="px-4 py-2.5 text-right whitespace-nowrap">
                                     @if($isAdmin)
                                         <form method="POST" action="{{ route('psychotest-bookings.candidate.kilat-sent', [$kc->booking_id, $kc->id]) }}" class="inline">
@@ -801,6 +921,7 @@
         @foreach($postKilatSections as $sec)
         <section id="psikotes-sec-{{ $sec['key'] }}"
                  x-show="isSectionVisible('{{ $sec['key'] }}')"
+                 :class="highlightedSection === '{{ $sec['key'] }}' ? 'kpi-target-flash' : ''"
                  class="scroll-mt-24 bg-white rounded-2xl border border-[#EDE1FA] shadow-xs overflow-hidden">
             <div class="px-5 py-3.5 bg-purple-deep/95 text-white border-b border-purple-900/30 flex items-center justify-between gap-3">
                 <h2 class="text-sm font-semibold text-white tracking-tight">{{ $sec['title'] }}</h2>
@@ -814,19 +935,31 @@
                         <tr class="bg-slate-100 text-slate-700 border-b border-slate-200 select-none">
                             <th class="px-4 py-3 text-center whitespace-nowrap font-semibold w-12">No.</th>
                             @foreach($bookingHeaders as $col)
-                            <th class="px-4 py-3 text-left whitespace-nowrap font-semibold">
+                            @php $isDateCol = in_array($col['key'], ['tanggal', 'deadline'], true); @endphp
+                            <th class="px-4 py-3 {{ $isDateCol ? 'text-center' : 'text-left' }} whitespace-nowrap font-semibold">
                                 @if($col['sortable'])
-                                    <a href="{{ $getNextPsychotestSortUrl($col['key']) }}"
-                                       class="inline-flex items-center gap-1.5 px-2 py-0.5 -mx-2 rounded-md transition cursor-pointer {{ $pSort === $col['key'] ? 'bg-purple-deep/10 text-purple-deep font-bold' : 'text-slate-700 hover:text-purple-deep font-semibold' }}">
+                                    @if($isDateCol)
+                                    <span class="inline-flex items-center justify-center">
+                                        <span class="w-4 shrink-0" aria-hidden="true"></span>
+                                        <button type="button"
+                                                @click="toggleSectionSort('{{ $sec['key'] }}', '{{ $col['key'] }}')"
+                                                :class="sectionSortCol('{{ $sec['key'] }}') === '{{ $col['key'] }}' ? 'bg-purple-deep/10 text-purple-deep font-bold' : 'text-slate-700 hover:text-purple-deep font-semibold'"
+                                                class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md transition cursor-pointer">
+                                            <span>{{ $col['label'] }}</span>
+                                            <span class="w-2.5 text-center" :class="sectionSortCol('{{ $sec['key'] }}') === '{{ $col['key'] }}' ? 'text-purple-deep' : 'text-slate-400'"
+                                                  x-text="sectionSortCol('{{ $sec['key'] }}') === '{{ $col['key'] }}' ? (sectionSortDir('{{ $sec['key'] }}') === 'asc' ? '↑' : '↓') : '↕'">↕</span>
+                                        </button>
+                                    </span>
+                                    @else
+                                    <button type="button"
+                                            @click="toggleSectionSort('{{ $sec['key'] }}', '{{ $col['key'] }}')"
+                                            :class="sectionSortCol('{{ $sec['key'] }}') === '{{ $col['key'] }}' ? 'bg-purple-deep/10 text-purple-deep font-bold' : 'text-slate-700 hover:text-purple-deep font-semibold'"
+                                            class="inline-flex items-center gap-1.5 px-2 py-0.5 -mx-2 rounded-md transition cursor-pointer">
                                         <span>{{ $col['label'] }}</span>
-                                        <span class="{{ $pSort === $col['key'] ? 'text-purple-deep' : 'text-slate-400' }}">
-                                            @if($pSort === $col['key'])
-                                                {{ $pDir === 'asc' ? '↑' : '↓' }}
-                                            @else
-                                                ↕
-                                            @endif
-                                        </span>
-                                    </a>
+                                        <span :class="sectionSortCol('{{ $sec['key'] }}') === '{{ $col['key'] }}' ? 'text-purple-deep' : 'text-slate-400'"
+                                              x-text="sectionSortCol('{{ $sec['key'] }}') === '{{ $col['key'] }}' ? (sectionSortDir('{{ $sec['key'] }}') === 'asc' ? '↑' : '↓') : '↕'">↕</span>
+                                    </button>
+                                    @endif
                                 @else
                                     {{ $col['label'] }}
                                 @endif
@@ -835,23 +968,22 @@
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-[#F3EAFB] bg-white">
-                        @foreach($preparedPsychotestRows as $idx => $row)
-                            <tr x-show="matchesSectionRow('{{ $sec['key'] }}', {{ $idx }})"
-                                class="table-row-clickable hover:bg-slate-100 active:bg-slate-200 transition-colors duration-150 cursor-pointer">
-                                <td class="p-0 text-center"><a href="{{ $row['url'] }}" class="block w-full h-full px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap" x-text="rowNumberInSection('{{ $sec['key'] }}', {{ $idx }})">{{ $idx + 1 }}</a></td>
-                                <td class="p-0"><a href="{{ $row['url'] }}" class="block w-full h-full px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap">{{ $row['date'] }}</a></td>
-                                <td class="p-0"><a href="{{ $row['url'] }}" class="block w-full h-full px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap">{{ $row['client'] }}</a></td>
-                                <td class="p-0"><a href="{{ $row['url'] }}" class="block w-full h-full px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap">{{ $row['pic'] }}</a></td>
-                                <td class="p-0"><a href="{{ $row['url'] }}" class="block w-full h-full px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap">{{ $row['package'] }}</a></td>
-                                <td class="p-0"><a href="{{ $row['url'] }}" class="block w-full h-full px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap">{{ $row['psychologist'] }}</a></td>
-                                <td class="p-0"><a href="{{ $row['url'] }}" class="block w-full h-full px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap">{{ $row['progress'] }}</a></td>
-                                <td class="p-0"><a href="{{ $row['url'] }}" class="block w-full h-full px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap">{{ $row['deadline'] }}</a></td>
+                        <template x-for="(row, rIdx) in sortedSectionRows('{{ $sec['key'] }}')" :key="'{{ $sec['key'] }}-' + row.id">
+                            <tr class="table-row-clickable hover:bg-slate-100 active:bg-slate-200 transition-colors duration-150 cursor-pointer">
+                                <td class="p-0 text-center"><a :href="row.url" class="block w-full h-full px-4 py-3.5 text-center text-black text-[13px] font-medium whitespace-nowrap" x-text="rIdx + 1"></a></td>
+                                <td class="p-0 text-center"><a :href="row.url" class="block w-full h-full px-4 py-3.5 text-center text-black text-[13px] font-medium whitespace-nowrap" x-text="row.date"></a></td>
+                                <td class="p-0"><a :href="row.url" class="block w-full h-full px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap" x-text="row.client"></a></td>
+                                <td class="p-0"><a :href="row.url" class="block w-full h-full px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap" x-text="row.pic"></a></td>
+                                <td class="p-0"><a :href="row.url" class="block w-full h-full px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap" x-text="row.package"></a></td>
+                                <td class="p-0"><a :href="row.url" class="block w-full h-full px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap" x-text="row.psychologist"></a></td>
+                                <td class="p-0"><a :href="row.url" class="block w-full h-full px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap" x-text="row.progress"></a></td>
+                                <td class="p-0 text-center"><a :href="row.url" class="block w-full h-full px-4 py-3.5 text-center text-black text-[13px] font-medium whitespace-nowrap" x-text="row.deadline"></a></td>
                                 @if($isAdminOrStaff)
-                                    <td class="p-0"><a href="{{ $row['url'] }}" class="block w-full h-full px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap">{{ $row['scheme'] }}</a></td>
-                                    <td class="p-0"><a href="{{ $row['url'] }}" class="block w-full h-full px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap">{{ $row['payment'] }}</a></td>
+                                    <td class="p-0"><a :href="row.url" class="block w-full h-full px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap" x-text="row.scheme"></a></td>
+                                    <td class="p-0"><a :href="row.url" class="block w-full h-full px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap" x-text="row.payment"></a></td>
                                 @endif
                             </tr>
-                        @endforeach
+                        </template>
                         <tr x-show="stageCount('{{ $sec['key'] }}') === 0" x-cloak>
                             <td colspan="{{ $isAdminOrStaff ? 10 : 8 }}" class="px-4 py-8 text-center text-slate-400 text-xs font-medium bg-white">
                                 {{ $sec['empty'] }}

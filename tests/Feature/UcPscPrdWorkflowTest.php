@@ -338,12 +338,23 @@ class UcPscPrdWorkflowTest extends TestCase
         $this->post(route('psychotest-bookings.candidate.step', [$booking, $candReg]), ['step' => 'approval'])
             ->assertSessionHas('success');
 
-        // Skema Reguler (v): Kirim ditolak sebelum Bayar lunas!
+        // Skema Reguler (v) dengan Softcopy: boleh Kirim sebelum lunas (konfirmasi Kak Ayu 27 Nov 2026)
         $this->post(route('psychotest-bookings.candidate.step', [$booking, $candReg]), ['step' => 'kirim'])
-            ->assertSessionHas('error');
+            ->assertSessionHas('success');
+        $this->assertNotNull($candReg->fresh()->step_kirim_at);
+        $this->assertEquals('selesai', $booking->fresh()->status);
+
+        // Skema Reguler (v) dengan Hardcopy: tetap terkunci sampai Bayar lunas
+        $booking->refresh()->update(['delivery_mode' => 'hardcopy', 'status' => 'baru']);
+        $candReg->refresh()->update(['step_kirim_at' => null, 'step_cetak_at' => now()]);
+        $this->post(route('psychotest-bookings.candidate.step', [$booking, $candReg]), [
+            'step' => 'kirim',
+            'resi_date' => '2026-09-16',
+            'resi_number' => 'RESI-REG-001',
+        ])->assertSessionHas('error');
         $this->assertNull($candReg->fresh()->step_kirim_at);
 
-        // Admin input nominal final Finance & tandai Lunas -> Kirim sukses & Booking selesai!
+        // Admin input nominal final Finance & tandai Lunas -> Kirim Hardcopy sukses & Booking selesai!
         $this->put(route('psychotest-bookings.update-meta', $booking), [
             'section' => 'finance',
             'billing_scheme' => 'v',
@@ -352,11 +363,40 @@ class UcPscPrdWorkflowTest extends TestCase
             'finance_invoice_number' => 'INV-UC-2026-001',
             'va_number' => '9880011223344',
         ]);
-        $this->post(route('psychotest-bookings.candidate.step', [$booking, $candReg]), ['step' => 'kirim'])
-            ->assertSessionHas('success');
+        $this->post(route('psychotest-bookings.candidate.step', [$booking, $candReg]), [
+            'step' => 'kirim',
+            'resi_date' => '2026-09-16',
+            'resi_number' => 'RESI-REG-001',
+        ])->assertSessionHas('success');
 
         $this->assertNotNull($candReg->fresh()->step_kirim_at);
         $this->assertEquals('selesai', $booking->fresh()->status);
+
+        // 5. Kelola Hari Libur & Cuti Bersama UC di Halaman Kalender (Admin Only, auto-recalculate SLA)
+        $this->actingAs($u['admin'])
+            ->post(route('calendar.holidays.store'), [
+                'date' => '2026-09-21',
+                'name' => 'Cuti Bersama UC Uji',
+                'notes' => 'Uji mundur deadline psikotes',
+            ])
+            ->assertRedirect(route('calendar.index', ['holidays' => 1]))
+            ->assertSessionHas('success');
+
+        // Karena 21 Sep menjadi cuti bersama, deadline Non-Kilat (15 Sep + 5 hari kerja) mundur dari 23 Sep ke 24 Sep!
+        $this->assertEquals('2026-09-24', $candReg->fresh()->client_deadline_date->format('Y-m-d'));
+
+        $addedHoliday = Holiday::whereDate('date', '2026-09-21')->firstOrFail();
+        $this->actingAs($u['tester'])
+            ->delete(route('calendar.holidays.destroy', $addedHoliday))
+            ->assertStatus(403);
+
+        $this->actingAs($u['admin'])
+            ->delete(route('calendar.holidays.destroy', $addedHoliday))
+            ->assertRedirect(route('calendar.index', ['holidays' => 1]))
+            ->assertSessionHas('success');
+
+        // Setelah cuti bersama dihapus, deadline kembali ke 23 Sep
+        $this->assertEquals('2026-09-23', $candReg->fresh()->client_deadline_date->format('Y-m-d'));
     }
 
     public function test_absent_candidate_drops_psychologist_sla_quota_and_counseling_reschedule_forfeits_payment(): void
@@ -628,9 +668,13 @@ class UcPscPrdWorkflowTest extends TestCase
         $this->assertEquals('sudah_dibooking', $unbookedForm->booking_status);
         $this->assertEquals(1, BookingCandidate::where('client_form_id', $unbookedForm->id)->count());
 
-        // 2. Client::syncToClientForms menyinkronkan alamat_sekarang
-        $clientInd->update(['address' => 'Jl. Baru Terupdate No. 99']);
-        $this->assertEquals('Jl. Baru Terupdate No. 99', $unbookedForm->fresh()->answers['alamat_sekarang']);
+        // 2. Arsip formulir masuk bersifat permanen (immutable): update Biodata Klien di website TIDAK mengubah client_forms
+        $originalFormAddress = $unbookedForm->fresh()->answers['alamat_sekarang'] ?? null;
+        $clientInd->update(['name' => 'Nama Baru Di Website', 'address' => 'Jl. Baru Terupdate No. 99']);
+        $this->assertEquals($originalFormAddress, $unbookedForm->fresh()->answers['alamat_sekarang'] ?? null);
+        $this->assertNotEquals('Nama Baru Di Website', $unbookedForm->fresh()->client_name);
+        $this->putJson(route('client-forms.update', $unbookedForm), ['answers' => ['alamat_sekarang' => 'Diubah Paksa']])
+            ->assertForbidden();
 
         // 3. Booking::createInitialForForm menggunakan status data_masuk dan toleransi overtime 90 menit
         $counselingBooking = Booking::createInitialForForm($clientInd, 'dewasa', 'offline');
@@ -1359,8 +1403,13 @@ class UcPscPrdWorkflowTest extends TestCase
         ]);
         $this->assertTrue($realizedCounseling->is_overtime);
         $this->get(route('bookings.show', $plannedCounseling))
+            ->assertRedirect(route('bookings.counseling', ['open_detail' => $plannedCounseling->id]));
+        $this->getJson(route('bookings.detail-json', $plannedCounseling))
             ->assertStatus(200)
-            ->assertSee('isRealizedOvertimeEligible');
+            ->assertJsonPath('booking.is_overtime', false);
+        $this->getJson(route('bookings.detail-json', $realizedCounseling))
+            ->assertStatus(200)
+            ->assertJsonPath('booking.is_overtime', true);
     }
 
     public function test_post_audit_round3_edge_case_and_housekeeping_fixes(): void
@@ -1683,8 +1732,8 @@ class UcPscPrdWorkflowTest extends TestCase
         $this->assertEquals('Psikolog Sasa Synced', $u['counselor1']->fresh()->name);
         $this->assertEquals('081333444555', $u['counselor1']->fresh()->phone);
 
-        // Buat tugas aktif untuk counselor1 agar delete ditolak
-        Booking::create([
+        // Admin dapat menghapus counselor langsung meskipun memiliki booking aktif (booking tetap utuh dengan counselor_id = null)
+        $activeBooking = Booking::create([
             'client_id' => $existingClient->id,
             'counselor_id' => $u['counselor1']->id,
             'kategori' => 'konseling',
@@ -1694,8 +1743,9 @@ class UcPscPrdWorkflowTest extends TestCase
         $this->actingAs($u['admin'])
             ->delete(route('counselors.destroy', $u['counselor1']))
             ->assertRedirect(route('counselors.index'))
-            ->assertSessionHas('error');
-        $this->assertNotNull(Counselor::find($u['counselor1']->id));
+            ->assertSessionHas('success');
+        $this->assertNull(Counselor::find($u['counselor1']->id));
+        $this->assertNull($activeBooking->fresh()->counselor_id);
 
         // Sinkron SLA saat Holiday ditambah/dihapus di database
         // $mixBooking tanggal 2026-10-12 (Senin); 5 hari kerja normal = 2026-10-19
@@ -1775,7 +1825,12 @@ class UcPscPrdWorkflowTest extends TestCase
         $this->get(route('bookings.counseling'))->assertStatus(200)->assertSee('Klien Konseling Global');
         $this->get(route('bookings.psychotest'))->assertStatus(200)->assertSee('Peserta Backfill Company');
         $this->get(route('bookings.index'))->assertStatus(200)->assertSee('Klien Konseling Global');
-        $this->get(route('bookings.show', $counselingOther))->assertStatus(200);
+        $this->get(route('bookings.show', $counselingOther))
+            ->assertRedirect(route('bookings.counseling', ['open_detail' => $counselingOther->id]));
+        $this->getJson(route('bookings.detail-json', $counselingOther))
+            ->assertStatus(200)
+            ->assertJsonPath('permissions.can_update', false)
+            ->assertJsonPath('permissions.can_view_billing', false);
         $this->get(route('psychotest-bookings.show', $bothBooking))->assertStatus(200)->assertDontSee('Tandai Kilat Terkirim');
         $this->get(route('calendar.index'))->assertStatus(200)->assertSee('Klien Konseling Global')->assertSee('PT Surat Pengantar Jaya');
         $this->get(route('dashboard'))->assertStatus(200)->assertSee('Klien Konseling Global')->assertDontSee('Tandai Kilat Terkirim');
@@ -1783,6 +1838,7 @@ class UcPscPrdWorkflowTest extends TestCase
         // Psikolog 1 tetap terblokir pada jadwal Psikolog 2
         $this->actingAs($u['psikologUser1']);
         $this->get(route('bookings.show', $counselingOther))->assertStatus(403);
+        $this->getJson(route('bookings.detail-json', $counselingOther))->assertStatus(403);
 
         // Q5: Non-Admin ditolak menandai KILAT terkirim & Softcopy terkirim
         $this->actingAs($u['tester'])
@@ -3401,13 +3457,17 @@ class UcPscPrdWorkflowTest extends TestCase
             ->assertStatus(200)
             ->assertSee('Rafaello Anak 1B')
             ->assertSee('Nadia Dewasa 1B')
-            ->assertSee('Kevin PraNikah &amp; Clarissa Pasangan', false)
-            ->assertSee('Arif Suami &amp; Stephanie Istri', false);
+            ->assertSee('Kevin PraNikah')
+            ->assertSee('Clarissa Pasangan')
+            ->assertSee('Arif Suami')
+            ->assertSee('Stephanie Istri');
 
         $praNikahBooking = ClientForm::where('form_type', 'pra_nikah')->firstOrFail()->booking;
         $this->get(route('bookings.show', $praNikahBooking))
+            ->assertRedirect(route('bookings.counseling', ['open_detail' => $praNikahBooking->id]));
+        $this->getJson(route('bookings.detail-json', $praNikahBooking))
             ->assertStatus(200)
-            ->assertSee('Kevin PraNikah &amp; Clarissa Pasangan', false);
+            ->assertJsonPath('client.name', 'Kevin PraNikah & Clarissa Pasangan');
 
         // 5. Verifikasi Dashboard: antrean Belum Dibooking (2 psikotes) & Pending Biography (2 biography_en)
         $this->get(route('dashboard'))

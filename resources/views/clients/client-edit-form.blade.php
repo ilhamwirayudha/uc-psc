@@ -330,7 +330,7 @@
                         <label for="session_type" class="block text-xs font-medium text-gray-500 mb-1.5">Tipe Sesi</label>
                         <select id="session_type" name="session_type"
                             class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] bg-white focus:outline-none focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black">
-                            <option value="tatap_muka" {{ $currentSessionType === 'tatap_muka' ? 'selected' : '' }}>Tatap Muka (Offline)</option>
+                            <option value="tatap_muka" {{ $currentSessionType === 'tatap_muka' ? 'selected' : '' }}>Offline</option>
                             <option value="online" {{ $currentSessionType === 'online' ? 'selected' : '' }}>Online (Zoom / GMeet)</option>
                             <option value="whatsapp" {{ $currentSessionType === 'whatsapp' ? 'selected' : '' }}>WhatsApp</option>
                         </select>

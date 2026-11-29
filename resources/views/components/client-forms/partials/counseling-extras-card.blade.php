@@ -118,7 +118,7 @@
                            class="mt-1 w-4 h-4 text-purple-deep accent-purple-deep focus:ring-purple-deep">
                     <div>
                         <span class="block text-sm font-medium text-black">Offline di UCPSC</span>
-                        <span class="block text-xs font-medium text-slate-500 mt-0.5">Tatap muka langsung di Ruang Konseling UC PSC Kampus Universitas Ciputra Surabaya.</span>
+                        <span class="block text-xs font-medium text-slate-500 mt-0.5">Sesi offline langsung di Ruang Konseling UC PSC Kampus Universitas Ciputra Surabaya.</span>
                     </div>
                 </label>
             </div>

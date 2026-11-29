@@ -98,13 +98,15 @@ Route::middleware(\App\Http\Middleware\EnforceDomainBoundary::class . ':app')->g
         ->names('companies')
         ->parameters(['daftar-perusahaan' => 'company']);
 
-    // Psikolog (daftar direktori dapat diakses staf/psikolog; mutasi hanya Admin)
+    // Psikolog (daftar direktori & halaman detail dapat diakses staf/psikolog; mutasi hanya Admin)
     Route::get('psikolog', [CounselorController::class, 'index'])->name('counselors.index');
+    Route::get('psikolog/{counselor}', [CounselorController::class, 'show'])->whereNumber('counselor')->name('counselors.show');
 
     // Formulir Klien
     Route::get('api/latest-form-signature', [ClientFormManagementController::class, 'latestSignature'])->name('client-forms.latest-signature');
     Route::get('formulir-klien', [ClientFormManagementController::class, 'index'])->name('client-forms.index');
     Route::get('formulir-klien/hasil', [ClientFormManagementController::class, 'results'])->name('client-forms.results');
+    Route::get('formulir-klien/hasil/export-csv', [ClientFormManagementController::class, 'exportResultsCsv'])->name('client-forms.results.export-csv');
     Route::get('formulir-klien/{clientForm}', [ClientFormManagementController::class, 'show'])->name('client-forms.show');
     Route::put('formulir-klien/{clientForm}', [ClientFormManagementController::class, 'update'])->name('client-forms.update');
     Route::get('formulir-klien/{clientForm}/pdf', [ClientFormManagementController::class, 'downloadPdf'])->name('client-forms.pdf');
@@ -121,6 +123,7 @@ Route::middleware(\App\Http\Middleware\EnforceDomainBoundary::class . ':app')->g
 
     // Layanan Konseling & Layanan Psikotes
     Route::get('api/booking-modal-data', [BookingController::class, 'modalData'])->name('bookings.modal-data');
+    Route::get('api/booking-detail/{booking}', [BookingController::class, 'detailJson'])->name('bookings.detail-json');
     Route::get('layanan-konseling', [BookingController::class, 'counseling'])->name('bookings.counseling');
     Route::get('layanan-psikotes', [BookingController::class, 'psychotest'])->name('bookings.psychotest');
 
@@ -140,6 +143,7 @@ Route::middleware(\App\Http\Middleware\EnforceDomainBoundary::class . ':app')->g
 
     Route::post('layanan/{booking}/tindak-lanjut', [BookingController::class, 'createFollowUp'])->name('bookings.follow-up');
     Route::post('layanan/{booking}/realisasi', [BookingController::class, 'storeRealisasi'])->name('bookings.realisasi');
+    Route::post('layanan/{booking}/aksi-cepat', [BookingController::class, 'quickAction'])->name('bookings.quick-action');
     Route::post('layanan/{booking}/sync-gcal', [GoogleCalendarController::class, 'syncBooking'])->name('bookings.sync-gcal');
     Route::resource('layanan', BookingController::class)
         ->names('bookings')
@@ -150,6 +154,10 @@ Route::middleware(\App\Http\Middleware\EnforceDomainBoundary::class . ':app')->g
 
     // Admin-only routes
     Route::middleware(\App\Http\Middleware\EnsureAdmin::class)->group(function () {
+        // Kelola Hari Libur & Cuti Bersama UC (otomatis memundurkan SLA hari kerja Psikotes)
+        Route::post('kalender/hari-libur', [OperationalCalendarController::class, 'storeHoliday'])->name('calendar.holidays.store');
+        Route::delete('kalender/hari-libur/{holiday}', [OperationalCalendarController::class, 'destroyHoliday'])->name('calendar.holidays.destroy');
+
         Route::resource('psikolog', CounselorController::class)
             ->only(['create', 'store', 'edit', 'update', 'destroy'])
             ->names('counselors')

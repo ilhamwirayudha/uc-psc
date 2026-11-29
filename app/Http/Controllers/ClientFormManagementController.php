@@ -307,9 +307,105 @@ class ClientFormManagementController extends Controller
             });
         }
 
-        $submissions = $query->get();
+        $allowedPerPage = [15, 25, 50, 100];
+        $perPage = in_array((int) $request->query('per_page'), $allowedPerPage, true) ? (int) $request->query('per_page') : 15;
+        $submissions = $query->paginate($perPage)->withQueryString();
 
         return view('client-forms.client-forms-summary-results', compact('categories', 'activeKey', 'activeCategory', 'submissions'));
+    }
+
+    /**
+     * Export seluruh respon formulir pada kategori & pencarian aktif ke CSV (tidak terpotong pagination).
+     */
+    public function exportResultsCsv(Request $request)
+    {
+        $validTypes = ['anak', 'dewasa', 'pra_nikah', 'pernikahan', 'biography_en', 'non_industri', 'industri'];
+        $activeKey = (string) $request->get('category', 'anak');
+        if (!in_array($activeKey, $validTypes, true)) {
+            $activeKey = 'anak';
+        }
+
+        $user = auth()->user();
+        $query = ClientForm::whereHas('client', fn ($cq) => $cq->visibleToUser($user))
+            ->with(['client'])
+            ->where('form_type', $activeKey)
+            ->latest();
+
+        if ($request->filled('search')) {
+            $search = trim((string) $request->search);
+            $query->where(function ($q) use ($search) {
+                $q->where('client_name', 'like', "%{$search}%")
+                    ->orWhere('client_phone', 'like', "%{$search}%")
+                    ->orWhere('ticket_number', 'like', "%{$search}%")
+                    ->orWhere('company_name', 'like', "%{$search}%")
+                    ->orWhereHas('client', fn ($cq) => $cq->where('company_name', 'like', "%{$search}%"));
+            });
+        }
+
+        $submissions = $query->get();
+
+        // Kumpulkan seluruh key jawaban unik sesuai urutan kemunculan agar ekspor lengkap 1-to-1
+        $answerKeys = [];
+        foreach ($submissions as $sub) {
+            if (!is_array($sub->answers)) {
+                continue;
+            }
+            foreach (array_keys($sub->answers) as $key) {
+                if ($key === 'consent_agree') {
+                    continue;
+                }
+                if (!in_array($key, $answerKeys, true)) {
+                    $answerKeys[] = $key;
+                }
+            }
+        }
+
+        $filename = 'Respon_' . $activeKey . '_' . now()->format('Y-m-d') . '.csv';
+
+        return response()->streamDownload(function () use ($submissions, $answerKeys) {
+            $out = fopen('php://output', 'w');
+            fwrite($out, "\xEF\xBB\xBF");
+
+            $headers = array_merge(
+                ['No', 'Tanggal', 'Waktu', 'No. Tiket', 'Informed Consent', 'Nama Lengkap', 'No. Telepon', 'Perusahaan'],
+                array_map(fn ($k) => ucwords(str_replace('_', ' ', (string) $k)), $answerKeys)
+            );
+            fputcsv($out, $headers);
+
+            foreach ($submissions as $idx => $sub) {
+                $ans = is_array($sub->answers) ? $sub->answers : [];
+                $row = [
+                    $idx + 1,
+                    $sub->created_at ? $sub->created_at->format('d/m/Y') : '-',
+                    $sub->created_at ? $sub->created_at->format('H:i') : '-',
+                    $sub->ticket_number ?: '-',
+                    $sub->consent_agreed ? 'Setuju' : 'Tidak',
+                    $sub->client_name ?: '-',
+                    $sub->client_phone ?: '-',
+                    $sub->company_name ?: ($sub->client?->company_name ?: '-'),
+                ];
+
+                foreach ($answerKeys as $k) {
+                    $val = $ans[$k] ?? '';
+                    if (is_array($val)) {
+                        $val = implode(', ', array_filter(array_map(
+                            fn ($item) => is_scalar($item) ? trim((string) $item) : json_encode($item),
+                            $val
+                        ), fn ($s) => $s !== ''));
+                    } elseif (is_bool($val)) {
+                        $val = $val ? 'Ya' : 'Tidak';
+                    }
+                    $row[] = trim((string) $val) !== '' ? trim((string) $val) : '-';
+                }
+
+                fputcsv($out, $row);
+            }
+
+            fclose($out);
+        }, $filename, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Cache-Control' => 'no-store, no-cache',
+        ]);
     }
 
     /**
@@ -374,160 +470,20 @@ class ClientFormManagementController extends Controller
     }
 
     /**
-     * Perbarui data jawaban formulir klien dan sinkronkan data biodata ke master client.
+     * Arsip formulir klien yang telah dikirim bersifat permanen (immutable snapshot) dan tidak dapat diubah.
      */
     public function update(Request $request, ClientForm $clientForm)
     {
-        if (auth()->user()->isPsikolog()) {
-            abort(403, 'Psikolog tidak memiliki akses mengubah arsip formulir klien.');
-        }
-
-        $updatedAnswers = $request->input('answers', $request->except(['_token', '_method']));
-        if (!is_array($updatedAnswers)) {
-            $updatedAnswers = [];
-        }
-
-        foreach (['phone', 'no_telepon', 'telepon', 'phone_ayah', 'phone_ibu', 'phone_pasangan'] as $phoneKey) {
-            if (array_key_exists($phoneKey, $updatedAnswers)) {
-                $val = trim((string) ($updatedAnswers[$phoneKey] ?? ''));
-                if ($val !== '' && !preg_match('/^[0-9]+$/', $val)) {
-                    return response()->json([
-                        'message' => 'Nomor telepon / WhatsApp hanya boleh diisi angka.',
-                        'errors' => [$phoneKey => ['Nomor telepon / WhatsApp hanya boleh diisi angka.']],
-                    ], 422);
-                }
-                $updatedAnswers[$phoneKey] = $val;
-            }
-        }
-
-        $currentAnswers = $clientForm->answers ?? [];
-        if (!is_array($currentAnswers)) {
-            $currentAnswers = [];
-        }
-
-        foreach ($updatedAnswers as $key => $val) {
-            $currentAnswers[$key] = $val;
-        }
-
-        $clientForm->answers = $currentAnswers;
-
-        // Perbarui client_name & client_phone jika ada field terkait di form
-        $newName = $currentAnswers['nama_lengkap'] ?? $currentAnswers['nama'] ?? $currentAnswers['full_name'] ?? null;
-        if (!empty($newName)) {
-            if (in_array($clientForm->form_type, ['pra_nikah', 'pernikahan']) && !empty($currentAnswers['nama_pasangan'])) {
-                $clientForm->client_name = trim($newName) . ' & ' . trim($currentAnswers['nama_pasangan']);
-            } else {
-                $clientForm->client_name = trim($newName);
-            }
-        }
-
-        $newPhone = $currentAnswers['no_telepon'] ?? $currentAnswers['phone'] ?? $currentAnswers['telepon'] ?? null;
-        if (!empty($newPhone)) {
-            $clientForm->client_phone = trim($newPhone);
-        }
-
-        $clientForm->save();
-
-        // Sinkronisasi ke master client jika formulir ini terhubung ke Client
-        $client = $clientForm->client;
-        if ($client) {
-            $clientChanged = false;
-
-            // 1. Nama
-            if (!empty($newName) && $client->name !== trim($newName)) {
-                $client->name = trim($newName);
-                $clientChanged = true;
-            }
-
-            // 2. Jenis Kelamin
-            $genderRaw = $currentAnswers['jenis_kelamin'] ?? $currentAnswers['gender'] ?? null;
-            if (!empty($genderRaw)) {
-                $gCode = match(strtolower(trim($genderRaw))) {
-                    'laki-laki', 'l', 'pria', 'male' => 'l',
-                    'perempuan', 'p', 'wanita', 'female' => 'p',
-                    default => $client->gender,
-                };
-                if ($client->gender !== $gCode) {
-                    $client->gender = $gCode;
-                    $clientChanged = true;
-                }
-            }
-
-            // 3. Tempat Lahir
-            $birthPlace = $currentAnswers['tempat_lahir'] ?? $currentAnswers['birth_place'] ?? $currentAnswers['place_of_birth'] ?? null;
-            if (!empty($birthPlace) && $client->birth_place !== trim($birthPlace)) {
-                $client->birth_place = trim($birthPlace);
-                $clientChanged = true;
-            }
-
-            // 4. Tanggal Lahir
-            $dob = $currentAnswers['tanggal_lahir'] ?? $currentAnswers['dob'] ?? $currentAnswers['date_of_birth'] ?? null;
-            if (!empty($dob)) {
-                $formattedDob = date('Y-m-d', strtotime($dob));
-                if (!$client->dob || $client->dob->format('Y-m-d') !== $formattedDob) {
-                    $client->dob = $formattedDob;
-                    $clientChanged = true;
-                }
-            }
-
-            // 5. No. Telepon
-            if (!empty($newPhone) && $client->phone !== trim($newPhone)) {
-                $client->phone = trim($newPhone);
-                $clientChanged = true;
-            }
-
-            // 6. Alamat Email
-            $email = $currentAnswers['email'] ?? $currentAnswers['alamat_email'] ?? null;
-            if (!empty($email) && $client->email !== trim($email)) {
-                $client->email = trim($email);
-                $clientChanged = true;
-            }
-
-            // 7. Agama
-            $religion = $currentAnswers['agama'] ?? $currentAnswers['religion'] ?? null;
-            if (!empty($religion) && $client->religion !== trim($religion)) {
-                $client->religion = trim($religion);
-                $clientChanged = true;
-            }
-
-            // 8. Pendidikan Terakhir
-            $education = $currentAnswers['pendidikan_terakhir'] ?? $currentAnswers['pendidikan'] ?? $currentAnswers['last_education'] ?? null;
-            if (!empty($education) && $client->education !== trim($education)) {
-                $client->education = trim($education);
-                $clientChanged = true;
-            }
-
-            // 9. Pekerjaan
-            $occupation = $currentAnswers['pekerjaan'] ?? $currentAnswers['pekerjaan_saat_ini'] ?? $currentAnswers['occupation'] ?? null;
-            if (!empty($occupation) && $client->occupation !== trim($occupation)) {
-                $client->occupation = trim($occupation);
-                $clientChanged = true;
-            }
-
-            // 10. Alamat
-            $address = $currentAnswers['alamat'] ?? $currentAnswers['alamat_lengkap'] ?? $currentAnswers['alamat_sekarang'] ?? $currentAnswers['address'] ?? $currentAnswers['current_address'] ?? null;
-            if (!empty($address) && $client->address !== trim($address)) {
-                $client->address = trim($address);
-                $clientChanged = true;
-            }
-
-            if ($clientChanged) {
-                // Menyimpan client akan otomatis memicu static::updated yang memanggil $client->syncToClientForms()
-                // sehingga seluruh formulir lain milik klien ini juga ikut tersinkronisasi
-                $client->save();
-            }
-        }
+        $message = 'Arsip formulir klien yang telah dikirim bersifat permanen dan tidak dapat diubah. Lakukan perubahan data pada tab Biodata Klien.';
 
         if ($request->ajax() || $request->wantsJson()) {
             return response()->json([
-                'success' => true,
-                'message' => 'Data formulir berhasil diperbarui dan disinkronkan.',
-                'data' => $clientForm->fresh(['client', 'booking']),
-                'client' => $client ? $client->fresh(['clientForms']) : null,
-            ]);
+                'success' => false,
+                'message' => $message,
+            ], 403);
         }
 
-        return back()->with('success', 'Data formulir berhasil diperbarui dan disinkronkan.');
+        abort(403, $message);
     }
 
     /**

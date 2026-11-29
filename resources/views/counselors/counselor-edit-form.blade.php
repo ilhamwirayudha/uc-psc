@@ -106,7 +106,7 @@
         const file = e.target.files[0];
         if (file) {
             if (file.size > 2 * 1024 * 1024) {
-                alert('Ukuran file maksimal 2 MB.');
+                window.showToast?.('Ukuran file maksimal 2 MB.', 'error');
                 e.target.value = '';
                 return;
             }

@@ -168,6 +168,7 @@
                         const el = form?.querySelector(`[name=${k}]`);
                         if (el) el.value = snap[k] ?? '';
                     });
+                    if (window.ucpscRupiah && form) window.ucpscRupiah.syncForm(form);
                 } else if (card === 'editStatus') {
                     this.statusVal = snap.statusVal;
                     const notesEl = form?.querySelector('[name=notes]');
@@ -847,36 +848,38 @@
 
                                             {{-- Edit Mode Paket --}}
                                             <div x-show="editPaket" x-cloak class="space-y-2.5">
-                                                <div class="space-y-2.5">
-                                                    <div class="bg-slate-50 border border-slate-100 rounded-lg p-3 space-y-1">
-                                                        <label class="block text-xs font-medium text-slate-500">Jenis</label>
-                                                        <select x-model="counselingJenis" class="w-full px-3 py-2 border border-transparent rounded-lg text-xs bg-white font-medium text-black focus:outline-none focus:ring-0">
-                                                            <option value="Reguler">Reguler</option>
-                                                            <option value="Pro">Pro</option>
-                                                        </select>
+                                                <div>
+                                                    <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
+                                                        <div class="bg-slate-50 border border-slate-100 rounded-lg p-3 space-y-1">
+                                                            <label class="block text-xs font-medium text-slate-500">Jenis</label>
+                                                            <select x-model="counselingJenis" class="w-full px-3 py-2 border border-transparent rounded-lg text-xs bg-white font-medium text-black focus:outline-none focus:ring-0">
+                                                                <option value="Reguler">Reguler</option>
+                                                                <option value="Pro">Pro</option>
+                                                            </select>
+                                                        </div>
+                                                        <div class="bg-slate-50 border border-slate-100 rounded-lg p-3 space-y-1">
+                                                            <label class="block text-xs font-medium text-slate-500">Metode</label>
+                                                            <select x-model="counselingMetode" class="w-full px-3 py-2 border border-transparent rounded-lg text-xs bg-white font-medium text-black focus:outline-none focus:ring-0">
+                                                                <option value="Offline">Offline</option>
+                                                                <option value="Online">Online</option>
+                                                            </select>
+                                                        </div>
+                                                        <div class="bg-slate-50 border border-slate-100 rounded-lg p-3 space-y-1">
+                                                            <label class="block text-xs font-medium text-slate-500">Klien</label>
+                                                            <select x-model="counselingKlien" class="w-full px-3 py-2 border border-transparent rounded-lg text-xs bg-white font-medium text-black focus:outline-none focus:ring-0">
+                                                                <option value="WNI">WNI</option>
+                                                                <option value="WNA">WNA</option>
+                                                            </select>
+                                                        </div>
+                                                        <div class="bg-slate-50 border border-slate-100 rounded-lg p-3 space-y-1">
+                                                            <label class="block text-xs font-medium text-slate-500">Kategori</label>
+                                                            <select x-model="counselingKategori" class="w-full px-3 py-2 border border-transparent rounded-lg text-xs bg-white font-medium text-black focus:outline-none focus:ring-0">
+                                                                <option value="Umum">Umum</option>
+                                                                <option value="Kerja Sama">Kerja Sama (Civitas UC Aktif: Mahasiswa / Karyawan)</option>
+                                                            </select>
+                                                        </div>
                                                     </div>
-                                                    <div class="bg-slate-50 border border-slate-100 rounded-lg p-3 space-y-1">
-                                                        <label class="block text-xs font-medium text-slate-500">Metode</label>
-                                                        <select x-model="counselingMetode" class="w-full px-3 py-2 border border-transparent rounded-lg text-xs bg-white font-medium text-black focus:outline-none focus:ring-0">
-                                                            <option value="Offline">Offline</option>
-                                                            <option value="Online">Online</option>
-                                                        </select>
-                                                    </div>
-                                                    <div class="bg-slate-50 border border-slate-100 rounded-lg p-3 space-y-1">
-                                                        <label class="block text-xs font-medium text-slate-500">Klien</label>
-                                                        <select x-model="counselingKlien" class="w-full px-3 py-2 border border-transparent rounded-lg text-xs bg-white font-medium text-black focus:outline-none focus:ring-0">
-                                                            <option value="WNI">WNI</option>
-                                                            <option value="WNA">WNA</option>
-                                                        </select>
-                                                    </div>
-                                                    <div class="bg-slate-50 border border-slate-100 rounded-lg p-3 space-y-1">
-                                                        <label class="block text-xs font-medium text-slate-500">Kategori</label>
-                                                        <select x-model="counselingKategori" class="w-full px-3 py-2 border border-transparent rounded-lg text-xs bg-white font-medium text-black focus:outline-none focus:ring-0">
-                                                            <option value="Umum">Umum</option>
-                                                            <option value="Kerja Sama">Kerja Sama (Civitas UC Aktif: Mahasiswa / Karyawan)</option>
-                                                        </select>
-                                                        <p class="text-[11px] font-medium text-slate-500 pt-1">Tarif Kerja Sama konseling berlaku untuk civitas UC aktif (mahasiswa/karyawan); pembayaran personal ditagih H-1, sedangkan yang ditanggung unit/HCM masuk Rekap Bulanan (I).</p>
-                                                    </div>
+                                                    <p class="text-[11px] font-medium text-slate-500 pt-1.5">Tarif Kerja Sama konseling berlaku untuk civitas UC aktif (mahasiswa/karyawan); pembayaran personal ditagih H-1, sedangkan yang ditanggung unit/HCM masuk Rekap Bulanan (I).</p>
                                                 </div>
 
                                                 {{-- Card Paket Terpilih (Sinkron dengan View) --}}
@@ -1025,9 +1028,9 @@
                                             {{-- View Mode Jadwal --}}
                                             <div x-show="!editJadwal" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                                 <div>
-                                                    <label class="block text-xs font-medium text-slate-500 mb-1">Tanggal Permintaan Booking</label>
+                                                    <label class="block text-xs font-medium text-slate-500 mb-1">Tanggal Formulir Masuk</label>
                                                     <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black">
-                                                        {{ $booking->tanggal_booking_dibuat ? $booking->tanggal_booking_dibuat->locale('id')->isoFormat('D MMMM Y') : '-' }}
+                                                        {{ $booking->clientForm?->created_at ? $booking->clientForm->created_at->locale('id')->isoFormat('D MMMM Y, HH:mm') : ($booking->tanggal_booking_dibuat ? $booking->tanggal_booking_dibuat->locale('id')->isoFormat('D MMMM Y') : '-') }}
                                                     </div>
                                                 </div>
                                                 <div>
@@ -1038,11 +1041,11 @@
                                                 </div>
                                                 <div>
                                                     <label class="block text-xs font-medium text-slate-500 mb-1">Jam Mulai Sesi</label>
-                                                    <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black" x-text="startTimeVal ? startTimeVal + ' WIB' : '-' "></div>
+                                                    <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black" x-text="startTimeVal ? startTimeVal : '-' "></div>
                                                 </div>
                                                 <div>
                                                     <label class="block text-xs font-medium text-slate-500 mb-1">Jam Selesai Sesi</label>
-                                                    <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black" x-text="endTimeVal ? endTimeVal + ' WIB' : '-' "></div>
+                                                    <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black" x-text="endTimeVal ? endTimeVal : '-' "></div>
                                                 </div>
                                                 <div>
                                                     <label class="block text-xs font-medium text-slate-500 mb-1">Durasi Sesi Riil</label>
@@ -1058,7 +1061,7 @@
                                                         {{ match($sessionType) {
                                                             'online' => 'Online (Google Meet / Zoom)',
                                                             'whatsapp' => 'Konsultasi WhatsApp',
-                                                            default => 'Tatap Muka (Offline di Ruang PSC)',
+                                                            default => 'Offline (di Ruang PSC)',
                                                         } }}
                                                         {{ $location ? ' - ' . $location : '' }}
                                                     </div>
@@ -1095,10 +1098,11 @@
 
                                             {{-- Edit Mode Jadwal --}}
                                             <div x-show="editJadwal" x-cloak class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                                <div class="bg-slate-50 border border-slate-100 rounded-lg p-3 space-y-1">
-                                                    <label class="block text-xs font-medium text-slate-500">Tanggal Booking Dibuat</label>
-                                                    <input type="date" name="tanggal_booking_dibuat" :disabled="!editJadwal" value="{{ old('tanggal_booking_dibuat', $tanggalBookingVal) }}"
-                                                        class="w-full px-3 py-1.5 border border-[#D9C2F0] rounded-lg text-xs bg-white font-medium text-black">
+                                                <div>
+                                                    <span class="block text-xs font-medium text-slate-500 mb-1">Tanggal Formulir Masuk</span>
+                                                    <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black">
+                                                        {{ $booking->clientForm?->created_at ? $booking->clientForm->created_at->locale('id')->isoFormat('D MMMM Y, HH:mm') : ($booking->tanggal_booking_dibuat ? $booking->tanggal_booking_dibuat->locale('id')->isoFormat('D MMMM Y') : '-') }}
+                                                    </div>
                                                 </div>
                                                 <div class="bg-slate-50 border border-slate-100 rounded-lg p-3 space-y-1">
                                                     <label class="block text-xs font-medium text-slate-500">Tanggal Sesi Dijadwalkan</label>
@@ -1120,7 +1124,7 @@
                                                     <label class="block text-xs font-medium text-slate-500">Metode Sesi</label>
                                                     <select name="session_type" :disabled="!editJadwal" x-model="sessionType"
                                                         class="w-full px-3 py-1.5 border border-transparent rounded-lg text-xs bg-white font-medium text-black focus:outline-none focus:ring-0">
-                                                        <option value="tatap_muka">Tatap Muka (Offline di Ruang PSC)</option>
+                                                        <option value="tatap_muka">Offline (di Ruang PSC)</option>
                                                         <option value="online">Online (Google Meet / Zoom)</option>
                                                         <option value="whatsapp">Konsultasi WhatsApp</option>
                                                     </select>
@@ -1320,7 +1324,11 @@
                                                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                                     <div class="bg-slate-50 border border-slate-100 rounded-lg p-3 space-y-1.5">
                                                         <label class="block text-xs font-medium text-slate-500">Nominal Final UC Finance (Rp)</label>
-                                                        <input type="number" name="final_price" :disabled="!editPembayaran" value="{{ old('final_price', $booking->final_price) }}" placeholder="Harga final + pajak"
+                                                        @php $initFinalPrice = old('final_price', $booking->final_price !== null ? (int) round((float) $booking->final_price) : ''); @endphp
+                                                        <input type="hidden" name="final_price" value="{{ $initFinalPrice }}">
+                                                        <input type="text" inputmode="numeric" autocomplete="off" data-rupiah-target="final_price" :disabled="!editPembayaran"
+                                                            value="{{ $initFinalPrice !== '' && $initFinalPrice !== null ? 'Rp ' . number_format((float) $initFinalPrice, 0, ',', '.') : '' }}"
+                                                            placeholder="Harga final + pajak"
                                                             class="w-full px-3 py-2 border border-[#D9C2F0] rounded-lg text-xs bg-white font-medium text-black">
                                                     </div>
                                                     <div class="bg-slate-50 border border-slate-100 rounded-lg p-3 space-y-1.5">
@@ -1351,7 +1359,11 @@
                                                                 <option value="menunggu_bayar" {{ $booking->overtime_payment_status === 'menunggu_bayar' ? 'selected' : '' }}>Menunggu Bayar (VA)</option>
                                                                 <option value="lunas" {{ $booking->overtime_payment_status === 'lunas' ? 'selected' : '' }}>Overtime Lunas</option>
                                                             </select>
-                                                            <input type="number" name="overtime_final_price" :disabled="!editPembayaran" value="{{ old('overtime_final_price', $booking->overtime_final_price) }}" placeholder="Nominal Final OT"
+                                                            @php $initOtFinalPrice = old('overtime_final_price', $booking->overtime_final_price !== null ? (int) round((float) $booking->overtime_final_price) : ''); @endphp
+                                                            <input type="hidden" name="overtime_final_price" value="{{ $initOtFinalPrice }}">
+                                                            <input type="text" inputmode="numeric" autocomplete="off" data-rupiah-target="overtime_final_price" :disabled="!editPembayaran"
+                                                                value="{{ $initOtFinalPrice !== '' && $initOtFinalPrice !== null ? 'Rp ' . number_format((float) $initOtFinalPrice, 0, ',', '.') : '' }}"
+                                                                placeholder="Nominal Final OT"
                                                                 class="w-full px-3 py-2 border border-[#D9C2F0] rounded-lg text-xs bg-white font-medium text-black">
                                                             <input type="text" name="overtime_va_number" :disabled="!editPembayaran" value="{{ old('overtime_va_number', $booking->overtime_va_number) }}" placeholder="No. VA Overtime"
                                                                 class="w-full px-3 py-2 border border-[#D9C2F0] rounded-lg text-xs bg-white font-medium text-black">

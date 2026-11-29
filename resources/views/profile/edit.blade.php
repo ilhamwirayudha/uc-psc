@@ -308,12 +308,12 @@ function userProfileHero() {
             const bnEl = document.getElementById('inline_banner_input');
             if (hasSelectedAvatarFile && (!avEl || !avEl.files || avEl.files.length === 0)) {
                 $event.preventDefault();
-                alert('File foto profil belum terbaca oleh browser. Silakan pilih ulang foto profil Anda.');
+                window.showToast?.('File foto profil belum terbaca oleh browser. Silakan pilih ulang foto profil Anda.', 'error');
                 return;
             }
             if (hasSelectedBannerFile && (!bnEl || !bnEl.files || bnEl.files.length === 0)) {
                 $event.preventDefault();
-                alert('File background hero belum terbaca oleh browser. Silakan pilih ulang gambar Anda.');
+                window.showToast?.('File background hero belum terbaca oleh browser. Silakan pilih ulang gambar Anda.', 'error');
                 return;
             }
         "
@@ -450,8 +450,20 @@ function userProfileHero() {
                         </button>
                     </div>
 
+                    @php
+                        $heroUserCode = ($user->isPsikolog() && $user->counselor_id)
+                            ? '#PSI-' . str_pad($user->counselor_id, 4, '0', STR_PAD_LEFT)
+                            : ($user->isAdmin()
+                                ? '#ADM-' . str_pad($user->id, 4, '0', STR_PAD_LEFT)
+                                : '#STF-' . str_pad($user->id, 4, '0', STR_PAD_LEFT));
+                    @endphp
                     <div class="flex flex-col items-start gap-0.5">
-                        <h2 class="text-xl sm:text-2xl font-semibold text-black leading-tight">{{ $user->name }}</h2>
+                        <div class="flex flex-wrap items-center gap-2.5">
+                            <h2 class="text-xl sm:text-2xl font-semibold text-black leading-tight">{{ $user->name }}</h2>
+                            <span class="text-xs font-semibold px-2.5 py-0.5 rounded-lg bg-purple-deep/10 text-purple-deep border border-purple-deep/20 shrink-0">
+                                {{ $heroUserCode }}
+                            </span>
+                        </div>
                         <p class="text-sm sm:text-[15px] font-medium text-slate-500">{{ $user->isAdmin() ? 'Administrator' : ($user->isPsikolog() ? 'Psikolog' : 'Staff Layanan') }}</p>
                     </div>
                 </div>

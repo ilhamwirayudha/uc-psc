@@ -56,8 +56,48 @@ class FormNotificationController extends Controller
             });
         }
 
-        if ($request->filled('form_type')) {
-            $query->where('form_type', (string) $request->query('form_type'));
+        $formTypeOptions = [
+            'anak' => 'Konseling Anak',
+            'dewasa' => 'Konseling Dewasa',
+            'pra_nikah' => 'Konseling Pra-Nikah',
+            'pernikahan' => 'Konseling Pernikahan',
+            'biography_en' => 'Biography Form (English)',
+            'non_industri' => 'Layanan Non-Industri',
+            'industri' => 'Layanan Industri',
+        ];
+
+        $validFormTypes = array_keys($formTypeOptions);
+        $rawSelectedFormTypes = array_merge(
+            (array) $request->query('form_types', []),
+            $request->filled('form_type') ? [(string) $request->query('form_type')] : []
+        );
+        $selectedFormTypes = array_values(array_unique(array_intersect(
+            array_map('strval', $rawSelectedFormTypes),
+            $validFormTypes
+        )));
+
+        if (!empty($selectedFormTypes)) {
+            $query->whereIn('form_type', $selectedFormTypes);
+        }
+
+        $dateFrom = trim((string) $request->query('date_from', ''));
+        $dateTo = trim((string) $request->query('date_to', ''));
+        if ($dateFrom !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateFrom)) {
+            $dateFrom = '';
+        }
+        if ($dateTo !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateTo)) {
+            $dateTo = '';
+        }
+        if ($dateFrom !== '' && $dateTo !== '' && $dateFrom > $dateTo) {
+            [$dateFrom, $dateTo] = [$dateTo, $dateFrom];
+        }
+
+        $tz = config('app.timezone', 'Asia/Jakarta');
+        if ($dateFrom !== '') {
+            $query->where('created_at', '>=', Carbon::createFromFormat('Y-m-d', $dateFrom, $tz)->startOfDay());
+        }
+        if ($dateTo !== '') {
+            $query->where('created_at', '<=', Carbon::createFromFormat('Y-m-d', $dateTo, $tz)->endOfDay());
         }
 
         if ($request->filled('followup_status')) {
@@ -92,7 +132,9 @@ class FormNotificationController extends Controller
             $query->orderByDesc('created_at')->orderByDesc('id');
         }
 
-        $forms = $query->paginate(20)->withQueryString();
+        $allowedPerPage = [12, 25, 50, 100];
+        $perPage = in_array((int) $request->query('per_page'), $allowedPerPage, true) ? (int) $request->query('per_page') : 12;
+        $forms = $query->paginate($perPage)->withQueryString();
 
         $totalFormsCount = ClientForm::count();
         $baruFormsCount = ClientForm::where(function ($sq) {
@@ -101,20 +143,28 @@ class FormNotificationController extends Controller
                 ->orWhere('followup_status', '');
         })->count();
 
+        $formTypeCountsRaw = ClientForm::selectRaw('form_type, count(*) as total')
+            ->groupBy('form_type')
+            ->pluck('total', 'form_type')
+            ->toArray();
+
+        $typeCounts = [
+            'dewasa' => (int) ($formTypeCountsRaw['dewasa'] ?? 0),
+            'anak' => (int) ($formTypeCountsRaw['anak'] ?? 0),
+            'pra_nikah' => (int) ($formTypeCountsRaw['pra_nikah'] ?? 0),
+            'pernikahan' => (int) ($formTypeCountsRaw['pernikahan'] ?? 0),
+            'industri' => (int) ($formTypeCountsRaw['industri'] ?? 0),
+            'non_industri' => (int) ($formTypeCountsRaw['non_industri'] ?? 0),
+            'biography_en' => (int) ($formTypeCountsRaw['biography_en'] ?? 0),
+        ];
+
         $stats = [
             'total' => $totalFormsCount,
             'baru' => $baruFormsCount,
             'sudah_dibaca' => max(0, $totalFormsCount - $baruFormsCount),
-        ];
-
-        $formTypeOptions = [
-            'anak' => 'Konseling Anak',
-            'dewasa' => 'Konseling Dewasa',
-            'pra_nikah' => 'Konseling Pra-Nikah',
-            'pernikahan' => 'Konseling Pernikahan',
-            'biography_en' => 'Biography Form (English)',
-            'non_industri' => 'Layanan Non-Industri',
-            'industri' => 'Layanan Industri',
+            'konseling_total' => $typeCounts['dewasa'] + $typeCounts['anak'] + $typeCounts['pra_nikah'] + $typeCounts['pernikahan'],
+            'psikotes_total' => $typeCounts['industri'] + $typeCounts['non_industri'] + $typeCounts['biography_en'],
+            'by_type' => $typeCounts,
         ];
 
         $followupStatuses = [
@@ -124,7 +174,9 @@ class FormNotificationController extends Controller
         $unreadNotificationCount = $user->unreadFormNotificationsCount();
 
         $modalPayloads = [];
-        foreach ($forms as $form) {
+        $tableRows = [];
+        $rowStartNumber = ($forms->currentPage() - 1) * $forms->perPage();
+        foreach ($forms as $loopIndex => $form) {
             $notifs = $form->formNotifications;
             $myNotif = $notifs->firstWhere('user_id', $user->id);
 
@@ -160,19 +212,15 @@ class FormNotificationController extends Controller
                     $bookingLabel = 'Buka Detail Konseling';
                 }
             } elseif ($user->isAdmin()) {
-                if (in_array($form->form_type, ['industri', 'non_industri'], true)) {
+                if (in_array($form->form_type, ['industri', 'non_industri', 'biography_en'], true)) {
                     $bookingUrl = route('psychotest-bookings.create');
-                    $bookingLabel = 'Proses ke Booking Psikotes';
-                } elseif ($form->form_type === 'biography_en') {
-                    $bookingUrl = $form->client_id
-                        ? route('clients.show', $form->client_id)
-                        : route('psychotest-bookings.create');
-                    $bookingLabel = 'Klasifikasi & Buat Booking';
+                    $bookingLabel = 'Buat Booking Psikotes';
                 } else {
-                    $bookingUrl = $form->client_id
-                        ? route('clients.show', ['client' => $form->client_id, 'tab' => 'konseling'])
-                        : route('bookings.counseling');
-                    $bookingLabel = 'Buat Booking Konseling';
+                    $bookingUrl = route('bookings.counseling', array_filter([
+                        'open_booking' => 1,
+                        'client_id' => $form->client_id ?: null,
+                    ]));
+                    $bookingLabel = 'Jadwalkan Booking Konseling';
                 }
             }
 
@@ -229,13 +277,56 @@ class FormNotificationController extends Controller
                 'is_unread_for_me' => $myNotif ? is_null($myNotif->read_at) : false,
                 'mark_read_url' => $myNotif ? route('notifications.read', $myNotif->id, false) : null,
             ];
+
+            $tableRows[] = [
+                'id' => (int) $form->id,
+                'row_number' => $rowStartNumber + $loopIndex + 1,
+                'created_at_table' => $form->created_at ? $form->created_at->format('d/m/Y H:i') : '-',
+                'ticket_number' => (string) ($form->ticket_number ?? '-'),
+                'client_name' => $form->client_name ?: ($form->client?->name ?? '-'),
+                'form_type_label' => (string) $form->form_type_label,
+                'service_preference' => ucfirst((string) ($form->service_preference ?: 'Offline')),
+                'is_read' => $isInboxRead,
+                'inbox_status_label' => $isInboxRead ? 'Sudah Dibaca' : 'Baru',
+            ];
+        }
+
+        $pagination = [
+            'total' => (int) $forms->total(),
+            'first' => (int) ($forms->firstItem() ?? 0),
+            'last' => (int) ($forms->lastItem() ?? 0),
+            'current_page' => (int) $forms->currentPage(),
+            'last_page' => (int) $forms->lastPage(),
+            'per_page' => (int) $forms->perPage(),
+            'has_pages' => (bool) $forms->hasPages(),
+        ];
+
+        if ($request->expectsJson() || $request->boolean('ajax')) {
+            if ($request->hasSession()) {
+                $request->session()->reflash();
+            }
+
+            return response()->json([
+                'rows' => $tableRows,
+                'payloads' => $modalPayloads,
+                'stats' => $stats,
+                'pagination' => $pagination,
+                'active_tab' => (string) $request->query('followup_status', ''),
+                'sort' => $sort,
+                'dir' => $dir,
+            ]);
         }
 
         return view('client-forms.incoming-form-log', compact(
             'forms',
+            'tableRows',
+            'pagination',
             'stats',
             'formTypeOptions',
+            'selectedFormTypes',
             'followupStatuses',
+            'dateFrom',
+            'dateTo',
             'sort',
             'dir',
             'unreadNotificationCount',

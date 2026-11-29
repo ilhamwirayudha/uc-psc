@@ -1607,7 +1607,7 @@
                                 <input type="radio" name="preferensi_konseling" value="Offline di UCPSC" x-model="preferensi_konseling" @change="delete errors['preferensi_konseling']" class="mt-1 text-purple-deep focus:ring-purple-deep">
                                 <div>
                                     <p class="font-bold text-sm">Offline di UCPSC</p>
-                                    <p class="text-xs text-slate-500 mt-0.5">Tatap muka langsung di Ruang Konseling UC PSC Kampus Universitas Ciputra Surabaya.</p>
+                                    <p class="text-xs text-slate-500 mt-0.5">Sesi offline langsung di Ruang Konseling UC PSC Kampus Universitas Ciputra Surabaya.</p>
                                 </div>
                             </label>
                         </div>

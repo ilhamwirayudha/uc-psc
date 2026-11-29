@@ -38,7 +38,7 @@
         <div class="relative w-full sm:w-96">
             <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
             <input type="text" name="search" value="{{ request('search') }}" placeholder="Cari nama atau email..."
-                class="w-full h-[42px] pl-10 pr-8 rounded-lg glass-input text-sm font-medium text-black placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-purple-deep">
+                class="w-full h-[42px] pl-10 pr-9 rounded-lg glass-input text-sm font-medium text-black placeholder:text-slate-400 text-ellipsis focus:outline-none focus:ring-2 focus:ring-purple-deep">
         </div>
         <select name="role" onchange="this.form.submit()" class="h-[42px] px-3.5 rounded-lg glass-input text-sm font-medium text-black focus:outline-none focus:ring-2 focus:ring-purple-deep cursor-pointer">
             <option value="">Semua Role</option>
@@ -46,6 +46,12 @@
             <option value="psikolog" {{ $roleFilter === 'psikolog' ? 'selected' : '' }}>Psikolog</option>
         </select>
         <button type="submit" class="h-[42px] px-4 rounded-lg bg-white hover:bg-purple-50 border border-[#D9C2F0] text-black hover:text-purple-deep text-sm font-semibold shadow-xs transition inline-flex items-center justify-center whitespace-nowrap cursor-pointer">Cari</button>
+        @if(request()->hasAny(['search', 'role']))
+            <a href="{{ route('staff-management.index') }}"
+               class="h-[42px] px-4 rounded-lg bg-white hover:bg-purple-50 border border-[#D9C2F0] text-purple-deep text-sm font-semibold shadow-xs transition inline-flex items-center justify-center whitespace-nowrap">
+                Reset
+            </a>
+        @endif
     </form>
 
     <a href="{{ route('staff-management.create') }}" class="h-[42px] px-4 bg-orange hover:bg-orange/90 text-white rounded-lg text-sm font-semibold shadow-xs transition inline-flex items-center justify-center gap-2 whitespace-nowrap flex-shrink-0">

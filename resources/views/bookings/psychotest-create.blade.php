@@ -600,7 +600,7 @@
                         <label class="text-xs font-medium text-slate-500 mb-1 block">Metode Pelaksanaan *</label>
                         <select name="session_type" x-model="sessionType" required class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] bg-white text-sm font-medium text-black min-h-[42px]">
                             <option value="online">Online</option>
-                            <option value="tatap_muka">Offline (Tatap Muka)</option>
+                            <option value="tatap_muka">Offline</option>
                         </select>
                     </div>
                     <div>

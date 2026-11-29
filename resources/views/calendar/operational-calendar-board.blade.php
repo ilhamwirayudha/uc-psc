@@ -6,7 +6,7 @@
 
 @section('content')
 <div 
-    x-data="googleCalendar(@js($calendarEvents), @js(auth()->user()), @js(request()->query('date', '')), @js(request()->query('event', '')))"
+    x-data="googleCalendar(@js($calendarEvents), @js(auth()->user()), @js(request()->query('date', '')), @js(request()->query('event', '')), {{ (request()->boolean('holidays') || $errors->has('date') || $errors->has('name')) ? 'true' : 'false' }}, @js(old('date', '')), @js(old('name', '')), @js(old('notes', '')))"
     x-cloak
     class="space-y-5"
 >
@@ -108,6 +108,17 @@
                     </button>
                 </div>
 
+                @if(auth()->user()->isAdmin())
+                <button
+                    type="button"
+                    @click="openHolidayModal()"
+                    class="h-[36px] px-3.5 rounded-lg text-xs font-semibold bg-white/15 hover:bg-white/25 text-white border border-white/25 transition cursor-pointer shadow-xs inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+                    title="Kelola Hari Libur & Cuti Bersama UC (memundurkan SLA hari kerja Psikotes)"
+                >
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                    <span>Hari Libur &amp; Cuti ({{ $holidays->count() }})</span>
+                </button>
+                @endif
 
             </div>
         </div>
@@ -116,13 +127,13 @@
         <div x-show="viewMode === 'month'" class="flex-1 flex flex-col">
             {{-- Header 7 Hari --}}
             <div class="grid grid-cols-7 border-b border-[#EDE1FA] bg-slate-50 text-center text-xs font-semibold text-black">
+                <div class="py-2.5 border-r border-[#EDE1FA] text-rose-600 font-semibold">Minggu</div>
                 <div class="py-2.5 border-r border-[#EDE1FA]">Senin</div>
                 <div class="py-2.5 border-r border-[#EDE1FA]">Selasa</div>
                 <div class="py-2.5 border-r border-[#EDE1FA]">Rabu</div>
                 <div class="py-2.5 border-r border-[#EDE1FA]">Kamis</div>
                 <div class="py-2.5 border-r border-[#EDE1FA]">Jumat</div>
-                <div class="py-2.5 border-r border-[#EDE1FA]">Sabtu</div>
-                <div class="py-2.5 text-rose-600 font-semibold">Minggu</div>
+                <div class="py-2.5">Sabtu</div>
             </div>
 
             {{-- Grid Tanggal --}}
@@ -197,7 +208,7 @@
             <div class="grid grid-cols-7 min-w-[700px] border-b border-[#EDE1FA] bg-slate-50 text-center text-xs font-semibold text-black">
                 <template x-for="(wDay, index) in weekDays" :key="index">
                     <div class="py-3 border-r border-[#EDE1FA] flex flex-col items-center gap-1">
-                        <span class="text-[11px] text-[#827299] font-medium" x-text="['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'][index]"></span>
+                        <span class="text-[11px] font-medium" :class="index === 0 ? 'text-rose-600 font-semibold' : 'text-[#827299]'" x-text="['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'][index]"></span>
                         <span 
                             :class="wDay.isToday ? 'bg-purple-deep text-white shadow-xs' : 'text-[#2A2035]'"
                             class="w-7 h-7 rounded-full flex items-center justify-center font-extrabold text-sm"
@@ -401,13 +412,15 @@
                     >
                         Tutup
                     </button>
-                    <a 
-                        :href="selectedEvent?.url" 
-                        class="px-5 py-2.5 rounded-lg bg-purple-deep hover:bg-purple-deep/90 text-white text-xs font-semibold transition shadow-xs flex items-center gap-1.5"
-                    >
-                        <span>Buka Detail Lengkap</span>
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg>
-                    </a>
+                    <template x-if="selectedEvent?.url">
+                        <a 
+                            :href="selectedEvent?.url" 
+                            class="px-5 py-2.5 rounded-lg bg-purple-deep hover:bg-purple-deep/90 text-white text-xs font-semibold transition shadow-xs flex items-center gap-1.5"
+                        >
+                            <span>Buka Detail Lengkap</span>
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg>
+                        </a>
+                    </template>
                 </div>
             </div>
         </div>
@@ -456,13 +469,159 @@
             </div>
         </div>
     </div>
+
+    @if(auth()->user()->isAdmin())
+    {{-- ========================================================================= --}}
+    {{-- 4B. MODAL KELOLA HARI LIBUR & CUTI BERSAMA UC (ADMIN ONLY)                --}}
+    {{-- STRICT: TANPA BACKDROP CLOSE, TANPA BORDER PUTIH, UNSAVED CHANGES GUARD   --}}
+    {{-- ========================================================================= --}}
+    <div x-show="holidayModalOpen"
+         x-cloak
+         class="fixed inset-0 z-50 overflow-y-auto bg-black/50 backdrop-blur-xs flex items-center justify-center p-4"
+         role="dialog"
+         aria-modal="true">
+        <div class="bg-white rounded-2xl w-full max-w-2xl max-h-[calc(92vh/0.765)] flex flex-col shadow-[0_30px_70px_rgba(74,35,128,0.2)] overflow-hidden">
+            {{-- Header Modal --}}
+            <div class="px-6 py-4 bg-purple-deep/95 text-white flex items-center justify-between gap-4 shrink-0">
+                <div class="min-w-0">
+                    <h3 class="text-base sm:text-lg font-bold text-white truncate">Kelola Hari Libur &amp; Cuti Bersama UC</h3>
+                    <p class="text-xs text-purple-100 font-medium mt-0.5">Tanggal libur &amp; cuti bersama otomatis memundurkan deadline hari kerja Psikotes (5 hari kerja / KILAT 1 hari kerja).</p>
+                </div>
+                <button type="button"
+                        @click="requestCloseHolidayModal()"
+                        class="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center transition cursor-pointer shrink-0 text-lg leading-none"
+                        title="Tutup">
+                    &times;
+                </button>
+            </div>
+
+            {{-- Body Modal --}}
+            <div class="p-6 overflow-y-auto custom-scrollbar space-y-5 flex-1">
+                {{-- Form Tambah Tanggal Libur --}}
+                <form method="POST" action="{{ route('calendar.holidays.store') }}" class="bg-slate-50 border border-slate-100 rounded-xl p-4 space-y-3.5">
+                    @csrf
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                        <div>
+                            <label class="text-xs font-medium text-slate-500 mb-1 block">Tanggal Libur / Cuti Bersama *</label>
+                            <input type="date"
+                                   name="date"
+                                   x-model="holidayForm.date"
+                                   required
+                                   class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] bg-white focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs">
+                            @error('date')
+                                <p class="text-xs font-medium text-red-600 mt-1">{{ $message }}</p>
+                            @enderror
+                        </div>
+                        <div>
+                            <label class="text-xs font-medium text-slate-500 mb-1 block">Nama Hari Libur / Cuti *</label>
+                            <input type="text"
+                                   name="name"
+                                   x-model="holidayForm.name"
+                                   required
+                                   maxlength="120"
+                                   placeholder="Misal: Cuti Bersama Natal UC"
+                                   class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] bg-white focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs">
+                            @error('name')
+                                <p class="text-xs font-medium text-red-600 mt-1">{{ $message }}</p>
+                            @enderror
+                        </div>
+                    </div>
+                    <div>
+                        <label class="text-xs font-medium text-slate-500 mb-1 block">Catatan (Opsional)</label>
+                        <input type="text"
+                               name="notes"
+                               x-model="holidayForm.notes"
+                               maxlength="255"
+                               placeholder="Misal: Libur operasional kampus sesuai kalender akademik UC"
+                               class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] bg-white focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black min-h-[42px] shadow-xs">
+                    </div>
+                    <div class="flex items-center justify-end">
+                        <button type="submit"
+                                class="px-4 py-2.5 rounded-lg bg-purple-deep hover:bg-purple-deep/90 text-white text-xs sm:text-sm font-semibold shadow-xs transition inline-flex items-center gap-2 cursor-pointer">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+                            <span>Simpan Tanggal Libur</span>
+                        </button>
+                    </div>
+                </form>
+
+                {{-- Daftar Tanggal Libur Terdaftar --}}
+                <div class="bg-white rounded-xl border border-[#EDE1FA] overflow-hidden">
+                    <div class="px-4 py-3 bg-purple-deep/95 text-white flex items-center justify-between">
+                        <span class="text-xs font-semibold text-white">Daftar Hari Libur &amp; Cuti Bersama Terdaftar</span>
+                        <span class="text-xs font-medium text-white/85">{{ $holidays->count() }} Tanggal</span>
+                    </div>
+                    <div class="max-h-72 overflow-auto custom-scrollbar">
+                        <table class="w-full text-[13px] font-medium">
+                            <thead class="sticky top-0 z-10 bg-slate-100">
+                                <tr class="bg-slate-100 text-slate-700 border-b border-slate-200">
+                                    <th class="px-4 py-2.5 text-left font-semibold whitespace-nowrap">Tanggal</th>
+                                    <th class="px-4 py-2.5 text-left font-semibold">Keterangan</th>
+                                    <th class="px-4 py-2.5 text-right font-semibold whitespace-nowrap">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-[#F3EAFB] bg-white">
+                                @forelse($holidays as $h)
+                                    <tr>
+                                        <td class="px-4 py-3 text-black text-[13px] font-medium whitespace-nowrap">
+                                            {{ $h->date ? $h->date->format('d/m/Y') : '-' }}
+                                        </td>
+                                        <td class="px-4 py-3 text-black text-[13px] font-medium">
+                                            {{ $h->name }}
+                                            @if($h->notes)
+                                                <span class="block text-xs font-medium text-slate-500 mt-0.5">{{ $h->notes }}</span>
+                                            @endif
+                                        </td>
+                                        <td class="px-4 py-3 text-right whitespace-nowrap">
+                                            <form method="POST" action="{{ route('calendar.holidays.destroy', $h) }}" class="inline">
+                                                @csrf
+                                                @method('DELETE')
+                                                <button type="submit"
+                                                        class="px-2.5 py-1.5 rounded-lg bg-red-500 hover:bg-red-600 text-white text-xs font-semibold shadow-xs transition inline-flex items-center gap-1 cursor-pointer"
+                                                        title="Hapus tanggal libur ini">
+                                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                                                    <span>Hapus</span>
+                                                </button>
+                                            </form>
+                                        </td>
+                                    </tr>
+                                @empty
+                                    <tr>
+                                        <td colspan="3" class="px-4 py-8 text-center text-slate-400 text-xs font-medium bg-white">
+                                            Belum ada tanggal hari libur atau cuti bersama yang terdaftar.
+                                        </td>
+                                    </tr>
+                                @endforelse
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            {{-- Footer Modal --}}
+            <div class="px-6 py-3.5 bg-slate-50 border-t border-slate-100 flex items-center justify-end shrink-0">
+                <button type="button"
+                        @click="requestCloseHolidayModal()"
+                        class="px-4 py-2 rounded-lg bg-white hover:bg-purple-50 text-purple-deep font-semibold border border-[#D9C2F0] text-xs sm:text-sm shadow-xs transition cursor-pointer">
+                    Tutup
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <x-ui.unsaved-changes-modal
+        show="holidayUnsavedModalOpen"
+        cancel="holidayUnsavedModalOpen = false"
+        confirm="forceCloseHolidayModal()"
+        z-index="z-[120]"
+    />
+    @endif
 </div>
 
 {{-- ========================================================================= --}}
 {{-- 5. ALPINE.JS GOOGLE CALENDAR CONTROLLER SCRIPT                            --}}
 {{-- ========================================================================= --}}
 <script>
-function googleCalendar(initialEvents, currentUser, initialDateStr = '', initialEventId = '') {
+function googleCalendar(initialEvents, currentUser, initialDateStr = '', initialEventId = '', openHolidayInitially = false, oldDate = '', oldName = '', oldNotes = '') {
     return {
         currentDate: new Date(),
         viewMode: 'month', // 'month', 'week', 'agenda'
@@ -475,6 +634,13 @@ function googleCalendar(initialEvents, currentUser, initialDateStr = '', initial
         selectedDateEvents: null,
         eventModalOpen: false,
         selectedDateModalOpen: false,
+        holidayModalOpen: Boolean(openHolidayInitially),
+        holidayUnsavedModalOpen: false,
+        holidayForm: {
+            date: oldDate || '',
+            name: oldName || '',
+            notes: oldNotes || '',
+        },
         highlightedDate: '',
         highlightedEventId: '',
 
@@ -488,7 +654,6 @@ function googleCalendar(initialEvents, currentUser, initialDateStr = '', initial
                     this.highlightedDate = cleanDate;
                     this.highlightedEventId = String(initialEventId || '').trim();
 
-                    // Bersihkan query ?date=&event= di address bar agar refresh tidak mengulang highlight lama
                     if (window.history && window.history.replaceState) {
                         window.history.replaceState({}, '', window.location.pathname);
                     }
@@ -500,7 +665,33 @@ function googleCalendar(initialEvents, currentUser, initialDateStr = '', initial
                         }
                     });
                 }
+            } else if (openHolidayInitially && window.history && window.history.replaceState) {
+                window.history.replaceState({}, '', window.location.pathname);
             }
+        },
+
+        openHolidayModal() {
+            this.holidayModalOpen = true;
+        },
+
+        isHolidayFormDirty() {
+            return String(this.holidayForm.date || '').trim() !== ''
+                || String(this.holidayForm.name || '').trim() !== ''
+                || String(this.holidayForm.notes || '').trim() !== '';
+        },
+
+        requestCloseHolidayModal() {
+            if (this.isHolidayFormDirty()) {
+                this.holidayUnsavedModalOpen = true;
+                return;
+            }
+            this.forceCloseHolidayModal();
+        },
+
+        forceCloseHolidayModal() {
+            this.holidayUnsavedModalOpen = false;
+            this.holidayModalOpen = false;
+            this.holidayForm = { date: '', name: '', notes: '' };
         },
 
         clearHighlight() {
@@ -607,9 +798,8 @@ function googleCalendar(initialEvents, currentUser, initialDateStr = '', initial
             const firstDayOfMonth = new Date(year, month, 1);
             const lastDayOfMonth = new Date(year, month + 1, 0);
 
-            // Senin = 0, Minggu = 6
-            let startDay = firstDayOfMonth.getDay();
-            let dayOffset = (startDay === 0 ? 6 : startDay - 1);
+            // Minggu = 0, Sabtu = 6
+            let dayOffset = firstDayOfMonth.getDay();
 
             const days = [];
             const prevMonthLastDay = new Date(year, month, 0).getDate();
@@ -681,7 +871,7 @@ function googleCalendar(initialEvents, currentUser, initialDateStr = '', initial
         getStartOfWeek(d) {
             const date = new Date(d);
             const day = date.getDay();
-            const diff = date.getDate() - (day === 0 ? 6 : day - 1);
+            const diff = date.getDate() - day;
             return new Date(date.setDate(diff));
         },
 

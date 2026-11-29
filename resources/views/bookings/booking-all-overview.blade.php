@@ -16,7 +16,7 @@
             <div class="relative w-full sm:w-96">
                 <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
                 <input type="text" name="search" value="{{ request('search') }}" placeholder="Cari nama klien..."
-                    class="w-full h-[42px] pl-10 pr-8 rounded-lg text-sm font-medium text-black placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-purple-deep glass-input">
+                    class="w-full h-[42px] pl-10 pr-9 rounded-lg text-sm font-medium text-black placeholder:text-slate-400 text-ellipsis focus:outline-none focus:ring-2 focus:ring-purple-deep glass-input">
             </div>
             <select name="kategori" class="h-[42px] px-3.5 rounded-lg text-sm font-medium text-black focus:outline-none focus:ring-2 focus:ring-purple-deep glass-input cursor-pointer">
                 <option value="">Semua Kategori</option>
@@ -25,7 +25,7 @@
                 <option value="pending" {{ request('kategori') === 'pending' ? 'selected' : '' }}>Pending (Biography EN)</option>
             </select>
             <select name="status" class="h-[42px] px-3.5 rounded-lg text-sm font-medium text-black focus:outline-none focus:ring-2 focus:ring-purple-deep glass-input cursor-pointer">
-                <option value="">Semua Status</option>
+                <option value="">Semua Tahap</option>
                 <option value="data_masuk" {{ request('status') === 'data_masuk' ? 'selected' : '' }}>Data Masuk</option>
                 <option value="waiting_list" {{ request('status') === 'waiting_list' ? 'selected' : '' }}>Waiting List</option>
                 <option value="menunggu_konfirmasi" {{ request('status') === 'menunggu_konfirmasi' ? 'selected' : '' }}>Menunggu Konfirmasi</option>
@@ -59,9 +59,9 @@
                         <th class="px-6 py-3.5 text-left font-semibold text-white">ID</th>
                         <th class="px-6 py-3.5 text-left font-semibold text-white">Klien</th>
                         <th class="px-6 py-3.5 text-left font-semibold text-white">Kategori</th>
-                        <th class="px-6 py-3.5 text-left font-semibold text-white">Tanggal &amp; Jam Dibuat</th>
-                        <th class="px-6 py-3.5 text-left font-semibold text-white">Jadwal &amp; Jam Pelaksanaan</th>
-                        <th class="px-6 py-3.5 text-left font-semibold text-white">Status</th>
+                        <th class="px-6 py-3.5 text-center font-semibold text-white">Tanggal &amp; Jam Dibuat</th>
+                        <th class="px-6 py-3.5 text-center font-semibold text-white">Jadwal &amp; Jam Pelaksanaan</th>
+                        <th class="px-6 py-3.5 text-left font-semibold text-white">Tahap</th>
                         <th class="px-6 py-3.5 text-left font-semibold text-white">Psikolog/Staff</th>
                     </tr>
                 </thead>
@@ -428,7 +428,7 @@
                     </h4>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
-                            <span class="text-xs font-medium text-slate-500 mb-1 block">Tanggal Booking Dibuat</span>
+                            <span class="text-xs font-medium text-slate-500 mb-1 block">Tanggal Formulir Masuk</span>
                             <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black" x-text="selectedBooking?.tanggal_booking_dibuat_formatted || '-'"></div>
                         </div>
                         <div>
@@ -658,17 +658,12 @@
                         </div>
                     </div>
 
-                    {{-- Tanggal Dibuat & Tanggal Dijadwalkan --}}
+                    {{-- Tanggal Formulir Masuk (Terkunci) & Tanggal Dijadwalkan --}}
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
-                            <label class="text-xs font-medium text-slate-500 mb-1 block">Tanggal Booking Dibuat <span class="text-red-500">*</span></label>
-                            <input 
-                                type="date" 
-                                name="tanggal_booking_dibuat" 
-                                x-model="editForm.tanggal_booking_dibuat" 
-                                required
-                                class="w-full px-3.5 py-2.5 border border-[#D9C2F0] rounded-lg text-sm font-medium text-black min-h-[42px] focus:outline-none focus:ring-2 focus:ring-purple-deep bg-white"
-                            >
+                            <span class="text-xs font-medium text-slate-500 mb-1 block">Tanggal Formulir Masuk</span>
+                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black"
+                                 x-text="editForm.tanggal_booking_dibuat_formatted || '-'"></div>
                         </div>
                         <div>
                             <label class="text-xs font-medium text-slate-500 mb-1 block">Tanggal Dijadwalkan</label>
@@ -838,6 +833,7 @@ function bookingManager() {
             client_jenis: 'individu',
             kategori: 'konseling',
             tanggal_booking_dibuat: '',
+            tanggal_booking_dibuat_formatted: '',
             tanggal_dijadwalkan: '',
             status: 'baru',
             counselor_id: '',
@@ -870,6 +866,7 @@ function bookingManager() {
             this.editForm.client_jenis = booking.client?.jenis || 'individu';
             this.editForm.kategori = booking.kategori || 'konseling';
             this.editForm.tanggal_booking_dibuat = booking.tanggal_booking_dibuat || '';
+            this.editForm.tanggal_booking_dibuat_formatted = booking.tanggal_booking_dibuat_formatted || '-';
             this.editForm.tanggal_dijadwalkan = booking.tanggal_dijadwalkan || '';
             this.editForm.status = booking.status || 'baru';
             this.editForm.counselor_id = booking.counselor ? booking.counselor.id : '';

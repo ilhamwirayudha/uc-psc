@@ -79,9 +79,9 @@
             'form_category' => $f->form_type === 'industri' ? 'Industri' : 'Individu',
             'form_type_label' => $f->form_type_label,
             'created_at_raw' => $f->created_at ? $f->created_at->format('Y-m-d H:i:s') : '',
-            'created_at_formatted' => $f->created_at ? $f->created_at->locale('id')->translatedFormat('d F Y - H:i:s') : '-',
-            'created_date_formatted' => $f->created_at ? $f->created_at->locale('id')->translatedFormat('d F Y') : '-',
-            'created_time_formatted' => $f->created_at ? $f->created_at->format('H:i:s') : '-',
+            'created_at_formatted' => $f->created_at ? $f->created_at->locale('id')->isoFormat('D MMMM Y, HH:mm') : '-',
+            'created_date_formatted' => $f->created_at ? $f->created_at->format('d/m/Y') : '-',
+            'created_time_formatted' => $f->created_at ? $f->created_at->format('H:i') : '-',
             'media_konseling' => $mediaKonseling,
             'booking' => $f->booking ? [
             'id' => $f->booking->id,
@@ -93,7 +93,7 @@
             'price' => $f->booking->price,
             'price_formatted' => $f->booking->price ? 'Rp ' . number_format($f->booking->price, 0, ',', '.') : '-',
             'tanggal_dijadwalkan' => $f->booking->tanggal_dijadwalkan ? $f->booking->tanggal_dijadwalkan->format('Y-m-d') : null,
-            'tanggal_dijadwalkan_formatted' => $f->booking->tanggal_dijadwalkan ? $f->booking->tanggal_dijadwalkan->locale('id')->isoFormat('dddd, D MMMM Y') : null,
+            'tanggal_dijadwalkan_formatted' => $f->booking->tanggal_dijadwalkan ? $f->booking->tanggal_dijadwalkan->format('d/m/Y') : null,
             'session_start' => $f->booking->session_start ? substr($f->booking->session_start, 0, 5) : '09:00',
             'session_end' => $f->booking->session_end ? substr($f->booking->session_end, 0, 5) : '10:30',
             'session_type' => $f->booking->session_type ?? 'tatap_muka',
@@ -113,9 +113,9 @@
         'form_category' => $f->form_type === 'industri' ? 'Industri' : 'Individu',
         'form_type_label' => $f->form_type_label,
         'created_at_raw' => $f->created_at ? $f->created_at->format('Y-m-d H:i:s') : '',
-        'created_at_formatted' => $f->created_at ? $f->created_at->locale('id')->translatedFormat('d F Y - H:i:s') : '-',
-        'created_date_formatted' => $f->created_at ? $f->created_at->locale('id')->translatedFormat('d F Y') : '-',
-        'created_time_formatted' => $f->created_at ? $f->created_at->format('H:i:s') : '-',
+        'created_at_formatted' => $f->created_at ? $f->created_at->locale('id')->isoFormat('D MMMM Y, HH:mm') : '-',
+        'created_date_formatted' => $f->created_at ? $f->created_at->format('d/m/Y') : '-',
+        'created_time_formatted' => $f->created_at ? $f->created_at->format('H:i') : '-',
         'booking' => $f->booking ? [
             'id' => $f->booking->id,
             'kategori' => $f->booking->kategori,
@@ -126,7 +126,7 @@
             'price' => $f->booking->price,
             'price_formatted' => $f->booking->price ? 'Rp ' . number_format($f->booking->price, 0, ',', '.') : '-',
             'tanggal_dijadwalkan' => $f->booking->tanggal_dijadwalkan ? $f->booking->tanggal_dijadwalkan->format('Y-m-d') : null,
-            'tanggal_dijadwalkan_formatted' => $f->booking->tanggal_dijadwalkan ? $f->booking->tanggal_dijadwalkan->locale('id')->isoFormat('dddd, D MMMM Y') : null,
+            'tanggal_dijadwalkan_formatted' => $f->booking->tanggal_dijadwalkan ? $f->booking->tanggal_dijadwalkan->format('d/m/Y') : null,
             'session_start' => $f->booking->session_start ? substr($f->booking->session_start, 0, 5) : '09:00',
             'session_end' => $f->booking->session_end ? substr($f->booking->session_end, 0, 5) : '10:30',
             'session_type' => $f->booking->session_type ?? 'tatap_muka',
@@ -202,9 +202,9 @@
 
         $scheduleFormatted = '-';
         if ($b->tanggal_dijadwalkan) {
-            $tgl = $b->tanggal_dijadwalkan->locale('id')->isoFormat('D MMMM Y');
-            $jam = ($b->session_start && $b->session_end) 
-                ? ' (' . substr($b->session_start, 0, 5) . ' - ' . substr($b->session_end, 0, 5) . ' WIB)'
+            $tgl = $b->tanggal_dijadwalkan->format('d/m/Y');
+            $jam = ($b->session_start && $b->session_end)
+                ? ' ' . substr($b->session_start, 0, 5) . ' - ' . substr($b->session_end, 0, 5)
                 : '';
             $scheduleFormatted = $tgl . $jam;
         }
@@ -304,11 +304,11 @@
 
         $pkgName = $b->service_package_name ?: ($b->service_tier ? ucwords(str_replace('_', ' ', $b->service_tier)) : ($isKonseling ? 'Layanan Konseling' : 'Layanan Psikotes'));
 
-        $bookingDateFormatted = $b->tanggal_booking_dibuat ? $b->tanggal_booking_dibuat->locale('id')->translatedFormat('d F Y') : '-';
+        $bookingDateFormatted = $b->tanggal_booking_dibuat ? $b->tanggal_booking_dibuat->format('d/m/Y') : '-';
         $scheduledDateFormatted = '-';
         if ($b->tanggal_dijadwalkan) {
-            $tgl = $b->tanggal_dijadwalkan->locale('id')->translatedFormat('d F Y');
-            $jam = ($b->session_start && $b->session_end) 
+            $tgl = $b->tanggal_dijadwalkan->format('d/m/Y');
+            $jam = ($b->session_start && $b->session_end)
                 ? ' ' . substr($b->session_start, 0, 5) . ' - ' . substr($b->session_end, 0, 5)
                 : '';
             $scheduledDateFormatted = $tgl . $jam;
@@ -361,9 +361,9 @@
 
         $scheduleFormatted = '-';
         if ($b->tanggal_dijadwalkan) {
-            $tgl = $b->tanggal_dijadwalkan->locale('id')->isoFormat('D MMMM Y');
-            $jam = ($b->session_start && $b->session_end) 
-                ? ' (' . substr($b->session_start, 0, 5) . ' - ' . substr($b->session_end, 0, 5) . ' WIB)'
+            $tgl = $b->tanggal_dijadwalkan->format('d/m/Y');
+            $jam = ($b->session_start && $b->session_end)
+                ? ' ' . substr($b->session_start, 0, 5) . ' - ' . substr($b->session_end, 0, 5)
                 : '';
             $scheduleFormatted = $tgl . $jam;
         }
@@ -438,7 +438,7 @@
 function clientProfileDetail() {
     return {
         activeTab: @js(in_array(request('tab'), ['biodata', 'catatan', 'konseling', 'psikotes', 'riwayat', 'pengaturan']) ? request('tab') : 'biodata'),
-        canEditClientDossier: @js(auth()->user()->can('update', $client)),
+        canEditClientDossier: false,
         deleteModalOpen: false,
         shareFormDropdownOpen: false,
         editMode: false,
@@ -475,8 +475,10 @@ function clientProfileDetail() {
     $coupleFormDateLabel = $coupleFormTimestamp
         ? $coupleFormTimestamp->locale('id')->isoFormat('D MMMM Y, HH:mm')
         : '-';
-    $partnerAnswers = is_array($coupleForm?->answers) ? $coupleForm->answers : [];
-    $hasPartnerBiodata = $coupleForm !== null && trim((string) ($partnerAnswers['nama_pasangan'] ?? '')) !== '';
+    $coupleFormAnswers = is_array($coupleForm?->answers) ? $coupleForm->answers : [];
+    $partnerOverrides = is_array($client->partner_biodata) ? $client->partner_biodata : [];
+    $partnerAnswers = array_merge($coupleFormAnswers, $partnerOverrides);
+    $hasPartnerBiodata = ($coupleForm !== null || !empty($partnerOverrides)) && trim((string) ($partnerAnswers['nama_pasangan'] ?? '')) !== '';
     $partnerDobRaw = trim((string) ($partnerAnswers['tanggal_lahir_pasangan'] ?? ''));
     $partnerDobFormatted = '-';
     if ($partnerDobRaw !== '') {
@@ -901,8 +903,7 @@ function clientProfileDetail() {
             const year = d.getFullYear();
             const hours = String(d.getHours()).padStart(2, '0');
             const minutes = String(d.getMinutes()).padStart(2, '0');
-            const seconds = String(d.getSeconds()).padStart(2, '0');
-            return `${day}/${month}/${year} ${hours}:${minutes}:${seconds}`;
+            return `${day}/${month}/${year} ${hours}:${minutes}`;
         },
         // State Edit Form Dossier Modal
         editingFormCard: null,
@@ -1157,12 +1158,12 @@ function clientProfileDetail() {
                     }
                 } else {
                     const msg = res.message || 'Gagal menyimpan perubahan formulir.';
-                    if (window.showToast) { window.showToast(msg, 'error'); } else { alert(msg); }
+                    window.showToast?.(msg, 'error');
                 }
             } catch (err) {
                 console.error(err);
                 const msg = 'Terjadi kesalahan saat menyimpan perubahan.';
-                if (window.showToast) { window.showToast(msg, 'error'); } else { alert(msg); }
+                window.showToast?.(msg, 'error');
             } finally {
                 this.isSavingFormCard = false;
             }
@@ -1231,7 +1232,7 @@ function clientProfileDetail() {
             const d = new Date(dateStr.replace(' ', 'T'));
             if (isNaN(d.getTime())) return dateStr;
             const months = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
-            const day = String(d.getDate()).padStart(2, '0');
+            const day = d.getDate();
             const month = months[d.getMonth()];
             const year = d.getFullYear();
             return `${day} ${month} ${year}`;
@@ -1242,8 +1243,7 @@ function clientProfileDetail() {
             if (isNaN(d.getTime())) return '';
             const hours = String(d.getHours()).padStart(2, '0');
             const minutes = String(d.getMinutes()).padStart(2, '0');
-            const seconds = String(d.getSeconds()).padStart(2, '0');
-            return `${hours}:${minutes}:${seconds} WIB`;
+            return `${hours}:${minutes}`;
         },
         printPdf(formOrId) {
             const formId = typeof formOrId === 'object' && formOrId !== null ? formOrId.id : (formOrId || (this.selectedForm ? this.selectedForm.id : null));
@@ -1377,19 +1377,6 @@ function clientProfileDetail() {
                     </span>
                 </div>
             </div>
-
-            {{-- Sisi Kanan: Action Buttons Glossy Glass Transparan --}}
-            @if(!empty($waPhone))
-            <div class="flex items-center gap-2.5 shrink-0 self-start md:self-center">
-                <a href="https://wa.me/{{ $waPhone }}" target="_blank"
-                   class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-white backdrop-blur-md transition-all flex items-center justify-center shadow-xs cursor-pointer group"
-                   title="Hubungi Klien via WhatsApp">
-                    <svg class="w-4 h-4 fill-current text-white group-hover:scale-110 transition-transform" viewBox="0 0 16 16">
-                        <path d="M13.601 2.326A7.85 7.85 0 0 0 7.994 0C3.627 0 .068 3.558.064 7.926c0 1.399.366 2.76 1.057 3.965L0 16l4.204-1.102a7.9 7.9 0 0 0 3.79.965h.004c4.368 0 7.926-3.558 7.93-7.93A7.9 7.9 0 0 0 13.6 2.326zM7.994 14.521a6.6 6.6 0 0 1-3.356-.92l-.24-.144-2.494.654.666-2.433-.156-.251a6.56 6.56 0 0 1-1.007-3.505c0-3.626 2.957-6.584 6.591-6.584a6.56 6.56 0 0 1 4.66 1.931 6.56 6.56 0 0 1 1.928 4.66c-.004 3.639-2.961 6.592-6.592 6.592m3.615-4.934c-.197-.099-1.17-.578-1.353-.646-.182-.065-.315-.099-.445.099-.133.197-.513.646-.627.775-.114.133-.232.148-.43.05-.197-.1-.836-.308-1.592-.985-.59-.525-.985-1.175-1.103-1.372-.114-.198-.011-.304.088-.403.087-.088.197-.232.296-.346.1-.114.133-.198.198-.33.065-.134.034-.248-.015-.347-.05-.099-.445-1.076-.612-1.47-.16-.389-.323-.335-.445-.34-.114-.007-.247-.007-.38-.007a.73.73 0 0 0-.529.247c-.182.198-.691.677-.691 1.654s.71 1.916.81 2.049c.098.133 1.394 2.132 3.383 2.992.47.205.84.326 1.129.418.475.152.904.129 1.246.08.38-.058 1.171-.48 1.338-.943.164-.464.164-.86.114-.943-.049-.084-.182-.133-.38-.232"/>
-                    </svg>
-                </a>
-            </div>
-            @endif
         </div>
     </div>
 
@@ -1836,7 +1823,7 @@ function clientProfileDetail() {
                                 <div>
                                     <h3 class="text-sm font-semibold text-purple-deep">Biodata Pasangan</h3>
                                     @if($coupleFormCount > 1)
-                                    <p class="text-xs font-medium text-slate-500 mt-0.5">Perubahan hanya memperbarui formulir pasangan terbaru tanpa mengubah riwayat pasangan sebelumnya.</p>
+                                    <p class="text-xs font-medium text-slate-500 mt-0.5">Perubahan hanya memperbarui data pasangan di website tanpa mengubah arsip formulir asli.</p>
                                     @endif
                                 </div>
                                 <span class="text-xs font-medium italic text-slate-500">*Data per tanggal {{ $coupleFormDateLabel }} · {{ $coupleForm->form_type_label }}</span>
@@ -1955,6 +1942,9 @@ function clientProfileDetail() {
         editNoteText: '',
         initialEditNoteText: '',
         editActionUrl: '',
+        showDeleteNoteModal: false,
+        deleteNoteActionUrl: '',
+        deleteNotePreview: '',
         noteSortCol: null,
         noteSortDir: 'desc',
         noteSearch: '',
@@ -2004,21 +1994,20 @@ function clientProfileDetail() {
             const d = new Date(dateStr.replace(' ', 'T'));
             if (isNaN(d.getTime())) return dateStr;
             const months = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
-            const day = String(d.getDate()).padStart(2, '0');
+            const day = d.getDate();
             const month = months[d.getMonth()];
             const year = d.getFullYear();
             const h = String(d.getHours()).padStart(2, '0');
             const m = String(d.getMinutes()).padStart(2, '0');
-            const s = String(d.getSeconds()).padStart(2, '0');
-            return `${day} ${month} ${year} - ${h}:${m}:${s}`;
+            return `${day} ${month} ${year}, ${h}:${m}`;
         },
         formatDateDisplay(dateStr) {
             if (!dateStr) return '-';
             const d = new Date(dateStr.replace(' ', 'T'));
             if (isNaN(d.getTime())) return dateStr;
-            const months = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
             const day = String(d.getDate()).padStart(2, '0');
-            return `${day} ${months[d.getMonth()]} ${d.getFullYear()}`;
+            const month = String(d.getMonth() + 1).padStart(2, '0');
+            return `${day}/${month}/${d.getFullYear()}`;
         },
         formatTimeDisplay(dateStr) {
             if (!dateStr) return '-';
@@ -2026,8 +2015,7 @@ function clientProfileDetail() {
             if (isNaN(d.getTime())) return '-';
             const h = String(d.getHours()).padStart(2, '0');
             const m = String(d.getMinutes()).padStart(2, '0');
-            const s = String(d.getSeconds()).padStart(2, '0');
-            return `${h}:${m}:${s}`;
+            return `${h}:${m}`;
         },
         openAddModal() {
             this.addNoteText = '';
@@ -2073,6 +2061,16 @@ function clientProfileDetail() {
             this.showEditNoteModal = false;
             this.editNoteText = '';
             this.initialEditNoteText = '';
+        },
+        openDeleteNoteModal(item) {
+            this.deleteNoteActionUrl = `/daftar-klien/{{ $client->id }}/catatan/${item.id}`;
+            this.deleteNotePreview = (item.note || '').trim();
+            this.showDeleteNoteModal = true;
+        },
+        closeDeleteNoteModal() {
+            this.showDeleteNoteModal = false;
+            this.deleteNoteActionUrl = '';
+            this.deleteNotePreview = '';
         }
     }">
 
@@ -2083,7 +2081,7 @@ function clientProfileDetail() {
                 <div class="relative w-full sm:w-96">
                     <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
                     <input type="text" x-model="noteSearch" placeholder="Cari isi catatan..."
-                           class="w-full h-[42px] pl-10 pr-8 glass-input rounded-lg text-sm font-medium text-black placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-purple-deep">
+                           class="w-full h-[42px] pl-10 pr-9 glass-input rounded-lg text-sm font-medium text-black placeholder:text-slate-400 text-ellipsis focus:outline-none focus:ring-2 focus:ring-purple-deep">
                     <button type="button" x-show="noteSearch.trim() !== ''" x-cloak @click="noteSearch = ''"
                             class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-red-500 transition cursor-pointer"
                             title="Hapus pencarian">
@@ -2102,10 +2100,10 @@ function clientProfileDetail() {
                 <table class="w-full table-fixed text-left text-[13px] font-medium">
                     <thead class="sticky top-0 z-10 bg-white shadow-xs select-none text-[13px]">
                         <tr class="bg-purple-deep/95 text-white font-semibold border-b border-purple-900/30">
-                            <th class="py-3 px-4 font-semibold w-40 shrink-0 whitespace-nowrap">
+                            <th class="py-3 px-4 font-semibold text-center w-40 shrink-0 whitespace-nowrap">
                                 <button type="button" 
                                         @click="toggleNoteSort('date')"
-                                        class="inline-flex items-center gap-1.5 hover:text-white/90 group transition cursor-pointer select-none">
+                                        class="inline-flex items-center justify-center gap-1.5 hover:text-white/90 group transition cursor-pointer select-none">
                                     <span>Tanggal</span>
                                     <span class="inline-flex items-center justify-center w-5 h-5 rounded-md transition"
                                           :class="noteSortCol === 'date' ? 'bg-purple-100 text-purple-deep font-bold' : 'text-slate-400 group-hover:text-white/90'">
@@ -2121,7 +2119,7 @@ function clientProfileDetail() {
                                     </span>
                                 </button>
                             </th>
-                            <th class="py-3 px-4 font-semibold w-28 shrink-0 whitespace-nowrap">Waktu</th>
+                            <th class="py-3 px-4 font-semibold text-center w-28 shrink-0 whitespace-nowrap">Waktu</th>
                             <th class="py-3 px-4 font-semibold">
                                 <button type="button" 
                                         @click="toggleNoteSort('note')"
@@ -2148,8 +2146,8 @@ function clientProfileDetail() {
                         <template x-for="(item, idx) in sortedNotes" :key="item.id">
                             <tr class="transition-colors duration-150 group">
                                 {{-- Kolom Kiri: Tanggal & Waktu (Seragam text-xs font-medium text-black) --}}
-                                <td class="py-3.5 px-4 text-black align-top whitespace-nowrap text-[13px] font-medium w-40 shrink-0" x-text="formatDateDisplay(item.date)"></td>
-                                <td class="py-3.5 px-4 text-black align-top whitespace-nowrap text-[13px] font-medium w-28 shrink-0" x-text="formatTimeDisplay(item.date)"></td>
+                                <td class="py-3.5 px-4 text-center text-black align-top whitespace-nowrap text-[13px] font-medium w-40 shrink-0" x-text="formatDateDisplay(item.date)"></td>
+                                <td class="py-3.5 px-4 text-center text-black align-top whitespace-nowrap text-[13px] font-medium w-28 shrink-0" x-text="formatTimeDisplay(item.date)"></td>
 
                                 {{-- Kolom Kanan: Catatan (Seragam text-xs font-medium text-black) --}}
                                 <td class="py-3.5 px-6 text-black align-top text-[13px] leading-relaxed whitespace-pre-line font-medium break-words" x-text="item.note"></td>
@@ -2166,16 +2164,12 @@ function clientProfileDetail() {
                                         </button>
 
                                         {{-- Tombol Hapus --}}
-                                        <form :action="`/daftar-klien/{{ $client->id }}/catatan/${item.id}`" method="POST" 
-                                              onsubmit="return confirm('Apakah Anda yakin ingin menghapus catatan ini?')">
-                                            @csrf
-                                            @method('DELETE')
-                                            <button type="submit" 
-                                                    class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
-                                                    title="Hapus Catatan">
-                                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
-                                            </button>
-                                        </form>
+                                        <button type="button"
+                                                @click="openDeleteNoteModal(item)"
+                                                class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
+                                                title="Hapus Catatan">
+                                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                                        </button>
                                     </div>
                                 </td>
                             </tr>
@@ -2203,6 +2197,65 @@ function clientProfileDetail() {
             </button>
         </div>
         @endif
+
+        {{-- ============================================================== --}}
+
+        {{-- MODAL KONFIRMASI HAPUS CATATAN                                 --}}
+
+        {{-- ============================================================== --}}
+
+        <template x-teleport="body">
+            <div x-show="showDeleteNoteModal" x-cloak class="fixed inset-0 z-[120] overflow-y-auto" role="dialog" aria-modal="true">
+                <div x-show="showDeleteNoteModal"
+                     x-transition:enter="ease-out duration-200"
+                     x-transition:enter-start="opacity-0"
+                     x-transition:enter-end="opacity-100"
+                     x-transition:leave="ease-in duration-150"
+                     x-transition:leave-start="opacity-100"
+                     x-transition:leave-end="opacity-0"
+                     class="fixed inset-0 bg-[#160B29]/70 backdrop-blur-md transition-opacity"></div>
+                <div class="flex min-h-full items-center justify-center p-4 text-center">
+                    <div x-show="showDeleteNoteModal"
+                         x-transition:enter="ease-out duration-200"
+                         x-transition:enter-start="opacity-0 translate-y-3 sm:scale-95"
+                         x-transition:enter-end="opacity-100 translate-y-0 sm:scale-100"
+                         x-transition:leave="ease-in duration-150"
+                         x-transition:leave-start="opacity-100 translate-y-0 sm:scale-100"
+                         x-transition:leave-end="opacity-0 translate-y-3 sm:scale-95"
+                         class="bg-white rounded-2xl w-full max-w-md shadow-[0_30px_70px_rgba(74,35,128,0.2)] overflow-hidden text-left relative z-10">
+                        <div class="px-6 py-4 bg-purple-deep/95 text-white flex items-center justify-between">
+                            <h3 class="text-base font-bold text-white tracking-tight">Hapus Catatan Klien</h3>
+                            <button type="button" @click="closeDeleteNoteModal()"
+                                    class="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center transition cursor-pointer shrink-0 text-lg font-bold"
+                                    title="Tutup">
+                                &times;
+                            </button>
+                        </div>
+                        <form :action="deleteNoteActionUrl" method="POST" class="p-6 space-y-4" @submit="window.isSubmittingForm = true">
+                            @csrf
+                            @method('DELETE')
+                            <p class="text-sm font-medium text-black leading-relaxed">
+                                Apakah Anda yakin ingin menghapus catatan klien ini secara permanen? Tindakan ini tidak dapat dibatalkan.
+                            </p>
+                            <div x-show="deleteNotePreview" class="px-3.5 py-2.5 bg-slate-50 border border-slate-100 rounded-lg max-h-28 overflow-y-auto custom-scrollbar">
+                                <p class="text-xs font-medium text-slate-600 whitespace-pre-line break-words" x-text="deleteNotePreview"></p>
+                            </div>
+                            <div class="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
+                                <button type="button" @click="closeDeleteNoteModal()"
+                                        class="px-4 py-2.5 rounded-lg bg-white hover:bg-purple-50 text-purple-deep border border-[#D9C2F0] text-xs font-semibold shadow-xs transition cursor-pointer">
+                                    Batal
+                                </button>
+                                <button type="submit"
+                                        class="px-4 py-2.5 rounded-lg bg-red-500 hover:bg-red-600 text-white text-xs font-semibold shadow-xs transition inline-flex items-center gap-1.5 cursor-pointer">
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                                    <span>Hapus Catatan</span>
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </template>
 
         {{-- ============================================================== --}}
 
@@ -2453,9 +2506,9 @@ function clientProfileDetail() {
                             </th>
 
                             {{-- Filter Kolom Tanggal & Waktu Formulir Masuk --}}
-                            <th class="py-3 px-4 font-semibold">
+                            <th class="py-3 px-4 font-semibold text-center">
                                 <button type="button" @click="toggleCounselingSort('created_at')"
-                                        class="inline-flex items-center gap-1.5 hover:text-purple-deep group transition cursor-pointer select-none">
+                                        class="inline-flex items-center justify-center gap-1.5 hover:text-purple-deep group transition cursor-pointer select-none">
                                     <span>Tanggal</span>
                                     <span class="inline-flex items-center justify-center w-5 h-5 rounded-md transition"
                                           :class="counselingSortCol === 'created_at' ? 'bg-purple-deep/10 text-purple-deep font-bold' : 'text-slate-400 group-hover:text-purple-deep'">
@@ -2471,7 +2524,7 @@ function clientProfileDetail() {
                                     </span>
                                 </button>
                             </th>
-                            <th class="py-3 px-4 font-semibold whitespace-nowrap">Waktu</th>
+                            <th class="py-3 px-4 font-semibold text-center whitespace-nowrap">Waktu</th>
 
                             {{-- Filter Kolom Media Konseling --}}
                             <th class="py-3 px-4 font-semibold">
@@ -2500,8 +2553,8 @@ function clientProfileDetail() {
                                 <td class="py-3 px-4 font-medium text-black text-[13px] whitespace-nowrap" x-text="form.ticket"></td>
                                 <td class="py-3 px-4 font-medium text-black text-[13px] whitespace-nowrap" x-text="form.form_category || '-'"></td>
                                 <td class="py-3 px-4 font-medium text-black text-[13px] whitespace-nowrap" x-text="form.form_type_label"></td>
-                                <td class="py-3 px-4 font-medium text-black text-[13px] whitespace-nowrap" x-text="form.created_date_formatted"></td>
-                                <td class="py-3 px-4 font-medium text-black text-[13px] whitespace-nowrap" x-text="form.created_time_formatted"></td>
+                                <td class="py-3 px-4 text-center font-medium text-black text-[13px] whitespace-nowrap" x-text="form.created_date_formatted"></td>
+                                <td class="py-3 px-4 text-center font-medium text-black text-[13px] whitespace-nowrap" x-text="form.created_time_formatted"></td>
                                 <td class="py-3 px-4 font-medium text-black text-[13px] whitespace-nowrap" x-text="form.media_konseling || '-'"></td>
                             </tr>
                         </template>
@@ -2518,12 +2571,11 @@ function clientProfileDetail() {
                     <h3 class="font-semibold text-white text-base">Rekam Jejak Booking Layanan</h3>
                 </div>
                 @if(auth()->user()->isAdmin())
-                <button type="button"
-                        @click="$dispatch('open-booking-modal', { client_id: {{ $client->id }}, category: 'konseling' })"
-                        class="px-4 py-2 rounded-lg bg-orange hover:bg-orange/90 text-white font-semibold text-sm transition flex items-center gap-1.5 shadow-xs cursor-pointer">
+                <a href="{{ route('bookings.counseling', ['open_booking' => 1, 'client_id' => $client->id]) }}"
+                   class="px-4 py-2 rounded-lg bg-orange hover:bg-orange/90 text-white font-semibold text-sm transition flex items-center gap-1.5 shadow-xs cursor-pointer">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
                     <span>Booking Layanan</span>
-                </button>
+                </a>
                 @endif
             </div>
 
@@ -2646,9 +2698,9 @@ function clientProfileDetail() {
                                         </span>
                                     </button>
                                 </th>
-                                <th class="py-3 px-4 font-semibold">
+                                <th class="py-3 px-4 font-semibold text-center">
                                     <button type="button" @click="toggleCounselingBookingSort('schedule')"
-                                            class="inline-flex items-center gap-1.5 hover:text-purple-deep group transition cursor-pointer select-none">
+                                            class="inline-flex items-center justify-center gap-1.5 hover:text-purple-deep group transition cursor-pointer select-none">
                                         <span>Jadwal Konseling</span>
                                         <span class="inline-flex items-center justify-center w-5 h-5 rounded-md transition"
                                               :class="counselingBookingSortCol === 'schedule' ? 'bg-purple-deep/10 text-purple-deep font-bold' : 'text-slate-400 group-hover:text-purple-deep'">
@@ -2739,7 +2791,7 @@ function clientProfileDetail() {
                                 <th class="py-3 px-4 font-semibold">
                                     <button type="button" @click="toggleCounselingBookingSort('status_label')"
                                             class="inline-flex items-center gap-1.5 hover:text-purple-deep group transition cursor-pointer select-none">
-                                        <span>Status Layanan</span>
+                                        <span>Tahap Layanan</span>
                                         <span class="inline-flex items-center justify-center w-5 h-5 rounded-md transition"
                                               :class="counselingBookingSortCol === 'status_label' ? 'bg-purple-deep/10 text-purple-deep font-bold' : 'text-slate-400 group-hover:text-purple-deep'">
                                             <template x-if="counselingBookingSortCol === 'status_label' && counselingBookingSortDir === 'asc'">
@@ -2765,7 +2817,7 @@ function clientProfileDetail() {
                                     <td class="py-3 px-4 font-medium text-black text-[13px] whitespace-nowrap" x-text="booking.counseling_metode"></td>
                                     <td class="py-3 px-4 font-medium text-black text-[13px] whitespace-nowrap" x-text="booking.counseling_klien"></td>
                                     <td class="py-3 px-4 font-medium text-black text-[13px] whitespace-nowrap" x-text="booking.counseling_kategori"></td>
-                                    <td class="py-3 px-4 font-medium text-black text-[13px] whitespace-nowrap" x-text="booking.schedule_formatted"></td>
+                                    <td class="py-3 px-4 text-center font-medium text-black text-[13px] whitespace-nowrap" x-text="booking.schedule_formatted"></td>
                                     <td class="py-3 px-4 font-medium text-black text-[13px] whitespace-nowrap" x-text="booking.counselor_name"></td>
                                     <td class="py-3 px-4 font-medium text-black text-[13px] whitespace-nowrap" x-text="booking.duration_formatted"></td>
                                     <td class="py-3 px-4 font-medium text-black text-[13px] whitespace-nowrap" x-text="booking.overtime_label"></td>
@@ -2875,9 +2927,9 @@ function clientProfileDetail() {
                             </th>
 
                             {{-- Filter Kolom Tanggal & Waktu Pendaftaran Masuk --}}
-                            <th class="py-3 px-4 font-semibold">
+                            <th class="py-3 px-4 font-semibold text-center">
                                 <button type="button" @click="togglePsychotestSort('created_at')"
-                                        class="inline-flex items-center gap-1.5 hover:text-purple-deep group transition cursor-pointer select-none">
+                                        class="inline-flex items-center justify-center gap-1.5 hover:text-purple-deep group transition cursor-pointer select-none">
                                     <span>Tanggal</span>
                                     <span class="inline-flex items-center justify-center w-5 h-5 rounded-md transition"
                                           :class="psychotestSortCol === 'created_at' ? 'bg-purple-deep/10 text-purple-deep font-bold' : 'text-slate-400 group-hover:text-purple-deep'">
@@ -2893,9 +2945,9 @@ function clientProfileDetail() {
                                     </span>
                                 </button>
                             </th>
-                            <th class="py-3 px-4 font-semibold whitespace-nowrap">Waktu</th>
+                            <th class="py-3 px-4 font-semibold text-center whitespace-nowrap">Waktu</th>
 
-                            <th class="py-3 px-4 font-semibold">Status Layanan</th>
+                            <th class="py-3 px-4 font-semibold">Tahap Layanan</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-[#F3EAFB] text-black font-medium text-xs">
@@ -2904,8 +2956,8 @@ function clientProfileDetail() {
                                 <td class="py-3 px-4 font-medium text-black text-[13px] whitespace-nowrap" x-text="form.ticket"></td>
                                 <td class="py-3 px-4 font-medium text-black text-[13px] whitespace-nowrap" x-text="form.form_category || '-'"></td>
                                 <td class="py-3 px-4 font-medium text-black text-[13px] whitespace-nowrap" x-text="form.form_type_label"></td>
-                                <td class="py-3 px-4 font-medium text-black text-[13px] whitespace-nowrap" x-text="form.created_date_formatted"></td>
-                                <td class="py-3 px-4 font-medium text-black text-[13px] whitespace-nowrap" x-text="form.created_time_formatted"></td>
+                                <td class="py-3 px-4 text-center font-medium text-black text-[13px] whitespace-nowrap" x-text="form.created_date_formatted"></td>
+                                <td class="py-3 px-4 text-center font-medium text-black text-[13px] whitespace-nowrap" x-text="form.created_time_formatted"></td>
                                 <td class="py-3 px-4 font-medium text-black text-[13px] whitespace-nowrap" x-text="(form.booking && form.booking.tanggal_dijadwalkan) ? ('Terjadwal: ' + form.booking.tanggal_dijadwalkan_formatted) : 'Menunggu Penjadwalan'"></td>
                             </tr>
                         </template>
@@ -2977,9 +3029,9 @@ function clientProfileDetail() {
                                         </span>
                                     </button>
                                 </th>
-                                <th class="py-3 px-4 font-semibold">
+                                <th class="py-3 px-4 font-semibold text-center">
                                     <button type="button" @click="togglePsychotestBookingSort('schedule')"
-                                            class="inline-flex items-center gap-1.5 hover:text-purple-deep group transition cursor-pointer select-none">
+                                            class="inline-flex items-center justify-center gap-1.5 hover:text-purple-deep group transition cursor-pointer select-none">
                                         <span>Jadwal Psikotes</span>
                                         <span class="inline-flex items-center justify-center w-5 h-5 rounded-md transition"
                                               :class="psychotestBookingSortCol === 'schedule' ? 'bg-purple-deep/10 text-purple-deep font-bold' : 'text-slate-400 group-hover:text-purple-deep'">
@@ -3034,7 +3086,7 @@ function clientProfileDetail() {
                                 <th class="py-3 px-4 font-semibold">
                                     <button type="button" @click="togglePsychotestBookingSort('status_label')"
                                             class="inline-flex items-center gap-1.5 hover:text-purple-deep group transition cursor-pointer select-none">
-                                        <span>Status Layanan</span>
+                                        <span>Tahap Layanan</span>
                                         <span class="inline-flex items-center justify-center w-5 h-5 rounded-md transition"
                                               :class="psychotestBookingSortCol === 'status_label' ? 'bg-purple-deep/10 text-purple-deep font-bold' : 'text-slate-400 group-hover:text-purple-deep'">
                                             <template x-if="psychotestBookingSortCol === 'status_label' && psychotestBookingSortDir === 'asc'">
@@ -3056,7 +3108,7 @@ function clientProfileDetail() {
                                 <tr @click="window.location.href = booking.detail_url" class="table-row-clickable hover:bg-slate-100 active:bg-slate-200 transition-colors duration-150 cursor-pointer" title="Klik untuk melihat detail sesi booking">
                                     <td class="py-3 px-4 font-medium text-black text-[13px] whitespace-nowrap" x-text="booking.ticket"></td>
                                     <td class="py-3 px-4 font-medium text-black text-[13px] whitespace-nowrap" x-text="booking.service_package_name"></td>
-                                    <td class="py-3 px-4 font-medium text-black text-[13px] whitespace-nowrap" x-text="booking.schedule_formatted"></td>
+                                    <td class="py-3 px-4 text-center font-medium text-black text-[13px] whitespace-nowrap" x-text="booking.schedule_formatted"></td>
                                     <td class="py-3 px-4 font-medium text-black text-[13px] whitespace-nowrap" x-text="booking.staff_penguji_name"></td>
                                     <td class="py-3 px-4 font-medium text-black text-[13px] whitespace-nowrap" x-text="booking.metode_lokasi"></td>
                                     <td class="py-3 px-4 font-medium text-black text-[13px] whitespace-nowrap" x-text="booking.status_label"></td>
@@ -3247,9 +3299,9 @@ function clientProfileDetail() {
                                     </th>
 
                                     {{-- Kolom Tgl Booking --}}
-                                    <th class="py-3 px-4 font-semibold">
+                                    <th class="py-3 px-4 font-semibold text-center">
                                         <button type="button" @click="toggleHistorySort('booking_date')"
-                                                class="inline-flex items-center gap-1.5 hover:text-purple-deep group transition cursor-pointer select-none">
+                                                class="inline-flex items-center justify-center gap-1.5 hover:text-purple-deep group transition cursor-pointer select-none">
                                             <span>Tgl Booking</span>
                                             <span class="inline-flex items-center justify-center w-5 h-5 rounded-md transition"
                                                   :class="historySortCol === 'booking_date' ? 'bg-purple-deep/10 text-purple-deep font-bold' : 'text-slate-400 group-hover:text-purple-deep'">
@@ -3267,9 +3319,9 @@ function clientProfileDetail() {
                                     </th>
 
                                     {{-- Kolom Jadwal Sesi --}}
-                                    <th class="py-3 px-4 font-semibold">
+                                    <th class="py-3 px-4 font-semibold text-center">
                                         <button type="button" @click="toggleHistorySort('scheduled_date')"
-                                                class="inline-flex items-center gap-1.5 hover:text-purple-deep group transition cursor-pointer select-none">
+                                                class="inline-flex items-center justify-center gap-1.5 hover:text-purple-deep group transition cursor-pointer select-none">
                                             <span>Jadwal Sesi</span>
                                             <span class="inline-flex items-center justify-center w-5 h-5 rounded-md transition"
                                                   :class="historySortCol === 'scheduled_date' ? 'bg-purple-deep/10 text-purple-deep font-bold' : 'text-slate-400 group-hover:text-purple-deep'">
@@ -3290,7 +3342,7 @@ function clientProfileDetail() {
                                     <th class="py-3 px-4 font-semibold">
                                         <button type="button" @click="toggleHistorySort('status_label')"
                                                 class="inline-flex items-center gap-1.5 hover:text-purple-deep group transition cursor-pointer select-none">
-                                            <span>Status Layanan</span>
+                                            <span>Tahap Layanan</span>
                                             <span class="inline-flex items-center justify-center w-5 h-5 rounded-md transition"
                                                   :class="historySortCol === 'status_label' ? 'bg-purple-deep/10 text-purple-deep font-bold' : 'text-slate-400 group-hover:text-purple-deep'">
                                                 <template x-if="historySortCol === 'status_label' && historySortDir === 'asc'">
@@ -3334,8 +3386,8 @@ function clientProfileDetail() {
                                         <td class="py-3 px-4 font-medium text-black text-[13px] whitespace-nowrap" x-text="item.package_name"></td>
                                         <td class="py-3 px-4 font-medium text-black text-[13px] whitespace-nowrap" x-text="item.session_type"></td>
                                         <td class="py-3 px-4 font-medium text-black text-[13px] whitespace-nowrap" x-text="item.counselor_name"></td>
-                                        <td class="py-3 px-4 font-medium text-black text-[13px] whitespace-nowrap" x-text="item.booking_date"></td>
-                                        <td class="py-3 px-4 font-medium text-black text-[13px] whitespace-nowrap" x-text="item.scheduled_date"></td>
+                                        <td class="py-3 px-4 text-center font-medium text-black text-[13px] whitespace-nowrap" x-text="item.booking_date"></td>
+                                        <td class="py-3 px-4 text-center font-medium text-black text-[13px] whitespace-nowrap" x-text="item.scheduled_date"></td>
                                         <td class="py-3 px-4 font-medium text-black text-[13px] whitespace-nowrap" x-text="item.status_label"></td>
                                         <td class="py-3 px-4 font-medium text-black text-[13px] whitespace-nowrap" x-text="item.price_formatted"></td>
                                     </tr>
@@ -3439,28 +3491,30 @@ function clientProfileDetail() {
                      x-transition:leave-end="opacity-0 scale-95"
                      class="relative bg-white rounded-2xl w-full max-w-4xl max-h-[calc(92vh/0.765)] flex flex-col shadow-[0_30px_70px_rgba(74,35,128,0.2)] overflow-hidden">
 
-                    {{-- Modal Header (Nama Formulir yang Diisi) --}}
-                    <div class="px-7 py-5 bg-purple-deep text-white flex items-center justify-between shrink-0">
-                        <div>
-                            <h3 class="text-xl sm:text-2xl font-bold text-white tracking-tight" x-text="getFormTitle(selectedForm)"></h3>
+                    {{-- Modal Header (Seragam 1 Baris: Nama Formulir + No. Tiket di Kiri, Download PDF + Tutup di Kanan) --}}
+                    <div class="px-6 py-4.5 bg-purple-deep/95 text-white flex items-center justify-between gap-3 shrink-0">
+                        <div class="min-w-0 flex-1">
+                            <h3 class="text-lg sm:text-xl font-bold text-white tracking-tight truncate" x-text="getFormTitle(selectedForm)"></h3>
+                            <p class="text-xs text-purple-100/90 font-medium mt-0.5 truncate"
+                               x-text="selectedForm && selectedForm.ticket_number ? ('No. Tiket: ' + selectedForm.ticket_number) : ''"></p>
                         </div>
-                        <div class="flex items-center gap-2.5 sm:gap-3 shrink-0">
+                        <div class="flex items-center gap-2 shrink-0">
 
                             {{-- Tombol Download Laporan PDF (Cetak Langsung Tanpa Buka Tab Baru) --}}
                             <button type="button" 
                                     @click="printPdf(selectedForm)"
                                     :disabled="isPrintingPdf || !selectedForm"
-                                    class="inline-flex items-center gap-2 px-3.5 sm:px-4 py-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-white text-xs sm:text-sm font-semibold transition cursor-pointer shadow-xs backdrop-blur-xs select-none disabled:opacity-60 disabled:cursor-not-allowed"
+                                    class="h-[34px] inline-flex items-center gap-1.5 px-3 rounded-lg bg-white/15 hover:bg-white/25 border border-white/25 text-white text-xs font-semibold transition cursor-pointer shadow-xs backdrop-blur-xs select-none disabled:opacity-60 disabled:cursor-not-allowed whitespace-nowrap"
                                     title="Download / Cetak Laporan PDF">
                                 <template x-if="!isPrintingPdf">
-                                    <svg class="w-4 h-4 text-white shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                    <svg class="w-3.5 h-3.5 text-white shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                                         <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
                                         <polyline points="7 10 12 15 17 10"/>
                                         <line x1="12" y1="15" x2="12" y2="3"/>
                                     </svg>
                                 </template>
                                 <template x-if="isPrintingPdf">
-                                    <svg class="w-4 h-4 text-white animate-spin shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                                    <svg class="w-3.5 h-3.5 text-white animate-spin shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
                                         <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                                         <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                                     </svg>
@@ -3470,7 +3524,7 @@ function clientProfileDetail() {
 
                             {{-- Tombol Tutup (X) --}}
                             <button type="button" @click="closeDossierModal()" 
-                                    class="w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center transition cursor-pointer shrink-0 text-xl font-bold"
+                                    class="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center transition cursor-pointer shrink-0 text-lg font-bold"
                                     title="Tutup">
                                 &times;
                             </button>
@@ -3478,7 +3532,7 @@ function clientProfileDetail() {
                     </div>
 
                     {{-- Modal Body (Scrollable Answers) --}}
-                    <div class="p-6 sm:p-8 overflow-y-auto space-y-6 text-black bg-white">
+                    <div class="p-6 sm:p-8 overflow-y-auto custom-scrollbar space-y-6 text-black bg-white flex-1">
                         @include('client-forms.partials.dossier-modal-body')
                     </div>
                 </div>
@@ -3813,7 +3867,7 @@ function clientProfileDetail() {
                                     <label class="block text-xs font-medium text-slate-500 mb-1">Metode Sesi <span class="text-red-500">*</span></label>
                                     <select name="session_type" x-model="scheduleSessionType"
                                             class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] text-sm font-medium text-black bg-white min-h-[42px] focus:ring-2 focus:ring-purple-deep">
-                                        <option value="offline">Offline (Tatap Muka di UC PSC)</option>
+                                        <option value="offline">Offline (di UC PSC)</option>
                                         <option value="online">Online (Video Call / Google Meet / Zoom)</option>
                                     </select>
                                 </div>

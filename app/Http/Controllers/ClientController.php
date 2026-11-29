@@ -87,7 +87,9 @@ class ClientController extends Controller
             $query->orderBy('clients.created_at', $direction);
         }
 
-        $clients = $query->get();
+        $allowedPerPage = [15, 25, 50, 100];
+        $perPage = in_array((int) $request->query('per_page'), $allowedPerPage, true) ? (int) $request->query('per_page') : 15;
+        $clients = $query->paginate($perPage)->withQueryString();
 
         return view('clients.client-list-table', compact('clients', 'sort', 'direction'));
     }
@@ -1342,43 +1344,33 @@ class ClientController extends Controller
             }
         }
 
-        $client->update($validated);
-
-        // Sinkronkan perubahan Biodata Pasangan HANYA ke 1 berkas formulir pasangan spesifik (partner_form_id)
-        // agar arsip formulir pasangan sebelumnya tidak pernah tertimpa.
-        if ($request->filled('partner_form_id')) {
-            $targetCoupleForm = $client->clientForms()
-                ->where('id', (int) $request->input('partner_form_id'))
-                ->whereIn('form_type', ['pra_nikah', 'pernikahan'])
-                ->first();
-
-            if ($targetCoupleForm) {
-                $ans = is_array($targetCoupleForm->answers) ? $targetCoupleForm->answers : [];
-                $map = [
-                    'partner_name' => 'nama_pasangan',
-                    'partner_gender' => 'jenis_kelamin_pasangan',
-                    'partner_birth_place' => 'tempat_lahir_pasangan',
-                    'partner_dob' => 'tanggal_lahir_pasangan',
-                    'partner_religion' => 'agama_pasangan',
-                    'partner_ethnicity' => 'suku_bangsa_pasangan',
-                    'partner_phone' => 'phone_pasangan',
-                    'partner_email' => 'email_pasangan',
-                    'partner_education' => 'pendidikan_terakhir_pasangan',
-                    'partner_occupation' => 'pekerjaan_pasangan',
-                    'partner_address' => 'alamat_pasangan',
-                ];
-                foreach ($map as $reqKey => $ansKey) {
-                    if (array_key_exists($reqKey, $partnerData)) {
-                        $ans[$ansKey] = $partnerData[$reqKey];
-                    }
-                }
-                $targetCoupleForm->answers = $ans;
-                $targetCoupleForm->save();
-                $client->unsetRelation('clientForms');
+        // Simpan perubahan Biodata Pasangan pada data master website (clients.partner_biodata),
+        // tanpa mengubah arsip formulir asli (client_forms) yang bersifat permanen (immutable snapshot).
+        $partnerFieldMap = [
+            'partner_name' => 'nama_pasangan',
+            'partner_gender' => 'jenis_kelamin_pasangan',
+            'partner_birth_place' => 'tempat_lahir_pasangan',
+            'partner_dob' => 'tanggal_lahir_pasangan',
+            'partner_religion' => 'agama_pasangan',
+            'partner_ethnicity' => 'suku_bangsa_pasangan',
+            'partner_phone' => 'phone_pasangan',
+            'partner_email' => 'email_pasangan',
+            'partner_education' => 'pendidikan_terakhir_pasangan',
+            'partner_occupation' => 'pekerjaan_pasangan',
+            'partner_address' => 'alamat_pasangan',
+        ];
+        $partnerUpdates = [];
+        foreach ($partnerFieldMap as $reqKey => $storageKey) {
+            if (array_key_exists($reqKey, $partnerData)) {
+                $partnerUpdates[$storageKey] = $partnerData[$reqKey];
             }
         }
+        if (!empty($partnerUpdates)) {
+            $existingPartnerBiodata = is_array($client->partner_biodata) ? $client->partner_biodata : [];
+            $validated['partner_biodata'] = array_merge($existingPartnerBiodata, $partnerUpdates);
+        }
 
-        $client->syncToClientForms();
+        $client->update($validated);
 
         if ($request->has('participants') && is_array($participants)) {
             $cleanParticipants = array_filter(

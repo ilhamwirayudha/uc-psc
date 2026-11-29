@@ -242,7 +242,7 @@
         <div id="ucpsc-priority-queue" class="xl:col-span-6 bg-white rounded-2xl border border-[#EDE1FA] shadow-xs overflow-hidden flex flex-col min-h-[340px] lg:min-h-0">
             {{-- Header Ungu 1-Baris (Sejajar dengan Card Kanan) --}}
             <div class="px-5 py-3.5 bg-purple-deep/95 text-white border-b border-purple-900/30 flex items-center justify-between gap-2 shrink-0">
-                <h3 class="text-sm font-bold text-white truncate">Rincian Status &amp; Tindak Lanjut</h3>
+                <h3 class="text-sm font-bold text-white truncate">Rincian Tahap &amp; Tindak Lanjut</h3>
             </div>
 
             {{-- Sub-header 7-Tab Switcher (Sinkron 1-to-1 dengan 7 KPI Cards) --}}
@@ -281,47 +281,47 @@
                                 <th class="px-4 py-3.5 text-left font-semibold whitespace-nowrap">Industri</th>
                                 <th class="px-4 py-3.5 text-left font-semibold whitespace-nowrap">Jenis Formulir</th>
                                 <th class="px-4 py-3.5 text-left font-semibold whitespace-nowrap">Jenis Layanan</th>
-                                <th class="px-4 py-3.5 text-left font-semibold whitespace-nowrap">Waktu Masuk</th>
+                                <th class="px-4 py-3.5 text-center font-semibold whitespace-nowrap">Waktu Masuk</th>
                             </tr>
                         @else
                             <tr x-show="activeTab === 'klien_saya'" class="bg-slate-100 text-slate-700 font-semibold select-none border-b border-slate-200">
                                 <th class="px-4 py-3.5 text-left font-semibold whitespace-nowrap">Nama Klien</th>
                                 <th class="px-4 py-3.5 text-left font-semibold whitespace-nowrap">Instansi / Perusahaan</th>
                                 <th class="px-4 py-3.5 text-left font-semibold whitespace-nowrap">Layanan Terakhir</th>
-                                <th class="px-4 py-3.5 text-left font-semibold whitespace-nowrap">Tanggal</th>
+                                <th class="px-4 py-3.5 text-center font-semibold whitespace-nowrap">Tanggal</th>
                             </tr>
                         @endif
                         <tr x-show="activeTab === 'menunggu_jadwal'" x-cloak class="bg-slate-100 text-slate-700 font-semibold select-none border-b border-slate-200">
                             <th class="px-4 py-3.5 text-left font-semibold whitespace-nowrap">Klien / Perusahaan</th>
                             <th class="px-4 py-3.5 text-left font-semibold whitespace-nowrap">Layanan</th>
                             <th class="px-4 py-3.5 text-left font-semibold whitespace-nowrap">Psikolog / Mode</th>
-                            <th class="px-4 py-3.5 text-left font-semibold whitespace-nowrap">Status</th>
-                            <th class="px-4 py-3.5 text-left font-semibold whitespace-nowrap">Tanggal Masuk</th>
+                            <th class="px-4 py-3.5 text-left font-semibold whitespace-nowrap">Tahap</th>
+                            <th class="px-4 py-3.5 text-center font-semibold whitespace-nowrap">Tanggal Masuk</th>
                         </tr>
                         <tr x-show="activeTab === 'terbooking'" x-cloak class="bg-slate-100 text-slate-700 font-semibold select-none border-b border-slate-200">
-                            <th class="px-4 py-3.5 text-left font-semibold whitespace-nowrap">Jadwal</th>
+                            <th class="px-4 py-3.5 text-center font-semibold whitespace-nowrap">Jadwal</th>
                             <th class="px-4 py-3.5 text-left font-semibold whitespace-nowrap">Klien / Perusahaan</th>
                             <th class="px-4 py-3.5 text-left font-semibold whitespace-nowrap">Layanan</th>
                             <th class="px-4 py-3.5 text-left font-semibold whitespace-nowrap">Psikolog</th>
-                            <th class="px-4 py-3.5 text-right font-semibold whitespace-nowrap">Status / GCal</th>
+                            <th class="px-4 py-3.5 text-right font-semibold whitespace-nowrap">Kalender (GCal)</th>
                         </tr>
                         <tr x-show="activeTab === 'sedang_berjalan'" x-cloak class="bg-slate-100 text-slate-700 font-semibold select-none border-b border-slate-200">
-                            <th class="px-4 py-3.5 text-left font-semibold whitespace-nowrap">Jadwal</th>
+                            <th class="px-4 py-3.5 text-center font-semibold whitespace-nowrap">Jadwal</th>
                             <th class="px-4 py-3.5 text-left font-semibold whitespace-nowrap">Klien / Perusahaan</th>
                             <th class="px-4 py-3.5 text-left font-semibold whitespace-nowrap">Layanan</th>
                             <th class="px-4 py-3.5 text-left font-semibold whitespace-nowrap">Psikolog</th>
-                            <th class="px-4 py-3.5 text-right font-semibold whitespace-nowrap">Status / GCal</th>
+                            <th class="px-4 py-3.5 text-right font-semibold whitespace-nowrap">Kalender (GCal)</th>
                         </tr>
                         <tr x-show="activeTab === 'kilat_sla'" x-cloak class="bg-slate-100 text-slate-700 font-semibold select-none border-b border-slate-200">
                             <th class="px-4 py-3.5 text-left font-semibold whitespace-nowrap">Kandidat</th>
                             <th class="px-4 py-3.5 text-left font-semibold whitespace-nowrap">Kategori</th>
                             <th class="px-4 py-3.5 text-left font-semibold whitespace-nowrap">Psikolog</th>
-                            <th class="px-4 py-3.5 text-left font-semibold whitespace-nowrap">Deadline</th>
-                            <th class="px-4 py-3.5 text-right font-semibold whitespace-nowrap">Status / Aksi</th>
+                            <th class="px-4 py-3.5 text-center font-semibold whitespace-nowrap">Deadline</th>
+                            <th class="px-4 py-3.5 text-right font-semibold whitespace-nowrap">Progres / Aksi</th>
                         </tr>
                         @if($isAdmin)
                             <tr x-show="activeTab === 'belum_bayar'" x-cloak class="bg-slate-100 text-slate-700 font-semibold select-none border-b border-slate-200">
-                                <th class="px-4 py-3.5 text-left font-semibold whitespace-nowrap">Tanggal</th>
+                                <th class="px-4 py-3.5 text-center font-semibold whitespace-nowrap">Tanggal</th>
                                 <th class="px-4 py-3.5 text-left font-semibold whitespace-nowrap">Klien / Perusahaan</th>
                                 <th class="px-4 py-3.5 text-left font-semibold whitespace-nowrap">Layanan</th>
                                 <th class="px-4 py-3.5 text-left font-semibold whitespace-nowrap">Nominal</th>
@@ -329,14 +329,14 @@
                             </tr>
                         @else
                             <tr x-show="activeTab === 'gcal'" x-cloak class="bg-slate-100 text-slate-700 font-semibold select-none border-b border-slate-200">
-                                <th class="px-4 py-3.5 text-left font-semibold whitespace-nowrap">Tanggal</th>
+                                <th class="px-4 py-3.5 text-center font-semibold whitespace-nowrap">Tanggal</th>
                                 <th class="px-4 py-3.5 text-left font-semibold whitespace-nowrap">Layanan</th>
                                 <th class="px-4 py-3.5 text-left font-semibold whitespace-nowrap">Klien / Perusahaan</th>
                                 <th class="px-4 py-3.5 text-right font-semibold whitespace-nowrap">Aksi</th>
                             </tr>
                         @endif
                         <tr x-show="activeTab === 'selesai'" x-cloak class="bg-slate-100 text-slate-700 font-semibold select-none border-b border-slate-200">
-                            <th class="px-4 py-3.5 text-left font-semibold whitespace-nowrap">Tanggal Selesai</th>
+                            <th class="px-4 py-3.5 text-center font-semibold whitespace-nowrap">Tanggal Selesai</th>
                             <th class="px-4 py-3.5 text-left font-semibold whitespace-nowrap">Klien / Perusahaan</th>
                             <th class="px-4 py-3.5 text-left font-semibold whitespace-nowrap">Layanan</th>
                             <th class="px-4 py-3.5 text-left font-semibold whitespace-nowrap">Psikolog</th>
@@ -348,25 +348,24 @@
                         <tbody x-show="activeTab === 'antrean'" class="divide-y divide-[#F3EAFB] bg-white">
                             @forelse($unbookedForms as $uf)
                                 @php
-                                    $isPsychotestForm = in_array($uf->form_type, ['industri', 'non_industri'], true);
+                                    $isPsychotestForm = in_array($uf->form_type, ['industri', 'non_industri', 'biography_en'], true);
                                     $rowTargetUrl = $isAdmin
                                         ? ($isPsychotestForm
                                             ? route('psychotest-bookings.create')
-                                            : ($uf->client_id ? route('clients.show', ['client' => $uf->client_id, 'tab' => 'konseling']) : route('incoming-forms.index', ['search' => $uf->ticket_number, 'open' => $uf->id])))
+                                            : route('bookings.counseling', array_filter([
+                                                'open_booking' => 1,
+                                                'client_id' => $uf->client_id ?: null,
+                                            ])))
                                         : route('incoming-forms.index', ['search' => $uf->ticket_number, 'open' => $uf->id]);
                                     $ufCompany = trim((string) ($uf->company_name ?: ($uf->client?->getRawOriginal('company_name') ?? '')));
-                                    $ufServiceType = match (true) {
-                                        in_array($uf->form_type, ['anak', 'dewasa', 'pra_nikah', 'pernikahan'], true) => 'Konseling',
-                                        $isPsychotestForm => 'Psikotes',
-                                        default => 'Perlu Klasifikasi',
-                                    };
+                                    $ufServiceType = $isPsychotestForm ? 'Psikotes' : 'Konseling';
                                 @endphp
                                 <tr class="table-row-clickable hover:bg-slate-100 active:bg-slate-200 transition-colors duration-150 cursor-pointer">
                                     <td class="p-0"><a href="{{ $rowTargetUrl }}" class="block w-full h-full px-4 py-3.5 text-black text-xs font-medium">{{ $uf->client_name }}</a></td>
                                     <td class="p-0"><a href="{{ $rowTargetUrl }}" class="block w-full h-full px-4 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $ufCompany !== '' ? $ufCompany : '-' }}</a></td>
                                     <td class="p-0"><a href="{{ $rowTargetUrl }}" class="block w-full h-full px-4 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $uf->form_type_label }}</a></td>
                                     <td class="p-0"><a href="{{ $rowTargetUrl }}" class="block w-full h-full px-4 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $ufServiceType }}</a></td>
-                                    <td class="p-0"><a href="{{ $rowTargetUrl }}" class="block w-full h-full px-4 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $uf->created_at ? $uf->created_at->format('d/m/Y H:i') : '-' }}</a></td>
+                                    <td class="p-0 text-center"><a href="{{ $rowTargetUrl }}" class="block w-full h-full px-4 py-3.5 text-center text-black text-xs font-medium whitespace-nowrap">{{ $uf->created_at ? $uf->created_at->format('d/m/Y H:i') : '-' }}</a></td>
                                 </tr>
                             @empty
                                 @if(($pendingBiographyBookings ?? collect())->isEmpty())
@@ -387,7 +386,7 @@
                                     <td class="p-0"><a href="{{ $pbUrl }}" class="block w-full h-full px-4 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $pbCompany !== '' ? $pbCompany : '-' }}</a></td>
                                     <td class="p-0"><a href="{{ $pbUrl }}" class="block w-full h-full px-4 py-3.5 text-black text-xs font-medium whitespace-nowrap">Biography Form (English)</a></td>
                                     <td class="p-0"><a href="{{ $pbUrl }}" class="block w-full h-full px-4 py-3.5 text-black text-xs font-medium whitespace-nowrap">Perlu Klasifikasi</a></td>
-                                    <td class="p-0"><a href="{{ $pbUrl }}" class="block w-full h-full px-4 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $pb->created_at ? $pb->created_at->format('d/m/Y H:i') : '-' }}</a></td>
+                                    <td class="p-0 text-center"><a href="{{ $pbUrl }}" class="block w-full h-full px-4 py-3.5 text-center text-black text-xs font-medium whitespace-nowrap">{{ $pb->created_at ? $pb->created_at->format('d/m/Y H:i') : '-' }}</a></td>
                                 </tr>
                             @endforeach
                         </tbody>
@@ -398,7 +397,7 @@
                                     <td class="p-0"><a href="{{ $mc['url'] }}" class="block w-full h-full px-4 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $mc['name'] }}</a></td>
                                     <td class="p-0"><a href="{{ $mc['url'] }}" class="block w-full h-full px-4 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $mc['company_name'] ?? 'Individu' }}</a></td>
                                     <td class="p-0"><a href="{{ $mc['url'] }}" class="block w-full h-full px-4 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $mc['last_service'] }} ({{ $mc['sessions_count'] }} sesi)</a></td>
-                                    <td class="p-0"><a href="{{ $mc['url'] }}" class="block w-full h-full px-4 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $mc['last_date'] }}</a></td>
+                                    <td class="p-0 text-center"><a href="{{ $mc['url'] }}" class="block w-full h-full px-4 py-3.5 text-center text-black text-xs font-medium whitespace-nowrap">{{ $mc['last_date'] }}</a></td>
                                 </tr>
                             @empty
                                 <tr>
@@ -434,7 +433,7 @@
                                 <td class="p-0"><a href="{{ $wbUrl }}" class="block w-full h-full px-4 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ ucfirst($wb->kategori) }}</a></td>
                                 <td class="p-0"><a href="{{ $wbUrl }}" class="block w-full h-full px-4 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $wbRightInfo }}</a></td>
                                 <td class="p-0"><a href="{{ $wbUrl }}" class="block w-full h-full px-4 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $wbStatusText }}</a></td>
-                                <td class="p-0"><a href="{{ $wbUrl }}" class="block w-full h-full px-4 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $wbDate ? \Carbon\Carbon::parse($wbDate)->format('d/m/Y') : '-' }}</a></td>
+                                <td class="p-0 text-center"><a href="{{ $wbUrl }}" class="block w-full h-full px-4 py-3.5 text-center text-black text-xs font-medium whitespace-nowrap">{{ $wbDate ? \Carbon\Carbon::parse($wbDate)->format('d/m/Y') : '-' }}</a></td>
                             </tr>
                         @empty
                             <tr>
@@ -460,7 +459,7 @@
                                 $bbPsikolog = $bb->dashboard_psychologist_label ?? ($bb->counselor?->name ?? '-');
                             @endphp
                             <tr class="table-row-clickable hover:bg-slate-100 active:bg-slate-200 transition-colors duration-150 cursor-pointer">
-                                <td class="p-0"><a href="{{ $bbUrl }}" class="block w-full h-full px-4 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $bbSchedule }}</a></td>
+                                <td class="p-0 text-center"><a href="{{ $bbUrl }}" class="block w-full h-full px-4 py-3.5 text-center text-black text-xs font-medium whitespace-nowrap">{{ $bbSchedule }}</a></td>
                                 <td class="p-0"><a href="{{ $bbUrl }}" class="block w-full h-full px-4 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $bbTarget }}</a></td>
                                 <td class="p-0"><a href="{{ $bbUrl }}" class="block w-full h-full px-4 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ ucfirst($bb->kategori) }}</a></td>
                                 <td class="p-0"><a href="{{ $bbUrl }}" class="block w-full h-full px-4 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $bbPsikolog }}</a></td>
@@ -509,7 +508,7 @@
                                 $abPsikolog = $ab->dashboard_psychologist_label ?? ($ab->counselor?->name ?? '-');
                             @endphp
                             <tr class="table-row-clickable hover:bg-slate-100 active:bg-slate-200 transition-colors duration-150 cursor-pointer">
-                                <td class="p-0"><a href="{{ $abUrl }}" class="block w-full h-full px-4 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $abSchedule }}</a></td>
+                                <td class="p-0 text-center"><a href="{{ $abUrl }}" class="block w-full h-full px-4 py-3.5 text-center text-black text-xs font-medium whitespace-nowrap">{{ $abSchedule }}</a></td>
                                 <td class="p-0"><a href="{{ $abUrl }}" class="block w-full h-full px-4 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $abTarget }}</a></td>
                                 <td class="p-0"><a href="{{ $abUrl }}" class="block w-full h-full px-4 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ ucfirst($ab->kategori) }}</a></td>
                                 <td class="p-0"><a href="{{ $abUrl }}" class="block w-full h-full px-4 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $abPsikolog }}</a></td>
@@ -552,7 +551,7 @@
                                 <td class="p-0"><a href="{{ $kscUrl }}" class="block w-full h-full px-4 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $ksc->candidate_name }}</a></td>
                                 <td class="p-0"><a href="{{ $kscUrl }}" class="block w-full h-full px-4 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $katLabel }}</a></td>
                                 <td class="p-0"><a href="{{ $kscUrl }}" class="block w-full h-full px-4 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $ksc->assignedPsikolog?->name ?? '-' }}</a></td>
-                                <td class="p-0"><a href="{{ $kscUrl }}" class="block w-full h-full px-4 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $deadlineDate ? $deadlineDate->format('d/m/Y') : '-' }}</a></td>
+                                <td class="p-0 text-center"><a href="{{ $kscUrl }}" class="block w-full h-full px-4 py-3.5 text-center text-black text-xs font-medium whitespace-nowrap">{{ $deadlineDate ? $deadlineDate->format('d/m/Y') : '-' }}</a></td>
                                 @if($isKilatQ && $isAdmin)
                                     <td class="px-4 py-3.5 text-right whitespace-nowrap">
                                         <form method="POST" action="{{ route('psychotest-bookings.candidate.kilat-sent', [$ksc->booking_id, $ksc->id]) }}" class="inline">
@@ -592,7 +591,7 @@
                                     $ubAmt = (float) ($ub->unpaid_amount_calc ?? 0);
                                 @endphp
                                 <tr class="table-row-clickable hover:bg-slate-100 active:bg-slate-200 transition-colors duration-150 cursor-pointer">
-                                    <td class="p-0"><a href="{{ $ubUrl }}" class="block w-full h-full px-4 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $ubDate ? \Carbon\Carbon::parse($ubDate)->format('d/m/Y') : '-' }}</a></td>
+                                    <td class="p-0 text-center"><a href="{{ $ubUrl }}" class="block w-full h-full px-4 py-3.5 text-center text-black text-xs font-medium whitespace-nowrap">{{ $ubDate ? \Carbon\Carbon::parse($ubDate)->format('d/m/Y') : '-' }}</a></td>
                                     <td class="p-0"><a href="{{ $ubUrl }}" class="block w-full h-full px-4 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $ubTarget }}</a></td>
                                     <td class="p-0"><a href="{{ $ubUrl }}" class="block w-full h-full px-4 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ ucfirst($ub->kategori) }}</a></td>
                                     <td class="p-0"><a href="{{ $ubUrl }}" class="block w-full h-full px-4 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $ubAmt > 0 ? 'Rp ' . number_format($ubAmt, 0, ',', '.') : '-' }}</a></td>
@@ -611,7 +610,7 @@
                             @forelse($gcalPendingBookings as $gb)
                                 @php $gbUrl = $gb->kategori === 'psikotes' ? route('psychotest-bookings.show', $gb) : route('bookings.show', $gb); @endphp
                                 <tr class="table-row-clickable hover:bg-slate-100 active:bg-slate-200 transition-colors duration-150 cursor-pointer">
-                                    <td class="p-0"><a href="{{ $gbUrl }}" class="block w-full h-full px-4 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $gb->tanggal_dijadwalkan ? $gb->tanggal_dijadwalkan->format('d/m/Y') : '-' }}</a></td>
+                                    <td class="p-0 text-center"><a href="{{ $gbUrl }}" class="block w-full h-full px-4 py-3.5 text-center text-black text-xs font-medium whitespace-nowrap">{{ $gb->tanggal_dijadwalkan ? $gb->tanggal_dijadwalkan->format('d/m/Y') : '-' }}</a></td>
                                     <td class="p-0"><a href="{{ $gbUrl }}" class="block w-full h-full px-4 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ ucfirst($gb->kategori) }}</a></td>
                                     <td class="p-0"><a href="{{ $gbUrl }}" class="block w-full h-full px-4 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $gb->company?->name ?? $gb->client?->name ?? '-' }}</a></td>
                                     <td class="px-4 py-3.5 text-right whitespace-nowrap">
@@ -644,7 +643,7 @@
                                 $cbDoneAt = $cb->updated_at ?? $cb->tanggal_dijadwalkan ?? $cb->created_at;
                             @endphp
                             <tr class="table-row-clickable hover:bg-slate-100 active:bg-slate-200 transition-colors duration-150 cursor-pointer">
-                                <td class="p-0"><a href="{{ $cbUrl }}" class="block w-full h-full px-4 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $cbDoneAt ? \Carbon\Carbon::parse($cbDoneAt)->format('d/m/Y') : '-' }}</a></td>
+                                <td class="p-0 text-center"><a href="{{ $cbUrl }}" class="block w-full h-full px-4 py-3.5 text-center text-black text-xs font-medium whitespace-nowrap">{{ $cbDoneAt ? \Carbon\Carbon::parse($cbDoneAt)->format('d/m/Y') : '-' }}</a></td>
                                 <td class="p-0"><a href="{{ $cbUrl }}" class="block w-full h-full px-4 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $cbTarget }}</a></td>
                                 <td class="p-0"><a href="{{ $cbUrl }}" class="block w-full h-full px-4 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ ucfirst($cb->kategori) }}</a></td>
                                 <td class="p-0"><a href="{{ $cbUrl }}" class="block w-full h-full px-4 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $cb->dashboard_psychologist_label ?? ($cb->counselor?->name ?? '-') }}</a></td>

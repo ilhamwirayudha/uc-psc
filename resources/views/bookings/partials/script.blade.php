@@ -1,4 +1,4 @@
-﻿{{-- Alpine.js Booking Manager Script --}}
+{{-- Alpine.js Booking Manager Script --}}
 <script>
 function bookingManager() {
     return {
@@ -382,13 +382,6 @@ function bookingManager() {
         onPsikotesKategoriChange(newKategori) {
             this.editForm.service_kategori = newKategori;
             this.updateCounselingType();
-        },
-
-        confirmDeleteBooking() {
-            if (confirm('Apakah Anda yakin ingin menghapus data booking ini?')) {
-                const form = document.getElementById('delete-booking-form');
-                if (form) form.submit();
-            }
         },
 
         addParticipant() {

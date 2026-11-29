@@ -166,6 +166,8 @@ class AppServiceProvider extends ServiceProvider
                 'payment_proof_notes' => 'Catatan Bukti Bayar',
                 'is_overtime' => 'Status Overtime',
                 'overtime_payment_status' => 'Status Pembayaran Overtime',
+                'overtime_finance_invoice_number' => 'No. Invoice Finance OT',
+                'overtime_va_number' => 'Nomor VA OT',
                 'is_payment_forfeited' => 'Pembayaran Hangus',
                 'delivery_mode' => 'Metode Pengiriman',
                 'requires_outgoing_letter' => 'Wajib Surat Keluar',
@@ -178,6 +180,7 @@ class AppServiceProvider extends ServiceProvider
             $financialFields = [
                 'price', 'final_price', 'overtime_price', 'overtime_final_price',
                 'billing_scheme', 'payment_workflow_status', 'overtime_payment_status',
+                'overtime_finance_invoice_number', 'overtime_va_number',
                 'is_payment_forfeited', 'va_number', 'finance_invoice_number', 'payment_proof_notes',
             ];
             $hasFinancialChange = array_intersect($diff['changed_keys'], $financialFields) !== [];

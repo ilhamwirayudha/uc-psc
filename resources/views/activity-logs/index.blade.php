@@ -47,6 +47,8 @@
          dateTo: @js($filters['date_to']),
          sortCol: null,
          sortDir: 'asc',
+         page: 1,
+         perPage: 15,
          rows: @js($logs),
          highlightedId: null,
          highlightTimer: null,
@@ -55,9 +57,19 @@
          exportCsvBase: @js(route('activity-logs.export-csv')),
          exportPdfBase: @js(route('activity-logs.export-pdf')),
          init() {
+             ['search', 'category', 'actor', 'role', 'dateFrom', 'dateTo', 'sortCol', 'sortDir', 'perPage'].forEach((prop) => {
+                 this.$watch(prop, () => {
+                     this.page = 1;
+                     this.scrollTableTop();
+                 });
+             });
              const params = new URLSearchParams(window.location.search);
              const targetId = params.get('highlight');
              if (targetId && this.rows.some((r) => r.id === targetId)) {
+                 const matchIdx = this.filteredRows.findIndex((r) => r.id === targetId);
+                 if (matchIdx >= 0) {
+                     this.page = Math.floor(matchIdx / this.perPage) + 1;
+                 }
                  this.highlightedId = targetId;
                  params.delete('highlight');
                  const cleanQs = params.toString();
@@ -76,6 +88,11 @@
                          this.highlightedId = null;
                      }
                  }, 15000);
+             }
+         },
+         scrollTableTop() {
+             if (this.$refs.activityLogScroller) {
+                 this.$refs.activityLogScroller.scrollTop = 0;
              }
          },
          openDetail(row) {
@@ -114,6 +131,7 @@
              this.role = '';
              this.dateFrom = '';
              this.dateTo = '';
+             window.dispatchEvent(new CustomEvent('ucpsc-reset-date-range'));
          },
          toggleSort(col) {
              if (this.sortCol !== col) {
@@ -165,6 +183,46 @@
                  const vb = String(b[col] || '').toLowerCase();
                  return va.localeCompare(vb, 'id') * dir;
              });
+         },
+         get totalFiltered() {
+             return this.filteredRows.length;
+         },
+         get totalPages() {
+             return Math.max(1, Math.ceil(this.totalFiltered / this.perPage));
+         },
+         get safePage() {
+             return Math.min(Math.max(1, this.page), this.totalPages);
+         },
+         get pagedRows() {
+             const start = (this.safePage - 1) * this.perPage;
+             return this.filteredRows.slice(start, start + this.perPage);
+         },
+         get pageStartItem() {
+             return this.totalFiltered === 0 ? 0 : ((this.safePage - 1) * this.perPage) + 1;
+         },
+         get pageEndItem() {
+             return Math.min(this.safePage * this.perPage, this.totalFiltered);
+         },
+         get pageNumbers() {
+             const last = this.totalPages;
+             const cur = this.safePage;
+             if (last <= 7) {
+                 return Array.from({ length: last }, (_, i) => i + 1);
+             }
+             const pages = [1];
+             if (cur > 3) pages.push('...');
+             const start = Math.max(2, cur - 1);
+             const end = Math.min(last - 1, cur + 1);
+             for (let i = start; i <= end; i++) pages.push(i);
+             if (cur < last - 2) pages.push('...');
+             pages.push(last);
+             return pages;
+         },
+         goToPage(p) {
+             const target = Math.min(Math.max(1, Number(p) || 1), this.totalPages);
+             if (target === this.page) return;
+             this.page = target;
+             this.$nextTick(() => this.scrollTableTop());
          }
      }">
 
@@ -178,7 +236,7 @@
                 <input type="text"
                        x-model="search"
                        placeholder="Cari user, aktivitas, alasan, IP..."
-                       class="w-full h-[42px] pl-10 pr-8 glass-input rounded-lg text-sm font-medium text-black placeholder:text-slate-400 focus:ring-2 focus:ring-purple-deep focus:outline-none">
+                       class="w-full h-[42px] pl-10 pr-9 glass-input rounded-lg text-sm font-medium text-black placeholder:text-slate-400 text-ellipsis focus:ring-2 focus:ring-purple-deep focus:outline-none">
                 <button type="button" x-show="search.trim() !== ''" x-cloak @click="search = ''"
                         class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-red-500 transition cursor-pointer" title="Hapus pencarian">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
@@ -214,18 +272,13 @@
                 @endforeach
             </select>
 
-            <div class="inline-flex items-center gap-1.5">
-                <input type="date"
-                       x-model="dateFrom"
-                       aria-label="Dari Tanggal"
-                       title="Dari Tanggal"
-                       class="h-[42px] px-3 glass-input rounded-lg text-sm font-medium text-black focus:ring-2 focus:ring-purple-deep focus:outline-none">
-                <span class="text-sm font-medium text-slate-400">–</span>
-                <input type="date"
-                       x-model="dateTo"
-                       aria-label="Sampai Tanggal"
-                       title="Sampai Tanggal"
-                       class="h-[42px] px-3 glass-input rounded-lg text-sm font-medium text-black focus:ring-2 focus:ring-purple-deep focus:outline-none">
+            <div @date-range-changed="dateFrom = $event.detail.from; dateTo = $event.detail.to">
+                <x-ui.date-range-picker
+                    mode="alpine"
+                    :from-value="$filters['date_from']"
+                    :to-value="$filters['date_to']"
+                    placeholder="Semua Tanggal"
+                />
             </div>
 
             <button type="button"
@@ -255,19 +308,22 @@
 
     {{-- Tabel Log Aktivitas (1-Head: Ungu -> Putih, Pure Text Cells, 3-Mode Sort, Viewport-Locked) --}}
     <div class="bg-white rounded-2xl border border-[#EDE1FA] shadow-xs overflow-hidden flex flex-col lg:flex-1 lg:min-h-0">
-        <div class="overflow-auto custom-scrollbar flex-1 min-h-0">
+        <div x-ref="activityLogScroller" class="overflow-auto custom-scrollbar flex-1 min-h-0">
             <table class="w-full text-[13px] font-medium">
                 <thead class="sticky top-0 z-10 bg-white">
                     <tr class="bg-purple-deep/95 text-white select-none">
-                        <th class="px-4 py-3.5 text-left whitespace-nowrap font-semibold">No.</th>
-                        <th class="px-4 py-3.5 text-left whitespace-nowrap">
-                            <button type="button" @click="toggleSort('ts')"
-                                    :class="sortCol === 'ts' ? 'bg-white/20 text-white font-bold' : 'text-white/95 hover:bg-white/10 font-semibold'"
-                                    class="inline-flex items-center gap-1.5 px-2 py-1 -mx-2 rounded-md transition cursor-pointer">
-                                <span>Waktu</span>
-                                <span :class="sortCol === 'ts' ? 'text-white' : 'text-white/70'"
-                                      x-text="sortCol === 'ts' ? (sortDir === 'asc' ? '↑' : '↓') : '↕'"></span>
-                            </button>
+                        <th class="px-4 py-3.5 text-center whitespace-nowrap font-semibold">No.</th>
+                        <th class="px-4 py-3.5 text-center whitespace-nowrap">
+                            <span class="inline-flex items-center justify-center">
+                                <span class="w-4 shrink-0" aria-hidden="true"></span>
+                                <button type="button" @click="toggleSort('ts')"
+                                        :class="sortCol === 'ts' ? 'bg-white/20 text-white font-bold' : 'text-white/95 hover:bg-white/10 font-semibold'"
+                                        class="inline-flex items-center gap-1.5 px-2 py-1 rounded-md transition cursor-pointer">
+                                    <span>Waktu</span>
+                                    <span class="w-2.5 text-center" :class="sortCol === 'ts' ? 'text-white' : 'text-white/70'"
+                                          x-text="sortCol === 'ts' ? (sortDir === 'asc' ? '↑' : '↓') : '↕'"></span>
+                                </button>
+                            </span>
                         </th>
                         <th class="px-4 py-3.5 text-left whitespace-nowrap">
                             <button type="button" @click="toggleSort('actor_name')"
@@ -317,13 +373,13 @@
                             </td>
                         </tr>
                     </template>
-                    <template x-for="(row, idx) in filteredRows" :key="row.id">
+                    <template x-for="(row, idx) in pagedRows" :key="row.id">
                         <tr :id="'log-row-' + row.id"
                             :class="highlightedId === row.id ? 'ucpsc-log-row-highlight' : 'hover:bg-slate-100 active:bg-slate-200'"
                             class="table-row-clickable transition-colors duration-150 cursor-pointer"
                             @click="openDetail(row)">
-                            <td class="px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap" x-text="idx + 1"></td>
-                            <td class="px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap" x-text="row.time_table"></td>
+                            <td class="px-4 py-3.5 text-center text-black text-[13px] font-medium whitespace-nowrap" x-text="((safePage - 1) * perPage) + idx + 1"></td>
+                            <td class="px-4 py-3.5 text-center text-black text-[13px] font-medium whitespace-nowrap" x-text="row.time_table"></td>
                             <td class="px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap" x-text="row.actor_name"></td>
                             <td class="px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap" x-text="row.actor_role"></td>
                             <td class="px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap" x-text="row.category_label"></td>
@@ -334,6 +390,58 @@
                     </template>
                 </tbody>
             </table>
+        </div>
+
+        {{-- Footer Paginasi Seragam (Default 15 baris/halaman + dropdown pilihan jumlah baris) --}}
+        <div x-show="totalFiltered > 0"
+             class="shrink-0 px-5 py-3 border-t border-slate-100 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 select-none">
+            <div class="flex flex-wrap items-center gap-3">
+                <p class="text-xs font-medium text-slate-500">
+                    Menampilkan <span class="text-black font-medium" x-text="pageStartItem + '–' + pageEndItem"></span> dari <span class="text-black font-medium" x-text="totalFiltered"></span> aktivitas
+                </p>
+                <div class="flex items-center gap-1.5">
+                    <span class="text-xs font-medium text-slate-500">Tampilkan</span>
+                    <select x-model.number="perPage"
+                            aria-label="Jumlah baris per halaman"
+                            class="h-[34px] pl-2.5 rounded-lg border border-[#D9C2F0] bg-white text-xs font-medium text-black focus:outline-none focus:ring-2 focus:ring-purple-deep cursor-pointer shadow-xs">
+                        <option value="15">15</option>
+                        <option value="25">25</option>
+                        <option value="50">50</option>
+                        <option value="100">100</option>
+                    </select>
+                </div>
+            </div>
+            <nav x-show="totalPages > 1" x-cloak class="flex items-center gap-1 flex-wrap" aria-label="Navigasi Halaman">
+                <button type="button"
+                        @click="goToPage(safePage - 1)"
+                        :disabled="safePage <= 1"
+                        :class="safePage <= 1 ? 'bg-slate-50 border-slate-200 text-slate-300 cursor-not-allowed' : 'bg-white hover:bg-purple-50 border-[#D9C2F0] text-black hover:text-purple-deep shadow-xs cursor-pointer'"
+                        class="h-[34px] px-3 rounded-lg border text-xs font-semibold transition inline-flex items-center justify-center whitespace-nowrap">
+                    Sebelumnya
+                </button>
+                <template x-for="(pItem, pIdx) in pageNumbers" :key="pIdx + '-' + pItem">
+                    <span class="inline-flex">
+                        <template x-if="pItem === '...'">
+                            <span class="h-[34px] px-2 text-xs font-medium text-slate-400 inline-flex items-center justify-center">&hellip;</span>
+                        </template>
+                        <template x-if="pItem !== '...'">
+                            <button type="button"
+                                    @click="goToPage(pItem)"
+                                    :aria-current="pItem === safePage ? 'page' : null"
+                                    :class="pItem === safePage ? 'bg-purple-deep border-purple-deep text-white' : 'bg-white hover:bg-purple-50 border-[#D9C2F0] text-black hover:text-purple-deep'"
+                                    class="h-[34px] min-w-[34px] px-2.5 rounded-lg border text-xs font-semibold shadow-xs transition inline-flex items-center justify-center cursor-pointer"
+                                    x-text="pItem"></button>
+                        </template>
+                    </span>
+                </template>
+                <button type="button"
+                        @click="goToPage(safePage + 1)"
+                        :disabled="safePage >= totalPages"
+                        :class="safePage >= totalPages ? 'bg-slate-50 border-slate-200 text-slate-300 cursor-not-allowed' : 'bg-white hover:bg-purple-50 border-[#D9C2F0] text-black hover:text-purple-deep shadow-xs cursor-pointer'"
+                        class="h-[34px] px-3 rounded-lg border text-xs font-semibold transition inline-flex items-center justify-center whitespace-nowrap">
+                    Berikutnya
+                </button>
+            </nav>
         </div>
     </div>
 

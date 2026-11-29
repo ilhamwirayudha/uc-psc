@@ -33,11 +33,13 @@ class Client extends Model
         'counseling_type',
         'status',
         'notes',
+        'partner_biodata',
         'created_by',
     ];
 
     protected $casts = [
         'dob' => 'date',
+        'partner_biodata' => 'array',
     ];
 
     protected static function booted(): void
@@ -46,10 +48,6 @@ class Client extends Model
             if ($client->isForceDeleting()) {
                 $client->clientForms()->delete();
             }
-        });
-
-        static::updated(function (Client $client) {
-            $client->syncToClientForms();
         });
     }
 
@@ -502,7 +500,7 @@ class Client extends Model
                             $list[] = [
                                 'id' => (string) ($item['id'] ?? ('note_' . ($index + 1))),
                                 'date' => $carbonDate->format('Y-m-d H:i:s'),
-                                'date_display' => $carbonDate->format('d M Y, H:i') . ' WIB',
+                                'date_display' => $carbonDate->locale('id')->isoFormat('D MMMM Y, HH:mm'),
                                 'date_input' => $carbonDate->format('Y-m-d\TH:i'),
                                 'note' => $content,
                             ];
@@ -537,7 +535,7 @@ class Client extends Model
                     $list[] = [
                         'id' => 'note_' . ($i / 2 + 1),
                         'date' => $carbonDate->format('Y-m-d H:i:s'),
-                        'date_display' => $carbonDate->format('d M Y, H:i') . ' WIB',
+                        'date_display' => $carbonDate->locale('id')->isoFormat('D MMMM Y, HH:mm'),
                         'date_input' => $carbonDate->format('Y-m-d\TH:i'),
                         'note' => $textPart,
                     ];
@@ -555,7 +553,7 @@ class Client extends Model
             [
                 'id' => 'note_1',
                 'date' => $singleDate->format('Y-m-d H:i:s'),
-                'date_display' => $singleDate->format('d M Y, H:i') . ' WIB',
+                'date_display' => $singleDate->locale('id')->isoFormat('D MMMM Y, HH:mm'),
                 'date_input' => $singleDate->format('Y-m-d\TH:i'),
                 'note' => $raw,
             ]
@@ -706,192 +704,5 @@ class Client extends Model
         }
 
         return "Formulir {$formTitle}:\n• " . implode("\n• ", $items);
-    }
-
-    /**
-     * Synchronize updated client biodata to all associated client forms (dossier & spreadsheet answers).
-     */
-    public function syncToClientForms(): void
-    {
-        $this->loadMissing('clientForms');
-
-        $genderId = match(strtolower((string)$this->gender)) {
-            'l', 'male', 'laki-laki', 'pria' => 'Laki-Laki',
-            'p', 'female', 'perempuan', 'wanita' => 'Perempuan',
-            default => null,
-        };
-
-        $genderEn = match(strtolower((string)$this->gender)) {
-            'l', 'male', 'laki-laki', 'pria' => 'Male',
-            'p', 'female', 'perempuan', 'wanita' => 'Female',
-            default => null,
-        };
-
-        $dobFormatted = $this->dob ? $this->dob->format('Y-m-d') : null;
-        $dobLocaleId = $this->dob ? $this->dob->locale('id')->isoFormat('D MMMM Y') : null;
-        $dobLocaleEn = $this->dob ? $this->dob->locale('en')->isoFormat('D MMMM Y') : null;
-
-        foreach ($this->clientForms as $form) {
-            $isBioForm = ($form->form_type === 'biography_en');
-            $answers = $form->answers ?? [];
-            if (!is_array($answers)) {
-                $answers = [];
-            }
-
-            // 1. Nama Lengkap
-            if (!empty($this->name)) {
-                if (array_key_exists('nama_lengkap', $answers) || !isset($answers['full_name'])) {
-                    $answers['nama_lengkap'] = $this->name;
-                }
-                if (array_key_exists('full_name', $answers)) {
-                    $answers['full_name'] = $this->name;
-                }
-                if (array_key_exists('nama', $answers)) {
-                    $answers['nama'] = $this->name;
-                }
-
-                $partnerName = trim((string) ($answers['nama_pasangan'] ?? ''));
-                if (in_array($form->form_type, ['pra_nikah', 'pernikahan']) && $partnerName !== '') {
-                    $form->client_name = $this->name . ' & ' . $partnerName;
-                } else {
-                    $form->client_name = $this->name;
-                }
-            }
-
-            // 2. Tanggal Lahir & Tempat Lahir
-            if ($dobFormatted !== null) {
-                if (array_key_exists('tanggal_lahir', $answers) || !isset($answers['date_of_birth'])) {
-                    $answers['tanggal_lahir'] = $dobFormatted;
-                }
-                if (array_key_exists('date_of_birth', $answers)) {
-                    $answers['date_of_birth'] = $dobFormatted;
-                }
-                if (array_key_exists('dob', $answers)) {
-                    $answers['dob'] = $dobFormatted;
-                }
-            }
-
-            if (!empty($this->birth_place)) {
-                if (array_key_exists('tempat_lahir', $answers) || !isset($answers['place_of_birth'])) {
-                    $answers['tempat_lahir'] = $this->birth_place;
-                }
-                if (array_key_exists('place_of_birth', $answers)) {
-                    $answers['place_of_birth'] = $this->birth_place;
-                }
-                if (array_key_exists('birth_place', $answers)) {
-                    $answers['birth_place'] = $this->birth_place;
-                }
-            }
-
-            // Kombinasi tempat_tanggal_lahir / birth_place_date
-            if (!empty($this->birth_place) && $dobLocaleId !== null) {
-                $combinedId = "{$this->birth_place}, {$dobLocaleId}";
-                $combinedEn = "{$this->birth_place}, {$dobLocaleEn}";
-                if (array_key_exists('tempat_tanggal_lahir', $answers)) {
-                    $answers['tempat_tanggal_lahir'] = $combinedId;
-                }
-                if (array_key_exists('birth_place_date', $answers)) {
-                    $answers['birth_place_date'] = $isBioForm ? $combinedEn : $combinedId;
-                }
-            }
-
-            // 3. Jenis Kelamin
-            if ($genderId !== null) {
-                if (array_key_exists('jenis_kelamin', $answers) || !isset($answers['gender'])) {
-                    $answers['jenis_kelamin'] = $genderId;
-                }
-            }
-            if ($genderEn !== null && (array_key_exists('gender', $answers) || $form->form_type === 'biography_en')) {
-                $answers['gender'] = ($form->form_type === 'biography_en') ? $genderEn : $genderId;
-            }
-
-            // 4. No. Telepon / WhatsApp
-            if (!empty($this->phone)) {
-                $answers['phone'] = $this->phone;
-                if (array_key_exists('no_telepon', $answers)) $answers['no_telepon'] = $this->phone;
-                if (array_key_exists('no_hp', $answers)) $answers['no_hp'] = $this->phone;
-                if (array_key_exists('nomor_whatsapp', $answers)) $answers['nomor_whatsapp'] = $this->phone;
-                if (array_key_exists('telephone_number', $answers)) $answers['telephone_number'] = $this->phone;
-                $form->client_phone = $this->phone;
-            }
-
-            // 5. Alamat Email
-            if (!empty($this->email)) {
-                $answers['email'] = $this->email;
-            }
-
-            // 6. Alamat Lengkap
-            if ($this->address !== null) {
-                if (array_key_exists('alamat', $answers) || (!isset($answers['address']) && !in_array($form->form_type, ['industri', 'non_industri', 'biography_en'], true))) {
-                    $answers['alamat'] = $this->address;
-                }
-                if (array_key_exists('address', $answers)) {
-                    $answers['address'] = $this->address;
-                }
-                if (array_key_exists('alamat_sekarang', $answers) || in_array($form->form_type, ['industri', 'non_industri'], true)) {
-                    $answers['alamat_sekarang'] = $this->address;
-                }
-                if (array_key_exists('current_address', $answers) || $form->form_type === 'biography_en') {
-                    $answers['current_address'] = $this->address;
-                }
-            }
-
-            // 7. Agama
-            if (!empty($this->religion)) {
-                $relForForm = self::normalizeReligionForLocale($this->religion, $isBioForm);
-                if (array_key_exists('agama', $answers) || (!$isBioForm && !isset($answers['religion']))) {
-                    $answers['agama'] = self::normalizeReligionForLocale($this->religion, false);
-                }
-                if (array_key_exists('religion', $answers) || $isBioForm) {
-                    $answers['religion'] = $relForForm;
-                }
-            }
-
-            // 8. Pendidikan Terakhir
-            if (!empty($this->education)) {
-                $eduForForm = self::normalizeEducationForLocale($this->education, $isBioForm);
-                if (array_key_exists('pendidikan_terakhir', $answers) || (!isset($answers['education']) && !$isBioForm)) {
-                    $answers['pendidikan_terakhir'] = self::normalizeEducationForLocale($this->education, false);
-                }
-                if (array_key_exists('education', $answers)) {
-                    $answers['education'] = $eduForForm;
-                }
-                if (array_key_exists('pendidikan', $answers)) {
-                    $answers['pendidikan'] = self::normalizeEducationForLocale($this->education, false);
-                }
-                if (array_key_exists('last_education', $answers) || $isBioForm) {
-                    $answers['last_education'] = self::normalizeEducationForLocale($this->education, true);
-                }
-            }
-
-            // 9. Pekerjaan
-            if ($this->occupation !== null) {
-                if (array_key_exists('pekerjaan', $answers) || (!$isBioForm && !isset($answers['occupation']))) {
-                    $answers['pekerjaan'] = $this->occupation;
-                }
-                if (array_key_exists('occupation', $answers)) {
-                    $answers['occupation'] = $this->occupation;
-                }
-            }
-
-            // 10. Perusahaan / Instansi
-            if ($this->company_name !== null) {
-                if (array_key_exists('nama_perusahaan', $answers)) {
-                    $answers['nama_perusahaan'] = $this->company_name;
-                }
-                if (array_key_exists('company_name', $answers)) {
-                    $answers['company_name'] = $this->company_name;
-                }
-                if (array_key_exists('perusahaan', $answers)) {
-                    $answers['perusahaan'] = $this->company_name;
-                }
-                if (array_key_exists('instansi', $answers)) {
-                    $answers['instansi'] = $this->company_name;
-                }
-            }
-
-            $form->answers = $answers;
-            $form->save();
-        }
     }
 }

@@ -198,7 +198,7 @@ class PsychotestWorkflowService
                     return [false, 'Tahap Cetak wajib diselesaikan terlebih dahulu sebelum Kirim pada pengiriman Hardcopy.'];
                 }
                 if (!$booking->allowsDeliveryBeforePayment() && !$booking->isPaid()) {
-                    return [false, 'Skema penagihan Reguler (v) mewajibkan pembayaran lunas sebelum laporan dikirim.'];
+                    return [false, 'Pengiriman Hardcopy pada skema Reguler (v) mewajibkan pembayaran lunas sebelum laporan dikirim.'];
                 }
                 if (in_array($booking->delivery_mode, ['hardcopy', 'both'], true)) {
                     $resiDate = $extraData['resi_date'] ?? $candidate->resi_date;

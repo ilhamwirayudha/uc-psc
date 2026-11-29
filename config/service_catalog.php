@@ -66,7 +66,7 @@ return [
             ],
         ],
         'methods' => [
-            'offline' => 'Offline (Tatap Muka di UC PSC)',
+            'offline' => 'Offline (di UC PSC)',
             'online' => 'Online (Video Call)',
         ],
     ],

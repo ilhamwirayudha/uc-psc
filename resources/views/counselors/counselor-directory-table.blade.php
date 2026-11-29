@@ -297,7 +297,7 @@
         const file = e.target.files[0];
         if (file) {
             if (file.size > 2 * 1024 * 1024) {
-                alert('Ukuran file maksimal 2 MB.');
+                window.showToast?.('Ukuran file maksimal 2 MB.', 'error');
                 e.target.value = '';
                 return;
             }
@@ -410,7 +410,7 @@
         const file = e.target.files[0];
         if (file) {
             if (file.size > 2 * 1024 * 1024) {
-                alert('Ukuran file maksimal 2 MB.');
+                window.showToast?.('Ukuran file maksimal 2 MB.', 'error');
                 e.target.value = '';
                 return;
             }
@@ -438,6 +438,14 @@
         this.fetchResults();
     },
 
+    resetFilters() {
+        this.search = '';
+        this.status = '';
+        this.sort = '';
+        this.direction = 'desc';
+        this.fetchResults();
+    },
+
     async fetchResults() {
         this.loading = true;
         try {
@@ -445,7 +453,7 @@
             if (this.search && this.search.trim() !== '') params.set('search', this.search.trim());
             if (this.status && this.status !== '') params.set('status', this.status);
             if (this.sort) params.set('sort', this.sort);
-            if (this.direction) params.set('direction', this.direction);
+            if (this.sort && this.direction) params.set('direction', this.direction);
 
             const queryString = params.toString();
             const url = '{{ route('counselors.index') }}' + (queryString ? '?' + queryString : '');
@@ -487,7 +495,7 @@
                     @input="onSearch()"
                     @keydown.enter.prevent="fetchResults()"
                     placeholder="Cari nama, spesialisasi, SIPP, STR..."
-                    class="w-full h-[42px] pl-10 pr-8 rounded-lg glass-input text-sm font-medium text-black placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-purple-deep">
+                    class="w-full h-[42px] pl-10 pr-9 rounded-lg glass-input text-sm font-medium text-black placeholder:text-slate-400 text-ellipsis focus:outline-none focus:ring-2 focus:ring-purple-deep">
 
                 {{-- Clear button saat ada teks --}}
                 <button type="button"
@@ -514,6 +522,14 @@
                 <option value="active">Aktif</option>
                 <option value="inactive">Nonaktif</option>
             </select>
+
+            <button type="button"
+                x-show="search.trim() !== '' || status !== '' || sort !== ''"
+                x-cloak
+                @click="resetFilters()"
+                class="h-[42px] px-4 rounded-lg bg-white hover:bg-purple-50 border border-[#D9C2F0] text-purple-deep text-sm font-semibold shadow-xs transition inline-flex items-center justify-center whitespace-nowrap cursor-pointer">
+                Reset
+            </button>
         </form>
 
         {{-- Tombol Tambah Konselor (Membuka Modal Pop-up - Admin Only) --}}
@@ -527,41 +543,8 @@
         @endif
     </div>
 
-    {{-- Dynamic Content Area (Filter Indicator + Table + Pagination) --}}
+    {{-- Dynamic Content Area (Table + Pagination) --}}
     <div id="counselor-data-container" :class="{ 'opacity-70 pointer-events-none transition-opacity duration-150': loading }">
-        {{-- Active Filter / Sort Indicators --}}
-        @if(request('sort') || request('search') || request('status'))
-        <div class="flex flex-wrap items-center gap-2 mb-4 text-xs text-[#6B5B85] glass-card-subtle px-4 py-2.5 rounded-lg">
-            <span class="font-semibold text-[#5B4A73] flex items-center gap-1">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
-                Filter/Urutan:
-            </span>
-            @if(request('search'))
-                <span class="bg-gray-100 text-[#5B4A73] px-2.5 py-1 rounded-lg font-medium">Cari: "{{ request('search') }}"</span>
-            @endif
-            @if(request('status'))
-                <span class="bg-gray-100 text-[#5B4A73] px-2.5 py-1 rounded-lg font-medium">
-                    Status: {{ request('status') === 'active' ? 'Aktif' : 'Nonaktif' }}
-                </span>
-            @endif
-            @if(request('sort') === 'id')
-                <span class="bg-gray-100 text-[#5B4A73] px-2.5 py-1 rounded-lg font-medium">Urut ID: {{ $direction === 'asc' ? 'Terkecil (1 → 9)' : 'Terbesar (9 → 1)' }}</span>
-            @elseif(request('sort') === 'name')
-                <span class="bg-gray-100 text-[#5B4A73] px-2.5 py-1 rounded-lg font-medium">Urut Nama: {{ $direction === 'asc' ? 'A → Z' : 'Z → A' }}</span>
-            @elseif(request('sort') === 'specialization')
-                <span class="bg-gray-100 text-[#5B4A73] px-2.5 py-1 rounded-lg font-medium">Urut Spesialisasi: {{ $direction === 'asc' ? 'A → Z' : 'Z → A' }}</span>
-            @elseif(request('sort') === 'status')
-                <span class="bg-gray-100 text-[#5B4A73] px-2.5 py-1 rounded-lg font-medium">Urut Status: {{ $direction === 'asc' ? 'A → Z' : 'Z → A' }}</span>
-            @elseif(request('sort') === 'created_at')
-                <span class="bg-gray-100 text-[#5B4A73] px-2.5 py-1 rounded-lg font-medium">Urut Waktu: {{ $direction === 'asc' ? 'Paling Awal (Terlama)' : 'Paling Baru (Terkini)' }}</span>
-            @endif
-            <a href="{{ route('counselors.index') }}" class="text-[#6B5B85] hover:text-red-500 hover:underline font-semibold ml-auto flex items-center gap-1 transition">
-                <span>Reset Filter & Urutan</span>
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-            </a>
-        </div>
-        @endif
-
         {{-- Helper fungsi 3-state sort: unselected -> asc -> desc -> unselected (default) --}}
         @php
             $getNextCounselorSortUrl = function($column) use ($sort, $direction) {
@@ -575,12 +558,12 @@
             };
         @endphp
         {{-- Table Card --}}
-        <div class="glass-card rounded-xl overflow-hidden">
-            <div class="overflow-x-auto">
+        <div class="glass-card rounded-2xl overflow-hidden">
+            <div class="overflow-x-auto custom-scrollbar">
                 <table class="w-full text-[13px] font-medium">
                     <thead>
                         <tr class="bg-purple-deep/95 text-white font-semibold select-none border-b border-purple-900/30">
-                            {{-- No. Column with Numeric Sort --}}
+                            {{-- 1. No. --}}
                             <th class="text-center align-middle px-3 py-3.5 font-semibold w-16">
                                 <div class="flex items-center justify-center">
                                     <a href="{{ $getNextCounselorSortUrl('id') }}"
@@ -601,11 +584,11 @@
                                     </a>
                                 </div>
                             </th>
-                            
-                            {{-- Nama Konselor Column with Alphabetical Sort --}}
+
+                            {{-- 2. Nama Psikolog --}}
                             <th class="text-left align-middle px-6 py-3.5 font-semibold">
                                 <a href="{{ $getNextCounselorSortUrl('name') }}"
-                                    class="inline-flex items-center gap-1.5 hover:text-white group transition cursor-pointer"
+                                    class="inline-flex items-center gap-1.5 hover:text-white group transition cursor-pointer whitespace-nowrap"
                                     title="Urutkan alfabetis A-Z / Z-A">
                                     <span class="text-white font-semibold">Nama Psikolog</span>
                                     <span class="inline-flex items-center justify-center w-5 h-5 rounded-md transition {{ $sort === 'name' ? 'bg-white/20 text-white' : 'text-purple-200 group-hover:text-white group-hover:bg-white/10' }}">
@@ -622,15 +605,50 @@
                                 </a>
                             </th>
 
-                            {{-- Kontak (Telepon & Email) --}}
-                            <th class="text-left align-middle px-5 py-3.5 font-semibold text-white">
-                                Kontak
+                            {{-- 3. No. Telepon --}}
+                            <th class="text-left align-middle px-5 py-3.5 font-semibold">
+                                <a href="{{ $getNextCounselorSortUrl('phone') }}"
+                                    class="inline-flex items-center gap-1.5 hover:text-white group transition cursor-pointer whitespace-nowrap"
+                                    title="Urutkan berdasarkan nomor telepon">
+                                    <span class="text-white font-semibold">No. Telepon</span>
+                                    <span class="inline-flex items-center justify-center w-5 h-5 rounded-md transition {{ $sort === 'phone' ? 'bg-white/20 text-white' : 'text-purple-200 group-hover:text-white group-hover:bg-white/10' }}">
+                                        @if($sort === 'phone')
+                                            @if($direction === 'asc')
+                                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+                                            @else
+                                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M19 12l-7 7-7-7"/></svg>
+                                            @endif
+                                        @else
+                                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M7 15l5 5 5-5M7 9l5-5 5 5"/></svg>
+                                        @endif
+                                    </span>
+                                </a>
                             </th>
 
-                            {{-- Spesialisasi --}}
+                            {{-- 4. Email --}}
+                            <th class="text-left align-middle px-5 py-3.5 font-semibold">
+                                <a href="{{ $getNextCounselorSortUrl('email') }}"
+                                    class="inline-flex items-center gap-1.5 hover:text-white group transition cursor-pointer whitespace-nowrap"
+                                    title="Urutkan berdasarkan email">
+                                    <span class="text-white font-semibold">Email</span>
+                                    <span class="inline-flex items-center justify-center w-5 h-5 rounded-md transition {{ $sort === 'email' ? 'bg-white/20 text-white' : 'text-purple-200 group-hover:text-white group-hover:bg-white/10' }}">
+                                        @if($sort === 'email')
+                                            @if($direction === 'asc')
+                                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+                                            @else
+                                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M19 12l-7 7-7-7"/></svg>
+                                            @endif
+                                        @else
+                                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M7 15l5 5 5-5M7 9l5-5 5 5"/></svg>
+                                        @endif
+                                    </span>
+                                </a>
+                            </th>
+
+                            {{-- 5. Spesialisasi --}}
                             <th class="text-left align-middle px-5 py-3.5 font-semibold">
                                 <a href="{{ $getNextCounselorSortUrl('specialization') }}"
-                                    class="inline-flex items-center gap-1.5 hover:text-white group transition cursor-pointer"
+                                    class="inline-flex items-center gap-1.5 hover:text-white group transition cursor-pointer whitespace-nowrap"
                                     title="Urutkan berdasarkan spesialisasi">
                                     <span class="text-white font-semibold">Spesialisasi</span>
                                     <span class="inline-flex items-center justify-center w-5 h-5 rounded-md transition {{ $sort === 'specialization' ? 'bg-white/20 text-white' : 'text-purple-200 group-hover:text-white group-hover:bg-white/10' }}">
@@ -647,230 +665,64 @@
                                 </a>
                             </th>
 
-                            {{-- Status Konselor Column Sort --}}
-                            <th class="text-center align-middle px-4 py-3.5 font-semibold">
-                                <div class="flex items-center justify-center">
-                                    <a href="{{ $getNextCounselorSortUrl('status') }}"
-                                        class="inline-flex items-center justify-center gap-1.5 hover:text-white group transition cursor-pointer whitespace-nowrap"
-                                        title="Urutkan status psikolog">
-                                        <span class="w-5 shrink-0" aria-hidden="true"></span>
-                                        <span class="text-white font-semibold">Status</span>
-                                        <span class="inline-flex items-center justify-center w-5 h-5 rounded-md shrink-0 transition {{ $sort === 'status' ? 'bg-white/20 text-white' : 'text-purple-200 group-hover:text-white group-hover:bg-white/10' }}">
-                                            @if($sort === 'status')
-                                                @if($direction === 'asc')
-                                                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
-                                                @else
-                                                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M19 12l-7 7-7-7"/></svg>
-                                                @endif
+                            {{-- 6. Status --}}
+                            <th class="text-left align-middle px-5 py-3.5 font-semibold">
+                                <a href="{{ $getNextCounselorSortUrl('status') }}"
+                                    class="inline-flex items-center gap-1.5 hover:text-white group transition cursor-pointer whitespace-nowrap"
+                                    title="Urutkan status psikolog">
+                                    <span class="text-white font-semibold">Status</span>
+                                    <span class="inline-flex items-center justify-center w-5 h-5 rounded-md shrink-0 transition {{ $sort === 'status' ? 'bg-white/20 text-white' : 'text-purple-200 group-hover:text-white group-hover:bg-white/10' }}">
+                                        @if($sort === 'status')
+                                            @if($direction === 'asc')
+                                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
                                             @else
-                                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M7 15l5 5 5-5M7 9l5-5 5 5"/></svg>
+                                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M19 12l-7 7-7-7"/></svg>
                                             @endif
-                                        </span>
-                                    </a>
-                                </div>
-                            </th>
-
-                            {{-- Tanggal & Waktu Terdaftar Column Sort --}}
-                            <th class="text-center align-middle px-4 py-3.5 font-semibold">
-                                <div class="flex items-center justify-center">
-                                    <a href="{{ $getNextCounselorSortUrl('created_at') }}"
-                                        class="inline-flex items-center justify-center gap-1.5 hover:text-white group transition cursor-pointer whitespace-nowrap"
-                                        title="Urutkan tanggal terdaftar">
-                                        <span class="w-5 shrink-0" aria-hidden="true"></span>
-                                        <span class="text-white font-semibold">Tanggal</span>
-                                        <span class="inline-flex items-center justify-center w-5 h-5 rounded-md shrink-0 transition {{ $sort === 'created_at' ? 'bg-white/20 text-white' : 'text-purple-200 group-hover:text-white group-hover:bg-white/10' }}">
-                                            @if($sort === 'created_at')
-                                                @if($direction === 'asc')
-                                                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
-                                                @else
-                                                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M19 12l-7 7-7-7"/></svg>
-                                                @endif
-                                            @else
-                                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M7 15l5 5 5-5M7 9l5-5 5 5"/></svg>
-                                            @endif
-                                        </span>
-                                    </a>
-                                </div>
-                            </th>
-                            <th class="text-center align-middle px-4 py-3.5 font-semibold">
-                                <span class="text-white font-semibold whitespace-nowrap">Waktu</span>
+                                        @else
+                                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M7 15l5 5 5-5M7 9l5-5 5 5"/></svg>
+                                        @endif
+                                    </span>
+                                </a>
                             </th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-[#F3EAFB]">
+                    <tbody class="divide-y divide-[#F3EAFB] bg-white">
                         @forelse($counselors as $counselor)
-                        <tr class="transition-colors duration-150"
-                            x-data="{
-                                counselorData: {
-                                    id: {{ $counselor->id }},
-                                    name: @js($counselor->name),
-                                    phone: @js($counselor->phone),
-                                    email: @js($counselor->email),
-                                    country: @js($counselor->country ?: 'Indonesia'),
-                                    province: @js($counselor->province),
-                                    city: @js($counselor->city),
-                                    address: @js($counselor->address),
-                                    full_address: @js($counselor->full_address),
-                                    specialization: @js($counselor->specialization),
-                                    sipp_number: @js($counselor->sipp_number),
-                                    str_number: @js($counselor->str_number),
-                                    status: @js($counselor->status),
-                                    notes: @js($counselor->notes),
-                                    photo_url: @js($counselor->photo_url)
-                                },
-                                open: false,
-                                updating: false,
-                                async updateStatus(newStatus) {
-                                    if (this.counselorData.status === newStatus || this.updating) return;
-                                    this.updating = true;
-                                    try {
-                                        const res = await fetch('{{ route('counselors.update', $counselor) }}', {
-                                             method: 'POST',
-                                             headers: {
-                                                 'Content-Type': 'application/json',
-                                                 'X-CSRF-TOKEN': '{{ csrf_token() }}',
-                                                 'X-Requested-With': 'XMLHttpRequest',
-                                                 'Accept': 'application/json'
-                                             },
-                                             body: JSON.stringify({
-                                                 _method: 'PUT',
-                                                 status: newStatus
-                                             })
-                                        });
-                                        if (res.ok) {
-                                             this.counselorData.status = newStatus;
-                                             if (editingCounselor && editingCounselor.id === this.counselorData.id) {
-                                                 editingCounselor.status = newStatus;
-                                                 originalCounselor.status = newStatus;
-                                             }
-                                        } else {
-                                             alert('Gagal memperbarui status psikolog.');
-                                        }
-                                    } catch (e) {
-                                        console.error(e);
-                                        alert('Terjadi kesalahan koneksi.');
-                                    } finally {
-                                        this.updating = false;
-                                    }
-                                }
-                            }">
-                            {{-- No. --}}
-                            <td class="text-center align-middle px-3 py-3.5 text-black font-medium">
-                                {{ $loop->iteration }}
+                        @php $counselorUrl = route('counselors.show', $counselor); @endphp
+                        <tr class="table-row-clickable hover:bg-slate-100 active:bg-slate-200 transition-colors duration-150 cursor-pointer">
+                            {{-- 1. No. --}}
+                            <td class="p-0 text-center align-middle whitespace-nowrap">
+                                <a href="{{ $counselorUrl }}" class="block w-full h-full px-3 py-3.5 text-black text-[13px] font-medium whitespace-nowrap">{{ $loop->iteration }}</a>
                             </td>
 
-                            {{-- Nama Konselor Profile (Lingkaran Sempurna dengan Foto / Inisial) --}}
-                            <td class="text-left align-middle px-6 py-3.5">
-                                <div class="flex items-center gap-3">
-                                    @if($counselor->photo_url)
-                                    <img src="{{ $counselor->photo_url }}" alt="{{ $counselor->name }}" class="w-9 h-9 rounded-full object-cover shadow-xs border border-[#EDE1FA] flex-shrink-0">
-                                    @else
-                                    <div class="w-9 h-9 rounded-full grad-purple text-white flex items-center justify-center font-bold text-sm shadow-xs flex-shrink-0">
-                                        {{ strtoupper(substr($counselor->name, 0, 1)) }}
-                                    </div>
-                                    @endif
-                                    <div class="min-w-0">
-                                        <button type="button"
-                                            @click="openEditModal(counselorData)"
-                                            class="font-medium text-black hover-orange hover:text-orange transition truncate block text-left cursor-pointer">
-                                            {{ $counselor->name }}
-                                        </button>
-                                    </div>
-                                </div>
+                            {{-- 2. Nama Psikolog (Pure Text) --}}
+                            <td class="p-0 text-left align-middle">
+                                <a href="{{ $counselorUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-[13px] font-medium whitespace-nowrap">{{ $counselor->name }}</a>
                             </td>
 
-                            {{-- Kontak --}}
-                            <td class="text-left align-middle px-5 py-3.5 text-[13px] text-black font-medium">
-                                <div class="space-y-1">
-                                    <p class="font-medium text-black flex items-center gap-2">
-                                        <svg class="text-gray-400 shrink-0" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
-                                        <span class="{{ $counselor->phone ? 'text-black font-medium' : 'text-gray-400 font-medium' }}">{{ $counselor->phone ?: '-' }}</span>
-                                    </p>
-                                    <p class="text-black font-medium truncate flex items-center gap-2 text-sm">
-                                        <svg class="text-gray-400 shrink-0" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
-                                        <span class="{{ $counselor->email ? 'text-black font-medium' : 'text-gray-400 font-medium' }}">{{ $counselor->email ?: '-' }}</span>
-                                    </p>
-                                </div>
+                            {{-- 3. No. Telepon (Pure Text) --}}
+                            <td class="p-0 text-left align-middle whitespace-nowrap">
+                                <a href="{{ $counselorUrl }}" class="block w-full h-full px-5 py-3.5 text-[13px] font-medium whitespace-nowrap {{ $counselor->phone ? 'text-black' : 'text-slate-400' }}">{{ $counselor->phone ?: '-' }}</a>
                             </td>
 
-                            {{-- Spesialisasi --}}
-                            <td class="text-left align-middle px-5 py-3.5 text-[13px] font-medium">
-                                <span class="{{ $counselor->specialization ? 'text-black font-medium' : 'text-gray-400 font-medium' }}">{{ $counselor->specialization ?: '-' }}</span>
+                            {{-- 4. Email (Pure Text) --}}
+                            <td class="p-0 text-left align-middle whitespace-nowrap">
+                                <a href="{{ $counselorUrl }}" class="block w-full h-full px-5 py-3.5 text-[13px] font-medium whitespace-nowrap {{ $counselor->email ? 'text-black' : 'text-slate-400' }}">{{ $counselor->email ?: '-' }}</a>
                             </td>
 
-                            {{-- Status Konselor (Custom Dropdown Pilihan Hijau & Merah) --}}
-                            <td class="text-center align-middle px-4 py-3.5 whitespace-nowrap">
-                                <div class="relative inline-block text-left" @click.outside="open = false">
-                                    {{-- Status Trigger Button --}}
-                                    <button type="button"
-                                        @click="open = !open"
-                                        :disabled="updating"
-                                        class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-medium transition border border-[#D9C2F0] bg-white hover:bg-purple-50 text-black focus:outline-none cursor-pointer shadow-2xs select-none">
-                                        <span class="w-1.5 h-1.5 rounded-full shrink-0"
-                                            :class="counselorData.status === 'active' ? 'bg-emerald-500' : 'bg-red-500'"></span>
-                                        <span x-text="counselorData.status === 'active' ? 'Aktif' : 'Nonaktif'"></span>
-                                        
-                                        <template x-if="!updating">
-                                            <svg class="transition-transform duration-200 shrink-0" :class="open ? 'rotate-180' : ''" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"/></svg>
-                                        </template>
-                                        <template x-if="updating">
-                                            <svg class="animate-spin text-purple-deep shrink-0" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>
-                                        </template>
-                                    </button>
-
-                                    {{-- Custom Redesigned Dropdown Menu --}}
-                                    <div x-show="open" 
-                                        x-cloak
-                                        x-transition:enter="transition ease-out duration-100"
-                                        x-transition:enter-start="transform opacity-0 scale-95 -translate-y-1"
-                                        x-transition:enter-end="transform opacity-100 scale-100 translate-y-0"
-                                        x-transition:leave="transition ease-in duration-75"
-                                        x-transition:leave-start="transform opacity-100 scale-100 translate-y-0"
-                                        x-transition:leave-end="transform opacity-0 scale-95 -translate-y-1"
-                                        class="absolute left-1/2 -translate-x-1/2 mt-1.5 w-34 bg-white rounded-xl shadow-lg border border-[#EDE1FA] p-1.5 z-40 space-y-1">
-                                        
-                                        {{-- Option 1: Aktif --}}
-                                        <button type="button"
-                                            @click="updateStatus('active'); open = false"
-                                            class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer"
-                                            :class="counselorData.status === 'active' 
-                                                ? 'bg-slate-100 text-black' 
-                                                : 'text-black hover:bg-slate-50'">
-                                            <span class="flex items-center gap-2">
-                                                <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
-                                                <span>Aktif</span>
-                                            </span>
-                                            <svg x-show="counselorData.status === 'active'" class="text-purple-deep" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>
-                                        </button>
-
-                                        {{-- Option 2: Nonaktif --}}
-                                        <button type="button"
-                                            @click="updateStatus('inactive'); open = false"
-                                            class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer"
-                                            :class="counselorData.status === 'inactive' 
-                                                ? 'bg-slate-100 text-black' 
-                                                : 'text-black hover:bg-slate-50'">
-                                            <span class="flex items-center gap-2">
-                                                <span class="w-2 h-2 rounded-full bg-red-500"></span>
-                                                <span>Nonaktif</span>
-                                            </span>
-                                            <svg x-show="counselorData.status === 'inactive'" class="text-purple-deep" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>
-                                        </button>
-                                    </div>
-                                </div>
+                            {{-- 5. Spesialisasi (Pure Text) --}}
+                            <td class="p-0 text-left align-middle">
+                                <a href="{{ $counselorUrl }}" class="block w-full h-full px-5 py-3.5 text-[13px] font-medium whitespace-nowrap {{ $counselor->specialization ? 'text-black' : 'text-slate-400' }}">{{ $counselor->specialization ?: '-' }}</a>
                             </td>
 
-                            {{-- Tanggal & Waktu Terdaftar --}}
-                            <td class="text-center align-middle px-4 py-3.5 text-black whitespace-nowrap text-[13px] font-medium">
-                                {{ $counselor->created_at ? $counselor->created_at->format('d/m/Y') : '-' }}
-                            </td>
-                            <td class="text-center align-middle px-4 py-3.5 text-black whitespace-nowrap text-[13px] font-medium">
-                                {{ $counselor->created_at ? $counselor->created_at->format('H:i') : '-' }}
+                            {{-- 6. Status (Pure Text) --}}
+                            <td class="p-0 text-left align-middle whitespace-nowrap">
+                                <a href="{{ $counselorUrl }}" class="block w-full h-full px-5 py-3.5 text-black text-[13px] font-medium whitespace-nowrap">{{ $counselor->status === 'active' ? 'Aktif' : 'Nonaktif' }}</a>
                             </td>
                         </tr>
                         @empty
                         <tr>
-                            <td colspan="7" class="px-6 py-12 text-center text-black font-medium">
+                            <td colspan="6" class="px-6 py-12 text-center text-slate-400 text-[13px] font-medium bg-white">
                                 <svg class="mx-auto mb-3 text-[#D9C2F0]" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
                                 Belum ada data psikolog.
                             </td>
@@ -945,7 +797,7 @@
 
                             <div class="flex-1 text-center sm:text-left space-y-1.5">
                                 <label class="block text-xs font-medium text-slate-500">Foto Profil Psikolog</label>
-                                <p class="text-xs text-slate-500">Format JPG, PNG, atau WebP. Ukuran maksimal 2 MB.</p>
+                                <p class="text-xs text-slate-500">Format JPG, JPEG, PNG, atau WEBP. Ukuran maksimal 5 MB.</p>
                                 
                                 <div class="pt-1">
                                     <input type="file" id="create_photo_input" name="photo" accept="image/*" class="hidden" @change="handlePhotoSelect($event)">
@@ -1417,7 +1269,7 @@
 
                             <div class="flex-1 text-center sm:text-left space-y-1.5">
                                 <label class="block text-xs font-medium text-slate-500">Foto Profil Psikolog</label>
-                                <p class="text-xs text-slate-500">Format JPG, PNG, atau WebP. Ukuran maksimal 2 MB.</p>
+                                <p class="text-xs text-slate-500">Format JPG, JPEG, PNG, atau WEBP. Ukuran maksimal 5 MB.</p>
                                 
                                 <div class="pt-1">
                                     <input type="file" id="edit_photo_input" name="photo" accept="image/*" class="hidden" @change="handleEditPhotoSelect($event)">

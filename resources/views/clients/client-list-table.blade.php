@@ -3,13 +3,14 @@
 @section('title', 'Daftar Klien — UC PSC')
 @section('page-title', 'Daftar Klien')
 @section('page-subtitle', 'Kelola direktori data klien UC PSC')
-
+@section('lock_viewport', '1')
 
 @section('content')
-<div x-data="{
+<div class="lg:flex-1 lg:flex lg:flex-col lg:min-h-0" x-data="{
     search: '{{ addslashes(request('search', '')) }}',
     sort: '{{ request('sort', '') }}',
     direction: '{{ request('direction', 'desc') }}',
+    perPage: '{{ request('per_page', '') }}',
     loading: false,
     timer: null,
 
@@ -51,7 +52,13 @@
 
             if (newContent && target) {
                 target.innerHTML = newContent.innerHTML;
+                const scroller = target.querySelector('.overflow-auto');
+                if (scroller) scroller.scrollTop = 0;
             }
+            const parsedUrl = new URL(url, window.location.origin);
+            this.sort = parsedUrl.searchParams.get('sort') || '';
+            this.direction = parsedUrl.searchParams.get('direction') || 'desc';
+            this.perPage = parsedUrl.searchParams.get('per_page') || '';
         } catch (e) {
             window.location.href = url;
         } finally {
@@ -66,6 +73,7 @@
             if (this.search && this.search.trim() !== '') params.set('search', this.search.trim());
             if (this.sort) params.set('sort', this.sort);
             if (this.direction) params.set('direction', this.direction);
+            if (this.perPage) params.set('per_page', this.perPage);
 
             const queryString = params.toString();
             const url = '{{ route('clients.index') }}' + (queryString ? '?' + queryString : '');
@@ -88,7 +96,13 @@
 
             if (newContent && target) {
                 target.innerHTML = newContent.innerHTML;
+                const scroller = target.querySelector('.overflow-auto');
+                if (scroller) scroller.scrollTop = 0;
             }
+            const parsedUrl = new URL(url, window.location.origin);
+            this.sort = parsedUrl.searchParams.get('sort') || '';
+            this.direction = parsedUrl.searchParams.get('direction') || 'desc';
+            this.perPage = parsedUrl.searchParams.get('per_page') || '';
         } catch (e) {
             console.error('Error fetching clients:', e);
         } finally {
@@ -97,7 +111,7 @@
     }
 }">
     {{-- Header (Toolbar Standar Global: h-[42px], sm:w-96, text-sm, glass-input) --}}
-    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 mb-5">
+    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 mb-5 shrink-0">
         <form @submit.prevent="fetchResults()" method="GET" class="flex flex-wrap items-center gap-2.5 flex-1 min-w-0">
             <div class="relative w-full sm:w-96">
                 <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
@@ -107,7 +121,7 @@
                     @input="onSearch()"
                     @keydown.enter.prevent="fetchResults()"
                     placeholder="Cari nama, no. telepon, atau email klien..."
-                    class="w-full h-[42px] pl-10 pr-8 rounded-lg glass-input text-sm font-medium text-black placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-purple-deep">
+                    class="w-full h-[42px] pl-10 pr-9 rounded-lg glass-input text-sm font-medium text-black placeholder:text-slate-400 text-ellipsis focus:outline-none focus:ring-2 focus:ring-purple-deep">
 
                 {{-- Clear button saat ada teks --}}
                 <button type="button"
@@ -124,6 +138,14 @@
                     <svg class="animate-spin" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>
                 </div>
             </div>
+
+            <button type="button"
+                x-show="search.trim() !== '' || sort !== ''"
+                x-cloak
+                @click="search = ''; sort = ''; direction = 'desc'; fetchResults()"
+                class="h-[42px] px-4 rounded-lg bg-white hover:bg-purple-50 border border-[#D9C2F0] text-purple-deep text-sm font-semibold shadow-xs transition inline-flex items-center justify-center whitespace-nowrap cursor-pointer">
+                Reset
+            </button>
         </form>
 
         {{-- Tombol Tambah Klien Baru --}}
@@ -151,13 +173,13 @@
         };
     @endphp
 
-    {{-- Dynamic Content Area (Table + Pagination) --}}
-    <div id="client-data-container" :class="{ 'opacity-70 pointer-events-none transition-opacity duration-150': loading }">
+    {{-- Dynamic Content Area (Table + Pagination, Viewport-Locked) --}}
+    <div id="client-data-container" class="lg:flex-1 lg:flex lg:flex-col lg:min-h-0" :class="{ 'opacity-70 pointer-events-none transition-opacity duration-150': loading }">
         {{-- Table --}}
-        <div class="glass-card rounded-2xl overflow-hidden">
-            <div class="overflow-x-auto">
+        <div class="glass-card rounded-2xl overflow-hidden lg:flex-1 lg:flex lg:flex-col lg:min-h-0">
+            <div class="overflow-auto custom-scrollbar lg:flex-1 lg:min-h-0">
                 <table class="w-full text-[13px] font-medium">
-                    <thead>
+                    <thead class="sticky top-0 z-10 bg-white">
                         <tr class="bg-purple-deep/95 text-white font-semibold select-none border-b border-purple-900/30">
                             {{-- No. Column with Numeric Sort --}}
                             <th class="text-center align-middle px-3 py-3.5 font-semibold w-16">
@@ -300,7 +322,7 @@
                         @php $clientUrl = route('clients.show', $client); @endphp
                         <tr class="table-row-clickable hover:bg-slate-100 active:bg-slate-200 transition-colors duration-150 cursor-pointer">
                             <td class="p-0 text-center align-middle">
-                                <a href="{{ $clientUrl }}" class="block w-full h-full px-3 py-3.5 text-black font-medium">{{ $loop->iteration }}</a>
+                                <a href="{{ $clientUrl }}" class="block w-full h-full px-3 py-3.5 text-black font-medium">{{ ($clients->currentPage() - 1) * $clients->perPage() + $loop->iteration }}</a>
                             </td>
                             <td class="p-0 text-left align-middle">
                                 <a href="{{ $clientUrl }}" class="block w-full h-full px-6 py-3.5 font-medium text-black hover-orange hover:text-orange transition cursor-pointer">{{ $client->name }}</a>
@@ -327,12 +349,12 @@
 
                             <td class="p-0 text-center align-middle whitespace-nowrap">
                                 <a href="{{ $clientUrl }}" class="block w-full h-full px-4 py-3.5 text-black font-medium">
-                                    {{ $client->created_at ? $client->created_at->locale('id')->translatedFormat('d F Y') : '-' }}
+                                    {{ $client->created_at ? $client->created_at->format('d/m/Y') : '-' }}
                                 </a>
                             </td>
                             <td class="p-0 text-center align-middle whitespace-nowrap">
                                 <a href="{{ $clientUrl }}" class="block w-full h-full px-4 py-3.5 text-black font-medium">
-                                    {{ $client->created_at ? $client->created_at->format('H:i:s') : '-' }}
+                                    {{ $client->created_at ? $client->created_at->format('H:i') : '-' }}
                                 </a>
                             </td>
                         </tr>
@@ -347,6 +369,7 @@
                     </tbody>
                 </table>
             </div>
+            <x-ui.table-pagination :paginator="$clients" label="klien" :ajax="true" />
         </div>
     </div>
 </div>

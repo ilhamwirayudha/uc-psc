@@ -11,6 +11,7 @@
     category: @js(request('category', '')),
     sort: @js(request('sort', '')),
     direction: @js(request('direction', 'desc')),
+    perPage: @js((string) request('per_page', '')),
     loading: false,
     timer: null,
 
@@ -91,6 +92,14 @@
         this.fetchResults();
     },
 
+    resetFilters() {
+        this.search = '';
+        this.category = '';
+        this.sort = '';
+        this.direction = 'desc';
+        this.fetchResults();
+    },
+
     async goToUrl(url) {
         this.loading = true;
         try {
@@ -102,10 +111,13 @@
             const target = document.getElementById('company-data-container');
             if (newContent && target) {
                 target.innerHTML = newContent.innerHTML;
+                const scroller = target.querySelector('.overflow-auto');
+                if (scroller) scroller.scrollTop = 0;
             }
             const parsedUrl = new URL(url, window.location.origin);
             this.sort = parsedUrl.searchParams.get('sort') || '';
             this.direction = parsedUrl.searchParams.get('direction') || 'desc';
+            this.perPage = parsedUrl.searchParams.get('per_page') || '';
         } catch (e) {
             window.location.href = url;
         } finally {
@@ -121,6 +133,7 @@
             if (this.category) params.set('category', this.category);
             if (this.sort) params.set('sort', this.sort);
             if (this.sort && this.direction) params.set('direction', this.direction);
+            if (this.perPage) params.set('per_page', this.perPage);
             const qs = params.toString();
             const url = '{{ route('companies.index') }}' + (qs ? '?' + qs : '');
             window.history.pushState({}, '', url);
@@ -131,6 +144,8 @@
             const target = document.getElementById('company-data-container');
             if (newContent && target) {
                 target.innerHTML = newContent.innerHTML;
+                const scroller = target.querySelector('.overflow-auto');
+                if (scroller) scroller.scrollTop = 0;
             }
         } catch (e) {
             console.error('Error fetching companies:', e);
@@ -149,8 +164,8 @@
                     x-model="search"
                     @input="onSearch()"
                     @keydown.enter.prevent="fetchResults()"
-                    placeholder="Cari nama perusahaan, PIC, email, telepon, NIB, atau NPWP..."
-                    class="w-full h-[42px] pl-10 pr-8 rounded-lg glass-input text-sm font-medium text-black placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-purple-deep">
+                    placeholder="Cari perusahaan, PIC, email, NIB, atau NPWP..."
+                    class="w-full h-[42px] pl-10 pr-9 rounded-lg glass-input text-sm font-medium text-black placeholder:text-slate-400 text-ellipsis focus:outline-none focus:ring-2 focus:ring-purple-deep">
                 <button type="button"
                     x-show="search.length > 0 && !loading"
                     @click="clearSearch()"
@@ -170,6 +185,14 @@
                 <option value="kerja_sama">Kerja Sama</option>
                 <option value="umum">Umum</option>
             </select>
+
+            <button type="button"
+                x-show="search.trim() !== '' || category !== '' || sort !== ''"
+                x-cloak
+                @click="resetFilters()"
+                class="h-[42px] px-4 rounded-lg bg-white hover:bg-purple-50 border border-[#D9C2F0] text-purple-deep text-sm font-semibold shadow-xs transition inline-flex items-center justify-center whitespace-nowrap cursor-pointer">
+                Reset
+            </button>
         </form>
 
         <button type="button" @click="openCreateModal()"
@@ -267,7 +290,7 @@
                         @forelse($companies as $company)
                         @php $compUrl = route('companies.show', $company); @endphp
                         <tr class="table-row-clickable hover:bg-slate-100 active:bg-slate-200 transition-colors duration-150 cursor-pointer">
-                            <td class="p-0 text-center align-middle"><a href="{{ $compUrl }}" class="block w-full h-full px-3 py-3.5 text-black font-medium whitespace-nowrap">{{ $loop->iteration }}</a></td>
+                            <td class="p-0 text-center align-middle"><a href="{{ $compUrl }}" class="block w-full h-full px-3 py-3.5 text-black font-medium whitespace-nowrap">{{ ($companies->currentPage() - 1) * $companies->perPage() + $loop->iteration }}</a></td>
                             <td class="p-0 text-left align-middle"><a href="{{ $compUrl }}" class="block w-full h-full px-6 py-3.5 text-black font-medium whitespace-nowrap">{{ $company->name }}</a></td>
                             <td class="p-0 text-left align-middle"><a href="{{ $compUrl }}" class="block w-full h-full px-4 py-3.5 text-black font-medium whitespace-nowrap">{{ $company->pic_name ?: '-' }}</a></td>
                             <td class="p-0 text-left align-middle"><a href="{{ $compUrl }}" class="block w-full h-full px-4 py-3.5 text-black font-medium whitespace-nowrap">{{ $company->pic_phone ?: '-' }}</a></td>
@@ -283,6 +306,7 @@
                     </tbody>
                 </table>
             </div>
+            <x-ui.table-pagination :paginator="$companies" label="perusahaan" :ajax="true" />
         </div>
     </div>
 

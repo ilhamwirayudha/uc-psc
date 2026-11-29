@@ -3,34 +3,45 @@
 @section('title', 'Log Formulir Masuk — UC PSC')
 @section('page-title', 'Log Formulir Masuk')
 @section('page-subtitle', 'Kotak masuk seluruh formulir pendaftaran klien dan status pengiriman notifikasi email')
+@section('lock_viewport', '1')
 
 @section('content')
 @php
-    $buildCleanUrl = function (array $overrides = []) {
-        $params = array_merge(
-            request()->only(['search', 'form_type', 'followup_status', 'sort', 'dir']),
-            $overrides
-        );
-        $params = array_filter($params, fn ($v) => $v !== null && $v !== '');
-        return route('incoming-forms.index', $params);
-    };
-
-    $getNextSortUrl = function (string $column) use ($sort, $dir, $buildCleanUrl) {
-        if ($sort !== $column) {
-            return $buildCleanUrl(['sort' => $column, 'dir' => 'asc']);
-        }
-        if ($dir === 'asc') {
-            return $buildCleanUrl(['sort' => $column, 'dir' => 'desc']);
-        }
-        return $buildCleanUrl(['sort' => null, 'dir' => null]);
-    };
+    $formTypeCheckboxList = collect($formTypeOptions)->map(fn ($label, $key) => [
+        'key' => $key,
+        'label' => $label,
+        'count' => (int) ($stats['by_type'][$key] ?? 0),
+    ])->values()->all();
 @endphp
 
-<div class="space-y-5"
+<div class="flex flex-col lg:flex-1 lg:min-h-0 gap-3.5"
+     @keydown.escape.window="if (showDossierModal) closeDossierModal()"
      x-data="{
+         endpointUrl: @js(route('incoming-forms.index')),
+         rows: @js($tableRows),
          payloads: @js($modalPayloads),
+         pagination: @js($pagination),
+         activeTab: @js((string) request('followup_status', '')),
+         searchQuery: @js((string) request('search', '')),
+         dateFrom: @js((string) $dateFrom),
+         dateTo: @js((string) $dateTo),
+         sortCol: @js($sort),
+         sortDir: @js($dir),
+         perPage: {{ (int) $forms->perPage() }},
+         currentPage: {{ (int) $forms->currentPage() }},
+         statsTotal: {{ (int) $stats['total'] }},
          statsBaru: {{ (int) $stats['baru'] }},
          statsDibaca: {{ (int) $stats['sudah_dibaca'] }},
+         statsKonseling: {{ (int) $stats['konseling_total'] }},
+         statsPsikotes: {{ (int) $stats['psikotes_total'] }},
+         isLoadingList: false,
+         _loadingTimer: null,
+         _fetchController: null,
+         _pendingMarkRead: null,
+         formTypeMenuOpen: false,
+         selectedFormTypes: @js($selectedFormTypes),
+         initialSelectedFormTypes: @js($selectedFormTypes),
+         formTypeOptions: @js($formTypeCheckboxList),
          selectedForm: null,
          showDossierModal: false,
          isPrintingPdf: false,
@@ -38,6 +49,244 @@
          editingFormCard: null,
          editFormAnswers: {},
          isSavingFormCard: false,
+
+         activeTabTitle() {
+             if (this.activeTab === 'baru') return 'Formulir Baru (Belum Dibaca)';
+             if (this.activeTab === 'sudah_dibaca') return 'Formulir Sudah Dibaca';
+             return 'Semua Formulir Masuk';
+         },
+
+         hasActiveToolbarFilters() {
+             return Boolean(
+                 (this.searchQuery || '').trim() !== '' ||
+                 this.selectedFormTypes.length > 0 ||
+                 (this.dateFrom || '') !== '' ||
+                 (this.dateTo || '') !== '' ||
+                 this.sortCol
+             );
+         },
+
+         buildQueryParams(overrides = {}) {
+             const params = new URLSearchParams();
+             const searchVal = overrides.search !== undefined ? overrides.search : this.searchQuery;
+             const tabVal = overrides.followup_status !== undefined ? overrides.followup_status : this.activeTab;
+             const typesVal = overrides.form_types !== undefined ? overrides.form_types : this.selectedFormTypes;
+             const fromVal = overrides.date_from !== undefined ? overrides.date_from : this.dateFrom;
+             const toVal = overrides.date_to !== undefined ? overrides.date_to : this.dateTo;
+             const sortVal = overrides.sort !== undefined ? overrides.sort : this.sortCol;
+             const dirVal = overrides.dir !== undefined ? overrides.dir : this.sortDir;
+             const perPageVal = overrides.per_page !== undefined ? overrides.per_page : this.perPage;
+             const pageVal = overrides.page !== undefined ? overrides.page : this.currentPage;
+
+             if (searchVal && String(searchVal).trim() !== '') params.set('search', String(searchVal).trim());
+             if (Array.isArray(typesVal) && typesVal.length > 0) {
+                 typesVal.forEach(ft => params.append('form_types[]', ft));
+             }
+             if (tabVal && String(tabVal) !== '') params.set('followup_status', String(tabVal));
+             if (fromVal) params.set('date_from', String(fromVal));
+             if (toVal) params.set('date_to', String(toVal));
+             if (sortVal && dirVal) {
+                 params.set('sort', String(sortVal));
+                 params.set('dir', String(dirVal));
+             }
+             if (Number(perPageVal) && Number(perPageVal) !== 12) {
+                 params.set('per_page', String(perPageVal));
+             }
+             if (Number(pageVal) > 1) {
+                 params.set('page', String(pageVal));
+             }
+             return params;
+         },
+
+         async fetchTableData(overrides = {}) {
+             if (this._pendingMarkRead) {
+                 try { await this._pendingMarkRead; } catch (_) {}
+             }
+
+             const params = this.buildQueryParams(overrides);
+             const cleanQs = params.toString();
+             const cleanUrl = this.endpointUrl + (cleanQs ? '?' + cleanQs : '');
+
+             const ajaxParams = new URLSearchParams(params);
+             ajaxParams.set('ajax', '1');
+             const ajaxUrl = this.endpointUrl + '?' + ajaxParams.toString();
+
+             if (this._fetchController) {
+                 this._fetchController.abort();
+             }
+             this._fetchController = new AbortController();
+
+             clearTimeout(this._loadingTimer);
+             this._loadingTimer = setTimeout(() => {
+                 this.isLoadingList = true;
+             }, 140);
+
+             try {
+                 const res = await fetch(ajaxUrl, {
+                     method: 'GET',
+                     credentials: 'same-origin',
+                     signal: this._fetchController.signal,
+                     headers: {
+                         'Accept': 'application/json',
+                         'X-Requested-With': 'XMLHttpRequest'
+                     }
+                 });
+                 if (!res.ok) throw new Error('HTTP ' + res.status);
+                 const data = await res.json();
+
+                 this.rows = Array.isArray(data.rows) ? data.rows : [];
+                 this.payloads = data.payloads || {};
+                 if (data.pagination) {
+                     this.pagination = data.pagination;
+                     this.currentPage = Number(data.pagination.current_page || 1);
+                     this.perPage = Number(data.pagination.per_page || this.perPage);
+                 }
+                 if (data.stats) {
+                     this.statsTotal = Number(data.stats.total ?? this.statsTotal);
+                     this.statsBaru = Number(data.stats.baru ?? this.statsBaru);
+                     this.statsDibaca = Number(data.stats.sudah_dibaca ?? this.statsDibaca);
+                     this.statsKonseling = Number(data.stats.konseling_total ?? this.statsKonseling);
+                     this.statsPsikotes = Number(data.stats.psikotes_total ?? this.statsPsikotes);
+                 }
+                 this.activeTab = typeof data.active_tab === 'string' ? data.active_tab : this.activeTab;
+                 this.sortCol = data.sort || null;
+                 this.sortDir = data.dir || null;
+                 this.initialSelectedFormTypes = [...this.selectedFormTypes];
+
+                 window.history.replaceState({}, '', cleanUrl);
+                 if (this.$refs.tableScrollBox) {
+                     this.$refs.tableScrollBox.scrollTop = 0;
+                 }
+             } catch (err) {
+                 if (err && err.name === 'AbortError') return;
+                 window.location.href = cleanUrl;
+             } finally {
+                 clearTimeout(this._loadingTimer);
+                 this.isLoadingList = false;
+             }
+         },
+
+         switchTab(tabKey) {
+             if (this.activeTab === tabKey && this.currentPage === 1) return;
+             this.activeTab = tabKey;
+             this.currentPage = 1;
+             this.fetchTableData({ followup_status: tabKey, page: 1 });
+         },
+
+         toggleSort(column) {
+             if (this.sortCol !== column) {
+                 this.sortCol = column;
+                 this.sortDir = 'asc';
+             } else if (this.sortDir === 'asc') {
+                 this.sortDir = 'desc';
+             } else {
+                 this.sortCol = null;
+                 this.sortDir = null;
+             }
+             this.currentPage = 1;
+             this.fetchTableData({ sort: this.sortCol, dir: this.sortDir, page: 1 });
+         },
+
+         goToPage(page) {
+             const p = Number(page);
+             if (!p || p < 1 || p > (this.pagination.last_page || 1) || p === this.currentPage) return;
+             this.currentPage = p;
+             this.fetchTableData({ page: p });
+         },
+
+         changePerPage(val) {
+             const next = Number(val) || 12;
+             this.perPage = next;
+             this.currentPage = 1;
+             this.fetchTableData({ per_page: next, page: 1 });
+         },
+
+         clearSearch() {
+             this.searchQuery = '';
+             this.currentPage = 1;
+             this.fetchTableData({ search: '', page: 1 });
+         },
+
+         resetToolbarFilters() {
+             const hadDate = Boolean(this.dateFrom || this.dateTo);
+             this.searchQuery = '';
+             this.selectedFormTypes = [];
+             this.initialSelectedFormTypes = [];
+             this.dateFrom = '';
+             this.dateTo = '';
+             this.sortCol = null;
+             this.sortDir = null;
+             this.currentPage = 1;
+             if (hadDate) {
+                 const params = this.buildQueryParams({ search: '', form_types: [], date_from: '', date_to: '', sort: null, dir: null, page: 1 });
+                 const qs = params.toString();
+                 window.location.href = this.endpointUrl + (qs ? '?' + qs : '');
+                 return;
+             }
+             this.fetchTableData({ search: '', form_types: [], date_from: '', date_to: '', sort: null, dir: null, page: 1 });
+         },
+
+         paginationPages() {
+             const last = Number(this.pagination.last_page || 1);
+             const current = Number(this.pagination.current_page || 1);
+             if (last <= 7) {
+                 return Array.from({ length: last }, (_, i) => i + 1);
+             }
+             const pages = [1];
+             if (current > 3) pages.push('...');
+             const start = Math.max(2, current - 1);
+             const end = Math.min(last - 1, current + 1);
+             for (let i = start; i <= end; i++) pages.push(i);
+             if (current < last - 2) pages.push('...');
+             pages.push(last);
+             return pages;
+         },
+
+         toggleFormType(key) {
+             if (this.selectedFormTypes.includes(key)) {
+                 this.selectedFormTypes = this.selectedFormTypes.filter(k => k !== key);
+             } else {
+                 this.selectedFormTypes = [...this.selectedFormTypes, key];
+             }
+         },
+
+         selectAllFormTypes() {
+             this.selectedFormTypes = this.formTypeOptions.map(o => o.key);
+         },
+
+         clearFormTypes() {
+             this.selectedFormTypes = [];
+         },
+
+         hasFormTypeSelectionChanged() {
+             const a = [...this.selectedFormTypes].sort().join(',');
+             const b = [...this.initialSelectedFormTypes].sort().join(',');
+             return a !== b;
+         },
+
+         closeFormTypeMenuAndApply() {
+             if (!this.formTypeMenuOpen) return;
+             this.formTypeMenuOpen = false;
+             if (this.hasFormTypeSelectionChanged()) {
+                 this.currentPage = 1;
+                 this.fetchTableData({ form_types: this.selectedFormTypes, page: 1 });
+             }
+         },
+
+         applyFormTypes() {
+             this.formTypeMenuOpen = false;
+             this.currentPage = 1;
+             this.fetchTableData({ form_types: this.selectedFormTypes, page: 1 });
+         },
+
+         formTypeFilterLabel() {
+             if (this.selectedFormTypes.length === 0) return 'Semua Jenis Formulir';
+             if (this.selectedFormTypes.length === 1) {
+                 const found = this.formTypeOptions.find(o => o.key === this.selectedFormTypes[0]);
+                 return found ? found.label : '1 Jenis Dipilih';
+             }
+             return `${this.selectedFormTypes.length} Jenis Dipilih`;
+         },
 
          init() {
              const params = new URLSearchParams(window.location.search);
@@ -74,6 +323,11 @@
                  item.is_read = true;
                  item.followup_status = 'sudah_dibaca';
                  item.inbox_status_label = 'Sudah Dibaca';
+                 const rowRef = this.rows.find(r => Number(r.id) === Number(item.id));
+                 if (rowRef) {
+                     rowRef.is_read = true;
+                     rowRef.inbox_status_label = 'Sudah Dibaca';
+                 }
                  if (this.statsBaru > 0) this.statsBaru--;
                  this.statsDibaca++;
              }
@@ -82,7 +336,7 @@
 
              item.is_unread_for_me = false;
              const token = document.querySelector('meta[name=csrf-token]')?.getAttribute('content') || '';
-             fetch(item.update_status_url, {
+             this._pendingMarkRead = fetch(item.update_status_url, {
                  method: 'PATCH',
                  credentials: 'same-origin',
                  keepalive: true,
@@ -99,30 +353,27 @@
                          detail: { unreadCount: Number(data.unread_count) }
                      }));
                  }
-             }).catch(() => {});
+             }).catch(() => {}).finally(() => {
+                 this._pendingMarkRead = null;
+             });
          },
 
          closeDossierModal() {
              const closingItem = this.selectedForm;
              this.showDossierModal = false;
-             this.selectedForm = null;
              if (closingItem) {
                  this.markFormAsRead(closingItem);
              }
+             setTimeout(() => {
+                 if (!this.showDossierModal) {
+                     this.selectedForm = null;
+                 }
+             }, 220);
          },
 
          handleCreateBooking() {
              const item = this.selectedForm;
              if (!item || !item.can_create_booking) return;
-
-             if (item.is_counseling_form && item.client_id) {
-                 const clientId = item.client_id;
-                 this.closeDossierModal();
-                 this.$nextTick(() => {
-                     this.$dispatch('open-booking-modal', { client_id: clientId, category: 'konseling' });
-                 });
-                 return;
-             }
 
              this.markFormAsRead(item);
              if (item.booking_url) {
@@ -191,7 +442,7 @@
              const d = new Date(String(dateStr).replace(' ', 'T'));
              if (isNaN(d.getTime())) return dateStr;
              const months = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
-             const day = String(d.getDate()).padStart(2, '0');
+             const day = d.getDate();
              const month = months[d.getMonth()];
              const year = d.getFullYear();
              return `${day} ${month} ${year}`;
@@ -203,8 +454,7 @@
              if (isNaN(d.getTime())) return '';
              const hours = String(d.getHours()).padStart(2, '0');
              const minutes = String(d.getMinutes()).padStart(2, '0');
-             const seconds = String(d.getSeconds()).padStart(2, '0');
-             return `${hours}:${minutes}:${seconds} WIB`;
+             return `${hours}:${minutes}`;
          },
 
          printPdf(formOrId) {
@@ -264,79 +514,171 @@
          }
      }">
 
-    {{-- Ringkasan Hitungan Inbox Formulir Masuk (3 Kartu Netral: Total, Baru, Sudah Dibaca) --}}
-    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <a href="{{ route('incoming-forms.index', request()->only(['search', 'form_type'])) }}"
-           class="bg-white rounded-2xl border border-[#EDE1FA] p-4 shadow-xs hover:border-purple-deep/60 transition block">
-            <span class="text-xs font-medium text-slate-500 block">Total Formulir Masuk</span>
-            <span class="text-2xl font-medium text-black block mt-1">{{ $stats['total'] }}</span>
-        </a>
-        <a href="{{ route('incoming-forms.index', request('followup_status') === 'baru' ? request()->only(['search', 'form_type']) : array_merge(request()->only(['search', 'form_type']), ['followup_status' => 'baru'])) }}"
-           class="bg-white rounded-2xl border {{ request('followup_status') === 'baru' ? 'border-purple-deep' : 'border-[#EDE1FA]' }} p-4 shadow-xs hover:border-purple-deep/60 transition block">
-            <span class="text-xs font-medium text-slate-500 block">Baru</span>
-            <span class="text-2xl font-medium text-black block mt-1" x-text="statsBaru">{{ $stats['baru'] }}</span>
-        </a>
-        <a href="{{ route('incoming-forms.index', request('followup_status') === 'sudah_dibaca' ? request()->only(['search', 'form_type']) : array_merge(request()->only(['search', 'form_type']), ['followup_status' => 'sudah_dibaca'])) }}"
-           class="bg-white rounded-2xl border {{ request('followup_status') === 'sudah_dibaca' ? 'border-purple-deep' : 'border-[#EDE1FA]' }} p-4 shadow-xs hover:border-purple-deep/60 transition block">
-            <span class="text-xs font-medium text-slate-500 block">Sudah Dibaca</span>
-            <span class="text-2xl font-medium text-black block mt-1" x-text="statsDibaca">{{ $stats['sudah_dibaca'] }}</span>
-        </a>
-    </div>
-
     {{-- Toolbar Pencarian & Filter (Standar Global: h-[42px], sm:w-96, text-sm, glass-input) --}}
-    <form method="GET" action="{{ route('incoming-forms.index') }}" class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-        @if($sort && $dir)
-            <input type="hidden" name="sort" value="{{ $sort }}">
-            <input type="hidden" name="dir" value="{{ $dir }}">
-        @endif
+    <form x-ref="incomingFilterForm"
+          method="GET"
+          action="{{ route('incoming-forms.index') }}"
+          @submit.prevent="currentPage = 1; fetchTableData({ page: 1 })"
+          class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 shrink-0">
+        <template x-if="activeTab">
+            <input type="hidden" name="followup_status" :value="activeTab">
+        </template>
+        <template x-if="sortCol && sortDir">
+            <input type="hidden" name="sort" :value="sortCol">
+        </template>
+        <template x-if="sortCol && sortDir">
+            <input type="hidden" name="dir" :value="sortDir">
+        </template>
+        <template x-if="perPage && perPage !== 12">
+            <input type="hidden" name="per_page" :value="perPage">
+        </template>
+        <template x-for="ft in selectedFormTypes" :key="ft">
+            <input type="hidden" name="form_types[]" :value="ft">
+        </template>
 
         <div class="flex flex-wrap items-center gap-2.5 flex-1 min-w-0">
             <div class="relative w-full sm:w-96">
                 <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-                <input type="text" name="search" value="{{ request('search') }}"
-                       placeholder="Cari nama klien, nomor tiket, no. HP, atau perusahaan..."
-                       class="w-full h-[42px] pl-10 pr-8 glass-input rounded-lg text-sm font-medium text-black placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-purple-deep">
-                @if(request('search'))
-                    <a href="{{ $buildCleanUrl(['search' => null]) }}"
-                       class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-red-500 transition cursor-pointer"
-                       title="Hapus pencarian">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-                    </a>
-                @endif
+                <input type="text" name="search" x-model="searchQuery"
+                       placeholder="Cari nama, no. tiket, HP, atau perusahaan..."
+                       class="w-full h-[42px] pl-10 pr-9 glass-input rounded-lg text-sm font-medium text-black placeholder:text-slate-400 text-ellipsis focus:outline-none focus:ring-2 focus:ring-purple-deep">
+                <button type="button"
+                        x-show="(searchQuery || '').trim() !== ''"
+                        x-cloak
+                        @click="clearSearch()"
+                        class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-red-500 transition cursor-pointer"
+                        title="Hapus pencarian">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
             </div>
 
-            <select name="form_type" onchange="this.form.submit()"
-                    class="h-[42px] px-3.5 glass-input rounded-lg text-sm font-medium text-black focus:outline-none focus:ring-2 focus:ring-purple-deep cursor-pointer">
-                <option value="">Semua Jenis Formulir</option>
-                @foreach($formTypeOptions as $ftKey => $ftLabel)
-                    <option value="{{ $ftKey }}" {{ request('form_type') === $ftKey ? 'selected' : '' }}>{{ $ftLabel }}</option>
-                @endforeach
-            </select>
+            {{-- Multi-Select Checkbox Dropdown Jenis Formulir --}}
+            <div class="relative" @click.outside="closeFormTypeMenuAndApply()">
+                <button type="button"
+                        @click="formTypeMenuOpen ? closeFormTypeMenuAndApply() : (formTypeMenuOpen = true)"
+                        :aria-expanded="formTypeMenuOpen.toString()"
+                        class="h-[42px] px-3.5 glass-input rounded-lg text-sm font-medium text-black focus:outline-none focus:ring-2 focus:ring-purple-deep cursor-pointer inline-flex items-center justify-between gap-2.5 min-w-[205px]">
+                    <span class="truncate" x-text="formTypeFilterLabel()">Semua Jenis Formulir</span>
+                    <svg class="w-4 h-4 text-slate-500 shrink-0 transition-transform duration-150"
+                         :class="formTypeMenuOpen ? 'rotate-180' : ''"
+                         viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="6 9 12 15 18 9"/>
+                    </svg>
+                </button>
 
-            <select name="followup_status" onchange="this.form.submit()"
-                    class="h-[42px] px-3.5 glass-input rounded-lg text-sm font-medium text-black focus:outline-none focus:ring-2 focus:ring-purple-deep cursor-pointer">
-                <option value="">Semua Status</option>
-                @foreach($followupStatuses as $stKey => $stLabel)
-                    <option value="{{ $stKey }}" {{ request('followup_status') === $stKey ? 'selected' : '' }}>{{ $stLabel }}</option>
-                @endforeach
-            </select>
+                <div x-show="formTypeMenuOpen" x-cloak
+                     x-transition:enter="transition ease-out duration-120"
+                     x-transition:enter-start="opacity-0 translate-y-1"
+                     x-transition:enter-end="opacity-100 translate-y-0"
+                     x-transition:leave="transition ease-in duration-100"
+                     x-transition:leave-start="opacity-100 translate-y-0"
+                     x-transition:leave-end="opacity-0 translate-y-1"
+                     class="absolute left-0 mt-1.5 min-w-[290px] w-max max-w-[92vw] bg-white rounded-xl border border-[#EDE1FA] shadow-lg z-40 overflow-hidden">
+                    <div class="p-2 max-h-80 overflow-y-auto custom-scrollbar space-y-0.5">
+                        <template x-for="opt in formTypeOptions" :key="opt.key">
+                            <label class="flex items-center justify-between gap-4 px-2.5 py-2 rounded-lg hover:bg-slate-50 cursor-pointer select-none transition">
+                                <span class="flex items-center gap-2.5">
+                                    <input type="checkbox"
+                                           :checked="selectedFormTypes.includes(opt.key)"
+                                           @change="toggleFormType(opt.key)"
+                                           class="w-4 h-4 rounded border-slate-300 accent-purple-deep cursor-pointer shrink-0">
+                                    <span class="text-sm font-medium text-black whitespace-nowrap" x-text="opt.label"></span>
+                                </span>
+                                <span class="text-xs font-medium text-slate-400 tabular-nums shrink-0" x-text="opt.count"></span>
+                            </label>
+                        </template>
+                    </div>
+                    <div class="px-3 py-2 border-t border-slate-100 bg-slate-50/70 flex items-center justify-between gap-3">
+                        <div class="flex items-center gap-3">
+                            <button type="button"
+                                    @click="selectAllFormTypes()"
+                                    class="text-xs font-medium text-purple-deep hover:underline cursor-pointer whitespace-nowrap">
+                                Pilih Semua
+                            </button>
+                            <button type="button"
+                                    x-show="selectedFormTypes.length > 0"
+                                    @click="clearFormTypes()"
+                                    class="text-xs font-medium text-slate-500 hover:text-black hover:underline cursor-pointer whitespace-nowrap">
+                                Bersihkan
+                            </button>
+                        </div>
+                        <button type="button"
+                                @click="applyFormTypes()"
+                                class="px-3 py-1 rounded-lg bg-purple-deep hover:bg-purple-deep/90 text-white text-xs font-semibold shadow-xs transition cursor-pointer whitespace-nowrap">
+                            Terapkan
+                        </button>
+                    </div>
+                </div>
+            </div>
 
-            @if(request()->hasAny(['search', 'form_type', 'followup_status', 'sort']))
-                <a href="{{ route('incoming-forms.index') }}"
-                   class="h-[42px] px-4 rounded-lg bg-white hover:bg-purple-50 border border-[#D9C2F0] text-purple-deep text-sm font-semibold shadow-xs transition inline-flex items-center justify-center whitespace-nowrap">
-                    Reset
-                </a>
-            @endif
+            <x-ui.date-range-picker
+                from-name="date_from"
+                to-name="date_to"
+                :from-value="$dateFrom"
+                :to-value="$dateTo"
+                placeholder="Semua Tanggal"
+            />
+
+            <button type="button"
+                    x-show="hasActiveToolbarFilters()"
+                    x-cloak
+                    @click="resetToolbarFilters()"
+                    class="h-[42px] px-4 rounded-lg bg-white hover:bg-purple-50 border border-[#D9C2F0] text-purple-deep text-sm font-semibold shadow-xs transition inline-flex items-center justify-center whitespace-nowrap cursor-pointer">
+                Reset
+            </button>
         </div>
     </form>
 
-    {{-- Tabel 1-Head (Ungu -> Putih/Abu-abu Inbox), Pure Text, 3-Mode Sorting --}}
-    <div class="glass-card rounded-2xl overflow-hidden">
-        <div class="overflow-x-auto custom-scrollbar">
+    {{-- Ruang Kerja Tabel Utama Konsep A (2-Head: Ungu -> Tab Inbox Tanpa Refresh -> Abu-abu -> Putih, Pure Text, Viewport-Locked) --}}
+    <section class="bg-white rounded-2xl border border-[#EDE1FA] shadow-xs overflow-hidden flex flex-col lg:flex-1 lg:min-h-0">
+        {{-- Card Title Bar (Ungu Brand) --}}
+        <div class="px-5 py-3.5 bg-purple-deep/95 text-white border-b border-purple-900/30 flex items-center justify-between gap-3 shrink-0">
+            <h2 class="text-sm font-semibold text-white tracking-tight" x-text="activeTabTitle()">Semua Formulir Masuk</h2>
+            <span class="text-xs font-medium text-white/90 whitespace-nowrap tabular-nums" x-text="pagination.total + ' Formulir'">{{ $forms->total() }} Formulir</span>
+        </div>
+
+        {{-- Segmented Inbox Tab Bar (Instant Switch Tanpa Refresh Halaman) --}}
+        <div class="px-4 py-2.5 bg-slate-50/80 border-b border-[#EDE1FA] flex flex-wrap items-center justify-between gap-2 shrink-0">
+            <div class="flex items-center gap-1.5 overflow-x-auto custom-scrollbar">
+                <button type="button"
+                        @click="switchTab('')"
+                        :class="activeTab === '' ? 'bg-purple-deep text-white border-purple-deep shadow-xs' : 'bg-white text-slate-700 hover:text-purple-deep hover:bg-purple-50/70 border-[#E5D6F7]'"
+                        class="px-3.5 py-2 rounded-lg border text-xs font-semibold inline-flex items-center gap-2 transition cursor-pointer whitespace-nowrap shrink-0">
+                    <span>Semua</span>
+                    <span x-text="statsTotal"
+                          :class="activeTab === '' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'"
+                          class="px-1.5 py-0.5 rounded-md text-[11px] font-semibold leading-none tabular-nums">{{ (int) $stats['total'] }}</span>
+                </button>
+                <button type="button"
+                        @click="switchTab('baru')"
+                        :class="activeTab === 'baru' ? 'bg-purple-deep text-white border-purple-deep shadow-xs' : 'bg-white text-slate-700 hover:text-purple-deep hover:bg-purple-50/70 border-[#E5D6F7]'"
+                        class="px-3.5 py-2 rounded-lg border text-xs font-semibold inline-flex items-center gap-2 transition cursor-pointer whitespace-nowrap shrink-0">
+                    <span>Baru</span>
+                    <span x-text="statsBaru"
+                          :class="activeTab === 'baru' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'"
+                          class="px-1.5 py-0.5 rounded-md text-[11px] font-semibold leading-none tabular-nums">{{ (int) $stats['baru'] }}</span>
+                </button>
+                <button type="button"
+                        @click="switchTab('sudah_dibaca')"
+                        :class="activeTab === 'sudah_dibaca' ? 'bg-purple-deep text-white border-purple-deep shadow-xs' : 'bg-white text-slate-700 hover:text-purple-deep hover:bg-purple-50/70 border-[#E5D6F7]'"
+                        class="px-3.5 py-2 rounded-lg border text-xs font-semibold inline-flex items-center gap-2 transition cursor-pointer whitespace-nowrap shrink-0">
+                    <span>Sudah Dibaca</span>
+                    <span x-text="statsDibaca"
+                          :class="activeTab === 'sudah_dibaca' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'"
+                          class="px-1.5 py-0.5 rounded-md text-[11px] font-semibold leading-none tabular-nums">{{ (int) $stats['sudah_dibaca'] }}</span>
+                </button>
+            </div>
+            <span class="text-xs font-medium text-slate-500 whitespace-nowrap hidden sm:inline tabular-nums"
+                  x-text="statsKonseling + ' Konseling · ' + statsPsikotes + ' Psikotes'">
+                {{ (int) $stats['konseling_total'] }} Konseling &middot; {{ (int) $stats['psikotes_total'] }} Psikotes
+            </span>
+        </div>
+
+        <div x-ref="tableScrollBox" class="overflow-auto custom-scrollbar flex-1 min-h-0 bg-white">
             <table class="w-full text-[13px] font-medium">
-                <thead>
-                    <tr class="bg-purple-deep/95 text-white font-semibold select-none border-b border-purple-900/30">
-                        <th class="px-4 py-3.5 text-center font-semibold w-12">No.</th>
+                <thead class="sticky top-0 z-10 bg-slate-100">
+                    <tr class="bg-slate-100 text-slate-700 border-b border-slate-200 select-none">
+                        <th class="px-4 py-3 text-center font-semibold w-12">No.</th>
                         @php
                             $sortableCols = [
                                 'created_at' => 'Waktu Masuk',
@@ -346,174 +688,201 @@
                             ];
                         @endphp
                         @foreach($sortableCols as $colKey => $colLabel)
-                        <th class="px-4 py-3.5 text-left font-semibold whitespace-nowrap">
-                            <a href="{{ $getNextSortUrl($colKey) }}" class="inline-flex items-center gap-1.5 text-white hover:text-purple-100 group transition cursor-pointer">
+                        <th class="px-4 py-3 {{ $colKey === 'created_at' ? 'text-center' : 'text-left' }} whitespace-nowrap">
+                            @if($colKey === 'created_at')
+                            <span class="inline-flex items-center justify-center">
+                                <span class="w-4 shrink-0" aria-hidden="true"></span>
+                            @endif
+                            <button type="button"
+                                    @click="toggleSort('{{ $colKey }}')"
+                                    :class="sortCol === '{{ $colKey }}' ? 'bg-purple-deep/10 text-purple-deep font-bold' : 'text-slate-700 hover:text-purple-deep font-semibold'"
+                                    class="inline-flex items-center gap-1.5 px-2 py-0.5 {{ $colKey === 'created_at' ? '' : '-mx-2' }} rounded-md transition cursor-pointer">
                                 <span>{{ $colLabel }}</span>
-                                <span class="inline-flex items-center justify-center w-5 h-5 rounded-md transition {{ $sort === $colKey ? 'bg-white/20 text-white font-bold' : 'text-white/70 group-hover:text-white group-hover:bg-white/10' }}">
-                                    @if($sort === $colKey)
-                                        @if($dir === 'asc')
-                                            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
-                                        @else
-                                            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M19 12l-7 7-7-7"/></svg>
-                                        @endif
-                                    @else
-                                        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M7 15l5 5 5-5M7 9l5-5 5 5"/></svg>
-                                    @endif
-                                </span>
-                            </a>
+                                <span class="w-2.5 text-center"
+                                      :class="sortCol === '{{ $colKey }}' ? 'text-purple-deep' : 'text-slate-400'"
+                                      x-text="sortCol === '{{ $colKey }}' ? (sortDir === 'asc' ? '↑' : '↓') : '↕'">↕</span>
+                            </button>
+                            @if($colKey === 'created_at')
+                            </span>
+                            @endif
                         </th>
                         @endforeach
-                        <th class="px-4 py-3.5 text-left font-semibold whitespace-nowrap">Preferensi</th>
-                        <th class="px-4 py-3.5 text-left font-semibold whitespace-nowrap">
-                            <a href="{{ $getNextSortUrl('followup_status') }}" class="inline-flex items-center gap-1.5 text-white hover:text-purple-100 group transition cursor-pointer">
-                                <span>Status</span>
-                                <span class="inline-flex items-center justify-center w-5 h-5 rounded-md transition {{ $sort === 'followup_status' ? 'bg-white/20 text-white font-bold' : 'text-white/70 group-hover:text-white group-hover:bg-white/10' }}">
-                                    @if($sort === 'followup_status')
-                                        @if($dir === 'asc')
-                                            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
-                                        @else
-                                            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M19 12l-7 7-7-7"/></svg>
-                                        @endif
-                                    @else
-                                        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M7 15l5 5 5-5M7 9l5-5 5 5"/></svg>
-                                    @endif
-                                </span>
-                            </a>
+                        <th class="px-4 py-3 text-left font-semibold whitespace-nowrap">Preferensi</th>
+                        <th class="px-4 py-3 text-left whitespace-nowrap">
+                            <button type="button"
+                                    @click="toggleSort('followup_status')"
+                                    :class="sortCol === 'followup_status' ? 'bg-purple-deep/10 text-purple-deep font-bold' : 'text-slate-700 hover:text-purple-deep font-semibold'"
+                                    class="inline-flex items-center gap-1.5 px-2 py-0.5 -mx-2 rounded-md transition cursor-pointer">
+                                <span>Tindak Lanjut</span>
+                                <span class="w-2.5 text-center"
+                                      :class="sortCol === 'followup_status' ? 'text-purple-deep' : 'text-slate-400'"
+                                      x-text="sortCol === 'followup_status' ? (sortDir === 'asc' ? '↑' : '↓') : '↕'">↕</span>
+                            </button>
                         </th>
-                        <th class="px-4 py-3.5 text-left font-semibold whitespace-nowrap">Status Email</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-[#F3EAFB] bg-white">
-                    @forelse($forms as $form)
-                        @php
-                            $rowMeta = $modalPayloads[$form->id] ?? null;
-                            $isRowRead = (bool) ($rowMeta['is_read'] ?? false);
-                        @endphp
-                        <tr class="table-row-clickable transition-colors duration-150 cursor-pointer {{ $isRowRead ? 'table-row-read' : 'bg-white' }}"
-                            :class="isRowRead({{ $form->id }}) ? 'table-row-read' : 'bg-white'"
-                            @click="openDossier({{ $form->id }})">
-                            <td class="px-4 py-3.5 text-center text-black text-[13px] font-medium whitespace-nowrap">
-                                {{ ($forms->currentPage() - 1) * $forms->perPage() + $loop->iteration }}
-                            </td>
-                            <td class="px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap">
-                                {{ $form->created_at ? $form->created_at->format('d/m/Y H:i') : '-' }}
-                            </td>
-                            <td class="px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap">
-                                {{ $form->ticket_number }}
-                            </td>
-                            <td class="px-4 py-3.5 text-black text-[13px] font-medium">
-                                {{ $form->client_name ?: ($form->client?->name ?? '-') }}
-                            </td>
-                            <td class="px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap">
-                                {{ $form->form_type_label }}
-                            </td>
-                            <td class="px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap">
-                                {{ ucfirst((string) ($form->service_preference ?: 'Offline')) }}
-                            </td>
-                            <td class="px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap"
-                                x-text="payloads[{{ $form->id }}]?.inbox_status_label || @js($rowMeta['inbox_status_label'] ?? 'Baru')">
-                                {{ $rowMeta['inbox_status_label'] ?? 'Baru' }}
-                            </td>
-                            <td class="px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap">
-                                {{ $rowMeta['email_summary'] ?? '-' }}
-                            </td>
+                <tbody class="divide-y divide-[#F3EAFB] bg-white transition-opacity duration-150"
+                       :class="isLoadingList ? 'opacity-60 pointer-events-none' : 'opacity-100'">
+                    <template x-for="row in rows" :key="row.id">
+                        <tr class="table-row-clickable transition-colors duration-150 cursor-pointer"
+                            :class="(showDossierModal && Number(selectedForm?.id) === Number(row.id)) ? 'bg-purple-50/80' : (isRowRead(row.id) ? 'table-row-read' : 'bg-white')"
+                            @click="openDossier(row.id)">
+                            <td class="px-4 py-3.5 text-center text-black text-[13px] font-medium whitespace-nowrap" x-text="row.row_number"></td>
+                            <td class="px-4 py-3.5 text-center text-black text-[13px] font-medium whitespace-nowrap" x-text="row.created_at_table"></td>
+                            <td class="px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap" x-text="row.ticket_number"></td>
+                            <td class="px-4 py-3.5 text-black text-[13px] font-medium" x-text="row.client_name"></td>
+                            <td class="px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap" x-text="row.form_type_label"></td>
+                            <td class="px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap" x-text="row.service_preference"></td>
+                            <td class="px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap" x-text="payloads[row.id]?.inbox_status_label || row.inbox_status_label"></td>
                         </tr>
-                    @empty
-                        <tr>
-                            <td colspan="8" class="px-6 py-12 text-center text-slate-400 text-[13px] font-medium bg-white">
-                                Belum ada formulir masuk yang sesuai dengan filter saat ini.
-                            </td>
-                        </tr>
-                    @endforelse
+                    </template>
+                    <tr x-show="rows.length === 0" x-cloak>
+                        <td colspan="7" class="px-6 py-12 text-center text-slate-400 text-[13px] font-medium bg-white">
+                            Belum ada formulir masuk yang sesuai dengan filter saat ini.
+                        </td>
+                    </tr>
                 </tbody>
             </table>
         </div>
 
-        @if($forms->hasPages())
-            <div class="px-6 py-4 border-t border-slate-100 bg-white">
-                {{ $forms->links() }}
+        {{-- Paginasi Reaktif Tanpa Refresh Halaman --}}
+        <div x-show="pagination.total > 0" x-cloak
+             class="shrink-0 px-5 py-3 border-t border-slate-100 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 select-none">
+            <div class="flex flex-wrap items-center gap-3">
+                <p class="text-xs font-medium text-slate-500">
+                    Menampilkan <span class="text-black font-medium" x-text="pagination.first + '–' + pagination.last"></span> dari <span class="text-black font-medium" x-text="pagination.total"></span> formulir masuk
+                </p>
+
+                <div class="flex items-center gap-1.5">
+                    <span class="text-xs font-medium text-slate-500">Tampilkan</span>
+                    <select aria-label="Jumlah baris per halaman"
+                            :value="String(perPage)"
+                            @change="changePerPage($event.target.value)"
+                            class="h-[34px] pl-2.5 rounded-lg border border-[#D9C2F0] bg-white text-xs font-medium text-black focus:outline-none focus:ring-2 focus:ring-purple-deep cursor-pointer shadow-xs">
+                        <option value="12">12</option>
+                        <option value="25">25</option>
+                        <option value="50">50</option>
+                        <option value="100">100</option>
+                    </select>
+                </div>
             </div>
-        @endif
-    </div>
+
+            <nav x-show="pagination.has_pages" class="flex items-center gap-1 flex-wrap" aria-label="Navigasi Halaman">
+                <button type="button"
+                        :disabled="pagination.current_page <= 1"
+                        @click="goToPage(pagination.current_page - 1)"
+                        :class="pagination.current_page <= 1 ? 'bg-slate-50 border-slate-200 text-slate-300 cursor-not-allowed' : 'bg-white hover:bg-purple-50 border-[#D9C2F0] text-black hover:text-purple-deep shadow-xs cursor-pointer'"
+                        class="h-[34px] px-3 rounded-lg border text-xs font-semibold transition inline-flex items-center justify-center whitespace-nowrap">
+                    Sebelumnya
+                </button>
+
+                <template x-for="(pageItem, pIdx) in paginationPages()" :key="pIdx + '-' + pageItem">
+                    <span class="inline-flex">
+                        <span x-show="pageItem === '...'" class="h-[34px] px-2 text-xs font-medium text-slate-400 inline-flex items-center justify-center">&hellip;</span>
+                        <button type="button"
+                                x-show="pageItem !== '...'"
+                                @click="goToPage(pageItem)"
+                                :aria-current="Number(pageItem) === Number(pagination.current_page) ? 'page' : null"
+                                :class="Number(pageItem) === Number(pagination.current_page) ? 'bg-purple-deep border-purple-deep text-white shadow-xs' : 'bg-white hover:bg-purple-50 border-[#D9C2F0] text-black hover:text-purple-deep shadow-xs cursor-pointer'"
+                                class="h-[34px] min-w-[34px] px-2.5 rounded-lg border text-xs font-semibold transition inline-flex items-center justify-center"
+                                x-text="pageItem"></button>
+                    </span>
+                </template>
+
+                <button type="button"
+                        :disabled="pagination.current_page >= pagination.last_page"
+                        @click="goToPage(pagination.current_page + 1)"
+                        :class="pagination.current_page >= pagination.last_page ? 'bg-slate-50 border-slate-200 text-slate-300 cursor-not-allowed' : 'bg-white hover:bg-purple-50 border-[#D9C2F0] text-black hover:text-purple-deep shadow-xs cursor-pointer'"
+                        class="h-[34px] px-3 rounded-lg border text-xs font-semibold transition inline-flex items-center justify-center whitespace-nowrap">
+                    Berikutnya
+                </button>
+            </nav>
+        </div>
+    </section>
 
     {{-- ======================================================================= --}}
-    {{-- MODAL DETAIL FORMULIR KLIEN 1-TO-1 (IDENTIK DETAIL KLIEN + HEADER AKSI) --}}
+    {{-- WIDE SLIDE-OVER DRAWER BERKAS FORMULIR 1-TO-1 (PILIHAN 1A: max-w-4xl)   --}}
     {{-- STRICT: TANPA BACKDROP CLOSE & TANPA BORDER PUTIH                       --}}
     {{-- ======================================================================= --}}
     <template x-teleport="body">
         <div x-show="showDossierModal" x-cloak
-             class="fixed inset-0 z-[100] overflow-y-auto"
-             role="dialog" aria-modal="true">
+             class="fixed inset-0 z-[100] bg-[#1E0F3A]/45 backdrop-blur-[2px] flex justify-end"
+             role="dialog" aria-modal="true"
+             x-transition:enter="transition ease-out duration-150"
+             x-transition:enter-start="opacity-0"
+             x-transition:enter-end="opacity-100"
+             x-transition:leave="transition ease-in duration-100"
+             x-transition:leave-start="opacity-100"
+             x-transition:leave-end="opacity-0">
 
-            {{-- Backdrop Overlay (Tidak menutup modal saat diklik) --}}
             <div x-show="showDossierModal"
-                 x-transition:enter="ease-out duration-300"
-                 x-transition:enter-start="opacity-0"
-                 x-transition:enter-end="opacity-100"
-                 x-transition:leave="ease-in duration-200"
-                 x-transition:leave-start="opacity-100"
-                 x-transition:leave-end="opacity-0"
-                 class="fixed inset-0 bg-[#160B29]/70 backdrop-blur-md transition-opacity"></div>
+                 x-transition:enter="transition ease-out duration-200 transform"
+                 x-transition:enter-start="translate-x-full"
+                 x-transition:enter-end="translate-x-0"
+                 x-transition:leave="transition ease-in duration-150 transform"
+                 x-transition:leave-start="translate-x-0"
+                 x-transition:leave-end="translate-x-full"
+                 class="w-full max-w-4xl h-full bg-white flex flex-col shadow-[0_30px_70px_rgba(74,35,128,0.22)] overflow-hidden">
 
-            {{-- Dialog Wrapper --}}
-            <div class="min-h-full flex items-center justify-center p-3 sm:p-5 lg:p-6 text-left">
-                <div x-show="showDossierModal"
-                     x-transition:enter="ease-out duration-300"
-                     x-transition:enter-start="opacity-0 scale-95"
-                     x-transition:enter-end="opacity-100 scale-100"
-                     x-transition:leave="ease-in duration-200"
-                     x-transition:leave-start="opacity-100 scale-100"
-                     x-transition:leave-end="opacity-0 scale-95"
-                     class="relative bg-white rounded-2xl w-full max-w-4xl max-h-[calc(92vh/0.765)] flex flex-col shadow-[0_30px_70px_rgba(74,35,128,0.2)] overflow-hidden">
-
-                    {{-- Modal Header (Nama Formulir + Tombol Aksi Cepat + Download PDF + Tutup) --}}
-                    <div class="px-6 sm:px-7 py-5 bg-purple-deep/95 text-white flex flex-wrap items-center justify-between gap-3 shrink-0">
-                        <div class="min-w-0">
-                            <h3 class="text-xl sm:text-2xl font-bold text-white tracking-tight truncate" x-text="getFormTitle(selectedForm)"></h3>
-                            <p class="text-xs text-purple-100 font-medium mt-0.5 truncate"
-                               x-text="selectedForm ? ('No. Tiket: ' + selectedForm.ticket_number) : ''"></p>
+                {{-- Drawer Header (Seragam 1 Baris Stabil: Jadwalkan Booking | Profil Klien | Hubungi Klien | Download PDF | Tutup) --}}
+                <div class="relative z-20 px-6 py-4 bg-purple-deep/95 text-white flex items-center justify-between gap-3 shrink-0">
+                        <div class="min-w-0 flex-1">
+                            <h3 class="text-lg sm:text-xl font-bold text-white tracking-tight truncate" x-text="getFormTitle(selectedForm)"></h3>
+                            <p class="text-xs text-purple-100/90 font-medium mt-0.5 truncate"
+                               x-text="selectedForm && selectedForm.ticket_number ? ('No. Tiket: ' + selectedForm.ticket_number) : ''"></p>
                         </div>
 
-                        <div class="flex flex-wrap items-center gap-2 shrink-0">
-                            {{-- Tombol Hubungi WA --}}
-                            <template x-if="selectedForm?.client_whatsapp_url">
-                                <a :href="selectedForm.client_whatsapp_url"
-                                   target="_blank"
-                                   rel="noopener noreferrer"
-                                   class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white/15 hover:bg-white/25 border border-white/25 text-white text-xs font-semibold transition cursor-pointer shadow-xs backdrop-blur-xs select-none whitespace-nowrap"
-                                   title="Hubungi Klien melalui WhatsApp">
-                                    <svg class="w-3.5 h-3.5 text-white shrink-0" viewBox="0 0 16 16" fill="currentColor"><path d="M13.601 2.326A7.85 7.85 0 0 0 7.994 0C3.627 0 .068 3.558.064 7.926c0 1.399.366 2.76 1.057 3.965L0 16l4.204-1.102a7.9 7.9 0 0 0 3.79.965h.004c4.368 0 7.926-3.558 7.93-7.93A7.9 7.9 0 0 0 13.6 2.326z"/></svg>
-                                    <span>Hubungi WA</span>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            {{-- 1A. Tombol Jadwalkan Booking Aktif (anchor <a> agar mendukung klik kanan Open link in new tab) --}}
+                            <template x-if="selectedForm?.can_create_booking && selectedForm?.booking_url">
+                                <a :href="selectedForm.booking_url"
+                                   @click="markFormAsRead(selectedForm)"
+                                   class="h-[34px] inline-flex items-center gap-1.5 px-2.5 rounded-lg bg-orange hover:bg-orange/90 text-white text-xs font-semibold transition cursor-pointer shadow-xs select-none whitespace-nowrap"
+                                   title="Jadwalkan Booking Layanan">
+                                    <svg class="w-3.5 h-3.5 text-white shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                                    <span>Jadwalkan Booking</span>
                                 </a>
                             </template>
 
-                            {{-- Tombol Buat Booking (hanya tampil jika formulir belum dibooking & akun Admin) --}}
-                            <template x-if="selectedForm?.can_create_booking">
-                                <button type="button"
-                                        @click="handleCreateBooking()"
-                                        class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-orange hover:bg-orange/90 text-white text-xs font-semibold transition cursor-pointer shadow-xs select-none whitespace-nowrap"
-                                        title="Buat Booking Layanan">
-                                    <svg class="w-3.5 h-3.5 text-white shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-                                    <span>Buat Booking</span>
-                                </button>
+                            {{-- 1B. Tombol Lihat Booking (jika formulir sudah terbooking — buka halaman detail booking terkait) --}}
+                            <template x-if="selectedForm?.has_booking && selectedForm?.booking_url">
+                                <a :href="selectedForm.booking_url"
+                                   @click="markFormAsRead(selectedForm)"
+                                   class="h-[34px] inline-flex items-center gap-1.5 px-2.5 rounded-lg bg-white/15 hover:bg-white/25 border border-white/25 text-white text-xs font-semibold transition cursor-pointer shadow-xs backdrop-blur-xs select-none whitespace-nowrap"
+                                   :title="selectedForm.booking_label || 'Buka Halaman Detail Booking'">
+                                    <svg class="w-3.5 h-3.5 text-white shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                                    <span>Lihat Booking</span>
+                                </a>
                             </template>
 
-                            {{-- Tombol Profil Klien --}}
+                            {{-- 2. Tombol Buka Profil Klien --}}
                             <template x-if="selectedForm?.client_url">
                                 <a :href="selectedForm.client_url"
                                    @click="markFormAsRead(selectedForm)"
-                                   class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white/15 hover:bg-white/25 border border-white/25 text-white text-xs font-semibold transition cursor-pointer shadow-xs backdrop-blur-xs select-none whitespace-nowrap"
+                                   class="h-[34px] inline-flex items-center gap-1.5 px-2.5 rounded-lg bg-white/15 hover:bg-white/25 border border-white/25 text-white text-xs font-semibold transition cursor-pointer shadow-xs backdrop-blur-xs select-none whitespace-nowrap"
                                    title="Buka Halaman Detail Klien">
                                     <svg class="w-3.5 h-3.5 text-white shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
                                     <span>Profil Klien</span>
                                 </a>
                             </template>
 
-                            {{-- Tombol Download Laporan PDF --}}
+                            {{-- 3. Tombol Hubungi Klien --}}
+                            <template x-if="selectedForm?.client_whatsapp_url">
+                                <a :href="selectedForm.client_whatsapp_url"
+                                   target="_blank"
+                                   rel="noopener noreferrer"
+                                   class="h-[34px] inline-flex items-center gap-1.5 px-2.5 rounded-lg bg-white/15 hover:bg-white/25 border border-white/25 text-white text-xs font-semibold transition cursor-pointer shadow-xs backdrop-blur-xs select-none whitespace-nowrap"
+                                   title="Hubungi Klien melalui WhatsApp">
+                                    <svg class="w-3.5 h-3.5 text-white shrink-0" viewBox="0 0 16 16" fill="currentColor"><path d="M13.601 2.326A7.85 7.85 0 0 0 7.994 0C3.627 0 .068 3.558.064 7.926c0 1.399.366 2.76 1.057 3.965L0 16l4.204-1.102a7.9 7.9 0 0 0 3.79.965h.004c4.368 0 7.926-3.558 7.93-7.93A7.9 7.9 0 0 0 13.6 2.326zM7.994 14.521a6.6 6.6 0 0 1-3.356-.92l-.24-.144-2.494.654.666-2.433-.156-.251a6.56 6.56 0 0 1-1.007-3.505c0-3.626 2.957-6.584 6.591-6.584a6.56 6.56 0 0 1 4.66 1.931 6.56 6.56 0 0 1 1.928 4.66c-.004 3.639-2.961 6.592-6.592 6.592m3.615-4.934c-.197-.099-1.17-.578-1.353-.646-.182-.065-.315-.099-.445.099-.133.197-.513.646-.627.775-.114.133-.232.148-.43.05-.197-.1-.836-.308-1.592-.985-.59-.525-.985-1.175-1.103-1.372-.114-.198-.011-.304.088-.403.087-.088.197-.232.296-.346.1-.114.133-.198.198-.33.065-.134.034-.248-.015-.347-.05-.099-.445-1.076-.612-1.47-.16-.389-.323-.335-.445-.34-.114-.007-.247-.007-.38-.007a.73.73 0 0 0-.529.247c-.182.198-.691.677-.691 1.654s.71 1.916.81 2.049c.098.133 1.394 2.132 3.383 2.992.47.205.84.326 1.129.418.475.152.904.129 1.246.08.38-.058 1.171-.48 1.338-.943.164-.464.164-.86.114-.943-.049-.084-.182-.133-.38-.232"/></svg>
+                                    <span>Hubungi Klien</span>
+                                </a>
+                            </template>
+
+                            {{-- 4. Tombol Download Laporan PDF --}}
                             <button type="button"
                                     @click="printPdf(selectedForm)"
                                     :disabled="isPrintingPdf || !selectedForm"
-                                    class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white/15 hover:bg-white/25 border border-white/25 text-white text-xs font-semibold transition cursor-pointer shadow-xs backdrop-blur-xs select-none disabled:opacity-60 disabled:cursor-not-allowed whitespace-nowrap"
+                                    class="h-[34px] inline-flex items-center gap-1.5 px-2.5 rounded-lg bg-white/15 hover:bg-white/25 border border-white/25 text-white text-xs font-semibold transition cursor-pointer shadow-xs backdrop-blur-xs select-none disabled:opacity-60 disabled:cursor-not-allowed whitespace-nowrap"
                                     title="Download / Cetak Laporan PDF">
                                 <template x-if="!isPrintingPdf">
                                     <svg class="w-3.5 h-3.5 text-white shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
@@ -531,20 +900,19 @@
                                 <span x-text="isPrintingPdf ? 'Menyiapkan...' : 'Download PDF'"></span>
                             </button>
 
-                            {{-- Tombol Tutup (X) --}}
+                            {{-- 5. Tombol Tutup (X) --}}
                             <button type="button"
                                     @click="closeDossierModal()"
-                                    class="w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center transition cursor-pointer shrink-0 text-xl font-bold"
+                                    class="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center transition cursor-pointer shrink-0 text-lg font-bold"
                                     title="Tutup">
                                 &times;
                             </button>
                         </div>
                     </div>
 
-                    {{-- Modal Body (1-to-1 Identik Detail Klien untuk Seluruh 7 Jenis Formulir) --}}
-                    <div class="p-6 sm:p-8 overflow-y-auto custom-scrollbar space-y-6 text-black bg-white flex-1">
-                        @include('client-forms.partials.dossier-modal-body')
-                    </div>
+                {{-- Drawer Body (1-to-1 Identik Detail Klien untuk Seluruh 7 Jenis Formulir) --}}
+                <div class="p-6 sm:p-8 overflow-y-auto custom-scrollbar space-y-6 text-black bg-white flex-1">
+                    @include('client-forms.partials.dossier-modal-body')
                 </div>
             </div>
         </div>

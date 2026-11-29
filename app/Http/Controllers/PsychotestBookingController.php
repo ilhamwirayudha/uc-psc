@@ -781,83 +781,52 @@ class PsychotestBookingController extends Controller
 
         $headers = [
             'No',
-            'Tanggal Layanan',
-            'Kategori',
-            'Kode Skema',
-            'Perusahaan',
-            'Nama Klien / Kandidat',
-            'Jabatan',
-            'Kehadiran',
-            'PIC',
-            'Paket Layanan',
-            'Psikolog',
-            'Metode Kirim',
-            'Tanggal Resi',
-            'No. Resi',
-            'Harga Dasar per Klien (Rp)',
-            'Nominal Final Order (Rp)',
-            'Status Bayar',
+            'Tanggal',
+            'Nama',
+            'Jenis Psikotes / Layanan',
+            'Biaya (Rp)',
         ];
 
         $rows = [];
         $rowNo = 1;
         foreach ($recapBookings as $b) {
-            $paymentLabel = $b->billing_scheme === '-' ? 'Gratis / Deal Khusus' : match ($b->payment_workflow_status) {
-                'lunas' => 'Lunas',
-                'lunas_overtime' => 'Lunas (Overtime)',
-                'draft_ke_finance' => 'Pengajuan Nota (Finance)',
-                'menunggu_bayar' => 'Menunggu VA',
-                default => ($b->isPaid() ? 'Lunas' : 'Belum Ada Tagihan'),
-            };
-
             $orderFinalAmount = $b->final_price !== null ? (float) $b->final_price : (float) ($b->price ?? 0);
 
             if ($b->kategori === 'psikotes' && $b->candidates->isNotEmpty()) {
                 $billableCount = $b->candidates->where('attendance_status', '!=', 'absen')->count();
-                foreach ($b->candidates as $cIdx => $cand) {
+                foreach ($b->candidates as $cand) {
                     $unitPrice = $cand->isAbsent()
                         ? 0.0
-                        : (float) ($cand->serviceItem?->unit_price ?? ($billableCount > 0 ? ((float) ($b->price ?? 0) / $billableCount) : 0));
+                        : ($billableCount === 1 && $b->final_price !== null
+                            ? $orderFinalAmount
+                            : (float) ($cand->serviceItem?->unit_price ?? ($billableCount > 0 ? ((float) ($b->price ?? 0) / $billableCount) : 0)));
+
+                    $nameDisplay = $cand->candidate_name
+                        . ($b->company?->name ? ' (' . $b->company->name . ')' : '')
+                        . ($cand->is_kilat ? ' [KILAT]' : '')
+                        . ($cand->isAbsent() ? ' [Absen]' : '');
 
                     $rows[] = [
                         $rowNo++,
                         $b->tanggal_dijadwalkan ? $b->tanggal_dijadwalkan->format('d/m/Y') : '-',
-                        'Psikotes',
-                        $b->billing_scheme,
-                        $b->company?->name ?? '-',
-                        $cand->candidate_name . ($cand->is_kilat ? ' [KILAT]' : ''),
-                        $cand->target_position ?: '-',
-                        ucfirst($cand->attendance_status),
-                        $b->pic_name ?? '-',
+                        $nameDisplay,
                         $cand->serviceItem?->service_package_name ?: ($b->service_package_name ?: 'Psikotes'),
-                        $cand->assignedPsikolog?->name ?? '-',
-                        $b->delivery_mode_label,
-                        $cand->resi_date ? $cand->resi_date->format('d/m/Y') : '-',
-                        $cand->resi_number ?: '-',
                         $unitPrice,
-                        $cIdx === 0 ? $orderFinalAmount : '',
-                        $paymentLabel,
                     ];
                 }
             } else {
+                $nameDisplay = $b->client?->name
+                    ?: ($b->company?->name ?? '-');
+                if ($b->client?->name && $b->company?->name) {
+                    $nameDisplay = $b->client->name . ' (' . $b->company->name . ')';
+                }
+
                 $rows[] = [
                     $rowNo++,
                     $b->tanggal_dijadwalkan ? $b->tanggal_dijadwalkan->format('d/m/Y') : '-',
-                    $b->kategori === 'psikotes' ? 'Psikotes' : 'Konseling',
-                    $b->billing_scheme,
-                    $b->company?->name ?? ($b->kategori === 'konseling' ? 'Internal UC / HCM' : '-'),
-                    $b->client?->name ?? '-',
-                    '-',
-                    '-',
-                    $b->pic_name ?? '-',
+                    $nameDisplay,
                     $b->service_package_name ?: ($b->kategori === 'psikotes' ? 'Psikotes' : 'Konseling'),
-                    $b->counselor?->name ?? '-',
-                    $b->kategori === 'psikotes' ? $b->delivery_mode_label : '-',
-                    '-',
-                    '-',
-                    (float) ($b->price ?? 0),
                     $orderFinalAmount,
-                    $paymentLabel,
                 ];
             }
         }

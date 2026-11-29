@@ -20,7 +20,7 @@
                                             <div class="p-5 sm:p-6">
                                                 <div class="space-y-4">
                                                     <div>
-                                                        <label class="block text-xs font-medium text-slate-500 mb-1">Pernyataan</label>
+                                                        <label class="block text-xs font-medium text-slate-500 mb-1">Status Persetujuan</label>
                                                         <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex flex-col justify-center">
                                                             <div class="flex items-center gap-2 mt-1">
                                                             <svg class="w-4 h-4 text-emerald-600 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
@@ -4665,23 +4665,21 @@
                                             <div class="p-5 sm:p-6 space-y-4">
                                                 <div>
                                                     <label class="block text-xs font-medium text-slate-500 mb-1">Declaration Status</label>
-                                                    <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black">
-                                                        <div class="flex items-center gap-2 ">
-                                                        <svg class="w-4 h-4 text-emerald-600 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                                                            <polyline points="20 6 9 17 4 12"></polyline>
-                                                        </svg>
-                                                        <span class="text-black text-sm font-medium whitespace-pre-wrap break-words" x-text="selectedForm.consent_agreed ? 'Agreed' : (selectedForm.answers.consent_agree || 'Agreed')"></span>
-                                                    </div>
-                                                    <p class="text-sm text-slate-500 leading-relaxed">"I declare that all information provided in this Biography Form is true, accurate, and filled with full honesty."</p>
+                                                    <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex flex-col justify-center">
+                                                        <div class="flex items-center gap-2 mt-1">
+                                                            <svg class="w-4 h-4 text-emerald-600 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                                                                <polyline points="20 6 9 17 4 12"></polyline>
+                                                            </svg>
+                                                            <span class="text-black text-sm font-medium whitespace-pre-wrap break-words" x-text="selectedForm.consent_agreed ? 'Agreed' : (selectedForm.answers.consent_agree || 'Agreed')"></span>
+                                                        </div>
+                                                        <p class="text-xs text-slate-500 mt-1 leading-relaxed">"I declare that all information provided in this Biography Form is true, accurate, and filled with full honesty."</p>
                                                     </div>
                                                 </div>
                                                 <div>
                                                     <label class="block text-xs font-medium text-slate-500 mb-1">Submission Timestamp</label>
-                                                    <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black">
-                                                        <div class="flex items-center justify-between gap-2">
-                                                        <div class="text-black text-sm font-medium" x-text="formatFormSubmissionDate(selectedForm.created_at || selectedForm.consent_agreed_at)"></div>
-                                                        <div class="text-black text-sm font-medium" x-text="formatFormSubmissionTime(selectedForm.created_at || selectedForm.consent_agreed_at)"></div>
-                                                    </div>
+                                                    <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center justify-between gap-2 text-sm font-medium text-black">
+                                                        <div x-text="formatFormSubmissionDate(selectedForm.created_at || selectedForm.consent_agreed_at)"></div>
+                                                        <div x-text="formatFormSubmissionTime(selectedForm.created_at || selectedForm.consent_agreed_at)"></div>
                                                     </div>
                                                 </div>
                                             </div>

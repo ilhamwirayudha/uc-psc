@@ -1,12 +1,12 @@
 @php
 if (!function_exists('buildBookingDataPayload')) {
     function buildBookingDataPayload($booking) {
-        $jamDibuat = $booking->created_at ? $booking->created_at->format('H:i:s') . ' WIB' : '00:00:00 WIB';
+        $jamDibuat = $booking->created_at ? $booking->created_at->format('H:i') : '-';
         $jamSesi = null;
         if ($booking->session_start && $booking->session_end) {
-            $jamSesi = substr($booking->session_start, 0, 5) . ' - ' . substr($booking->session_end, 0, 5) . ' WIB';
+            $jamSesi = substr($booking->session_start, 0, 5) . ' - ' . substr($booking->session_end, 0, 5);
         } elseif ($booking->session_start) {
-            $jamSesi = substr($booking->session_start, 0, 5) . ' WIB';
+            $jamSesi = substr($booking->session_start, 0, 5);
         } elseif ($booking->notes && preg_match('/(?:Waktu|Jam Pelaksanaan)\s*:\s*([^\n\r\]]+)/i', $booking->notes, $matches)) {
             $jamSesi = trim($matches[1]);
         }
@@ -41,8 +41,8 @@ if (!function_exists('buildBookingDataPayload')) {
                 'kategori' => $b->kategori,
                 'status' => $b->status,
                 'status_label' => ucfirst(str_replace('_', ' ', $b->status)),
-                'tanggal_dibuat' => $b->tanggal_booking_dibuat->format('d M Y'),
-                'tanggal_dijadwalkan' => $b->tanggal_dijadwalkan ? $b->tanggal_dijadwalkan->format('d M Y') : 'Belum Dijadwalkan',
+                'tanggal_dibuat' => $b->tanggal_booking_dibuat ? $b->tanggal_booking_dibuat->locale('id')->isoFormat('D MMMM Y') : '-',
+                'tanggal_dijadwalkan' => $b->tanggal_dijadwalkan ? $b->tanggal_dijadwalkan->locale('id')->isoFormat('D MMMM Y') : 'Belum Dijadwalkan',
                 'counselor_name' => $b->counselor?->name,
                 'staff_penguji_name' => $b->staffPenguji?->name,
                 'notes' => $b->notes,

@@ -1,7 +1,7 @@
 # Living PRD — UC PSC Management System
 
 > **Status Dokumen:** Living PRD (Aktif & Terverifikasi dengan Staff UC PSC)  
-> **Tanggal Pembaruan Terakhir:** 24 November 2026  
+> **Tanggal Pembaruan Terakhir:** 27 November 2026  
 > **Lokasi Repositori:** `uc-psc` (Laravel `^13.8`, PHP `^8.3`, Blade, Alpine.js, Tailwind CSS via Vite)  
 > **Rujukan Standar UI/UX & Kode:** [AGENTS.md](../AGENTS.md)
 
@@ -48,8 +48,8 @@ Sistem menerapkan **3 role terautentikasi yang murni (tanpa perangkapan peran)**
    - Menyimpan seluruh perusahaan/unit klien UC PSC secara terpisah per unit/entitas beserta atribut **`Kategori`: `Kerja Sama` atau `Umum`** (tanpa kolom masa berlaku PKS karena wewenang kontrak berada di tingkat Fakultas), data kontak perusahaan (`Email`, `No. Telepon`, `Alamat` wajib; `NIB` & `NPWP` opsional — NPWP hanya dibutuhkan bila klien meminta faktur pajak), serta **1 PIC utama** (`Nama PIC` & `Email PIC` wajib; `No. WA/Telepon PIC` opsional karena belum tentu selalu didapat di awal).
    - **Hak Akses:** **Admin & Staff** dapat melihat, menambah, dan mengedit data perusahaan/PIC (termasuk tombol cepat *"+ Perusahaan Baru"* pada form Buat Booking Psikotes); **hapus permanen khusus Admin** (hanya jika belum memiliki riwayat booking).
    - **Catatan Skema Rekap (`R`):** Tidak semua perusahaan berkategori `Kerja Sama` memakai Rekap Bulanan (`R`); saat ini skema `R` khusus diterapkan untuk **Wings Group**, sementara perusahaan lain dapat memakai skema Reguler (`v`) sesuai pilihan saat booking.
-2. **Master Data Hari Libur Nasional (`holidays` — dikelola langsung di database)**
-   - Daftar tanggal libur nasional (di luar Sabtu–Minggu) yang diinput langsung ke tabel database untuk menghitung SLA pengiriman laporan UC PSC ke klien berdasarkan **hari kerja**.
+2. **Master Data Hari Libur Nasional & Cuti Bersama UC (`holidays` — Menu Web `/kalender` → Tombol `Hari Libur & Cuti` khusus Admin)**
+   - Daftar tanggal libur nasional dan cuti bersama UC (di luar Sabtu–Minggu) yang dikelola langsung oleh **Admin** melalui modal **Kelola Hari Libur & Cuti Bersama UC** di halaman **Kalender** (sekaligus tampil pada grid kalender operasional). Setiap penambahan atau penghapusan tanggal libur otomatis menghitung ulang dan memundurkan SLA hari kerja pengiriman laporan Psikotes aktif (`5 hari kerja` / `KILAT 1 hari kerja`).
 3. **Master Data Psikolog (`counselors` + akun login `psikolog`)**
    - Satu daftar master Psikolog yang digunakan bersama oleh layanan **Konseling** dan **Psikotes**, terhubung ke akun pengguna ber-role `psikolog`.
 4. **Master Pricelist Layanan (`config/service_catalog.php`)**
@@ -98,9 +98,9 @@ Sistem menerapkan **3 role terautentikasi yang murni (tanpa perangkapan peran)**
 | `/formulir-riwayat-hidup-konseling-dewasa` | `dewasa` | `DWS` | Konseling | Simpan `Client` & `ClientForm` berstatus `"Belum Dibooking"` *(booking dibuat manual oleh Admin)* |
 | `/formulir-riwayat-hidup-konseling-pra-nikah` | `pra_nikah` | `PRN` | Konseling | Simpan `Client` & `ClientForm` berstatus `"Belum Dibooking"` *(booking dibuat manual oleh Admin)* |
 | `/formulir-riwayat-hidup-konseling-pernikahan` | `pernikahan` | `NIK` | Konseling | Simpan `Client` & `ClientForm` berstatus `"Belum Dibooking"` *(booking dibuat manual oleh Admin)* |
-| `/biography-form-english` | `biography_en` | `BIO` | Fleksibel WNA | Simpan `Client` & `ClientForm` berstatus `"Belum Dibooking"` *(klasifikasi & pembuatan booking dilakukan manual oleh Admin)* |
-| `/formulir-riwayat-hidup-non-industri` | `non_industri` | `NIN` | Psikotes Non-Industri | **Hanya simpan `Client` & `ClientForm` berstatus `"Belum Dibooking"`** *(tidak auto-create Booking)* |
-| `/formulir-riwayat-hidup-industri` | `industri` | `IND` | Psikotes Industri | **Hanya simpan `Client` & `ClientForm` berstatus `"Belum Dibooking"`** *(tanpa kolom nama perusahaan di GForm karena perusahaan berasal dari Surat Pengantar; di-backfill otomatis saat Admin memasangkan ke Booking Psikotes)* |
+| `/biography-form-english` | `biography_en` | `BIO` | Psikotes (WNA / English) | Simpan `Client` & `ClientForm` berstatus `"Belum Dibooking"` dan **hanya masuk ke antrean Layanan Psikotes** *(tidak ada layanan konseling berbahasa Inggris; konfirmasi Kak Ayu 27 Nov 2026)* |
+| `/formulir-riwayat-hidup-non-industri` | `non_industri` | `NIN` | Psikotes Non-Industri | **Hanya simpan `Client` & `ClientForm` berstatus `"Belum Dibooking"`** *(tidak auto-create Booking; penentuan tanggal tetap via WA tanpa kolom preferensi tanggal di form)* |
+| `/formulir-riwayat-hidup-industri` | `industri` | `IND` | Psikotes Industri | **Hanya simpan `Client` & `ClientForm` berstatus `"Belum Dibooking"`** *(tanpa kolom nama perusahaan maupun preferensi tanggal di GForm karena koordinasi via WA/Surat Pengantar; nama perusahaan di-backfill otomatis saat Admin memasangkan ke Booking Psikotes)* |
 
 - Nomor tiket unik: `PSC-{PREFIX}-{YYMMDD}-{4_HEX}`.
 - Pencocokan klien saat submit menggunakan kombinasi **Nama + No. HP** (aman untuk orang tua yang mendaftarkan >1 anak dengan nomor WA sama).
@@ -125,9 +125,10 @@ Status sesi Konseling mengikuti 8 tahapan resmi + pembatalan:
 
 - **Sumber Pembayaran:** `Pribadi (Bayar H-1)` (`v`) atau `Internal UC / HCM (Rekap Bulanan — I)` (`I`).
 - **Sesi Lanjutan (*Follow-up*):** Pembuatan booking lanjutan terhubung ke sesi sebelumnya melalui `follow_up_of_booking_id`.
+- **Otomatisasi Tahap `Konseling Selesai`:** Apabila sesi konseling sudah melewati batas jadwal berakhir (+ toleransi 30 menit) **dan** seluruh tagihan dasar (serta tagihan *overtime* bila terjadi *overtime*) berstatus lunas, sesi otomatis masuk ke tabel/tahap **`Konseling Selesai`**.
 
-### 5.2 Aturan Durasi & *Overtime* (Kelipatan Jam — Opsi A)
-- Durasi standar per sesi = **60 menit**, dengan masa toleransi hingga **90 menit**.
+### 5.2 Aturan Durasi & *Overtime* (Kelipatan Jam — 1 Sesi Penuh)
+- Durasi standar per sesi = **60 menit**, dengan masa toleransi hingga **90 menit**. Tarif *overtime* setara **1 sesi penuh** sesuai katalog harga masing-masing tier *(terkonfirmasi 27 Nov 2026)*.
 - Ketika `Jam Masuk` (`session_start`) dan `Jam Keluar` (`session_end`) dicatat oleh Admin pada status realisasi (`perlu_bayar_overtime`, `perlu_sesi_lanjutan`, `selesai`):
   - Total durasi ≤ 90 menit → **Tidak Overtime** (`0x`).
   - Total durasi **> 90 menit** → **Overtime kelipatan langsung per blok 60 menit** (`ceil((total_menit - 60) / 60)`):
@@ -172,7 +173,9 @@ Admin menentukan penugasan tim untuk 5 peran (*multi-select*):
 | **Skorer Manual** | Multi-select **kolektif di level batch** | Staff yang mengerjakan skoring manual. |
 | **Skorer Software** | Multi-select **kolektif di level batch** | Staff yang mengerjakan skoring menggunakan software psikotes. |
 
+- **Penugasan Psikotes Individu Tanpa Staf *(Konfirmasi 27 Nov 2026)*:** Untuk psikotes individu (1 orang), pelaksanaan **diperbolehkan ditangani oleh Psikolog saja tanpa Staf** *(meskipun mayoritas tetap melibatkan Staf)*. Oleh karena itu, syarat booking Psikotes keluar dari tahap `Menunggu Jadwal` ke `Terbooking` / `Layanan Sedang Berjalan` cukup terpenuhinya **Tanggal Tes + Psikolog** *(kecuali paket Non-Industri Khusus yang memakai Staf/Admin)*.
 - **Pengecualian Paket `Psikotes Non-Industri Khusus`:** Tidak membutuhkan penugasan **Psikolog** dan **Tester**. Tahap `Psikotes` dicentang oleh Admin atau Staff yang bertugas di job tersebut, sedangkan `Draft HPP` dicentang oleh **Admin**.
+- **Mekanisme Konfirmasi Selesai Tugas *(Konfirmasi 27 Nov 2026)*:** Penandaan selesai tugas oleh Staf/Psikolog (`Psikotes`, `Skoring`, `Draft HPP`, `Editing`) cukup menggunakan **centang biasa tanpa kewajiban unggah/link bukti**, karena keabsahan hasil kerja langsung terpantau melalui Log Aktivitas dan pemeriksaan kualitas pada tahap `Approval` Admin.
 
 ### 6.3 Pelacakan Progres Per-Kandidat & *Sequential Gate*
 Pelacakan dilakukan **per kandidat** dengan urutan centang berurutan (*sequential blocking*):
@@ -188,10 +191,10 @@ Pelacakan dilakukan **per kandidat** dengan urutan centang berurutan (*sequentia
 8. **`Cetak`** *(Kondisional)* — wajib dicentang **Admin** setelah `Approval` bila metode pengiriman adalah `Hardcopy` atau `Keduanya`; dilewati bila `Softcopy`.
 9. **`Kirim`** *(+ `Tanggal Resi` & `No Resi` bila `Hardcopy` / `Keduanya`)* — dicentang oleh **Admin**.
    - **Kirim Batch + Resi:** Untuk metode `Hardcopy` / `Keduanya`, Admin dapat mengirim seluruh kandidat siap kirim dalam 1 batch sekaligus dengan **1 Tanggal Resi & 1 No. Resi** (mengikuti pengiriman fisik bersama Invoice).
-   - **Gerbang Pembayaran (*Payment Gate*):**
-     - `Reguler (v)`: tombol `Kirim` terkunci hingga status `Bayar` = Lunas.
-     - `Rekap Internal (I)` & `Rekap Perusahaan (R)`: **diperbolehkan `Kirim` mendahului `Bayar`** (ditagih akhir bulan).
-     - `Gratis / Deal Khusus (-)`: langsung boleh `Kirim`.
+   - **Gerbang Pembayaran (*Payment Gate* — Pembaruan 27 Nov 2026):**
+     - **Metode `Softcopy` (termasuk skema `Reguler (v)`):** **diperbolehkan `Kirim` mendahului `Bayar` (sebelum lunas)** karena invoice baru dikirim setelah selesai diproses oleh UC Finance; booking yang belum dibayar tetap muncul di tabel/KPI **`Belum Bayar`** untuk pemantauan penagihan.
+     - **Metode `Hardcopy` / `Keduanya (Hardcopy & Invoice)` pada skema `Reguler (v)`:** pengiriman fisik (`Kirim` + Resi) tetap terkunci hingga pembayaran lunas *(khusus metode `Keduanya`, centang `Softcopy` tetap dapat dilakukan lebih dulu setelah `Approval`)*.
+     - `Rekap Internal (I)`, `Rekap Perusahaan (R)`, & `Gratis / Deal Khusus (-)`: **diperbolehkan `Kirim` mendahului `Bayar`**.
 
 ### 6.4 Jalur Cepat Klien `KILAT` (Opsi A)
 - Kandidat `KILAT` tampil otomatis di **Panel "Prioritas KILAT"** pada Dashboard dan halaman Layanan Psikotes beserta *countdown* deadline **H+1**.
@@ -218,8 +221,9 @@ Alur pengajuan nota dan pembayaran tetap *email-driven* antara UC PSC, UC Financ
   - **Konseling Internal UC / HCM (`I`):** Masuk **Rekap Bulanan (`I`)**, tidak masuk pengingat tagihan H-1 personal.
   - **Psikotes (`I` & `R`):** Laporan tetap dikirim terlebih dahulu, penagihan direkap akhir bulan berdasarkan **tanggal pelaksanaan tes (`tanggal_dijadwalkan`)**.
 - **Rekap Akhir Bulan (`I` & `R`) + Export Excel (`.xlsx`):**
-  - Mencakup seluruh order Psikotes (`I` / `R`) dan Konseling Internal UC / HCM (`I`) pada bulan pelaksanaan terkait, menampilkan rincian **nama per klien/kandidat** untuk order perusahaan pada tampilan web maupun baris export Excel (`.xlsx`) siap lampir ke UC Finance/Internal.
-- **Ruangan Offline Default:** Layanan tatap muka secara standar dilaksanakan di **Ruang 2133** (dengan input teks bebas apabila penuh dan meminjam ruangan tentatif lain di Lantai 21).
+  - Mencakup seluruh order Psikotes (`I` / `R`) dan Konseling Internal UC / HCM (`I`) pada bulan pelaksanaan terkait, menampilkan rincian **nama per klien/kandidat** pada tampilan web.
+  - File **Export Excel (`.xlsx`)** disusun ringkas sesuai format kebutuhan UC Finance *(konfirmasi Kak Ayu 27 Nov 2026)* dengan **5 kolom inti**: `No`, `Tanggal`, `Nama`, `Jenis Psikotes / Layanan`, dan `Biaya (Rp)`.
+- **Ruangan Offline Default:** Layanan offline secara standar dilaksanakan di **Ruang 2133** (dengan input teks bebas apabila penuh dan meminjam ruangan tentatif lain di Lantai 21).
 
 ---
 
@@ -240,14 +244,14 @@ Alur pengajuan nota dan pembayaran tetap *email-driven* antara UC PSC, UC Financ
 
 ## 10. Status Implementasi, Roadmap, & Pelacakan Fitur (*Feature Tracker*)
 
-### 10.1 Fitur yang Sudah Terimplementasi & Terverifikasi (per 24 November 2026)
-- **7 Formulir Pendaftaran Publik (`/daftar/*`):** Seluruh template (`anak`, `dewasa`, `pra_nikah`, `pernikahan`, `biography_en`, `non_industri`, `industri`) beserta validasi lokal Bahasa Indonesia, batas panjang realistis (`max:*`), penyimpanan ke `clients` & `client_forms`, penomoran tiket otomatis, pencetakan dossier PDF/print, sinkronisasi revisi biodata (`Client::syncToClientForms()`), serta manajemen respon & export CSV pada `/formulir-klien` telah aktif.
-- **Sistem Notifikasi Formulir Masuk & Log Tindak Lanjut (`/log-formulir-masuk`):** Notifikasi otomatis in-app (`form_notifications`) dan email HTML + plain-text via SMTP (`IncomingClientFormMail`, non-blocking, idempoten, dengan toggle opt-out per akun di `/profil-saya?tab=pengaturan` dan saklar global `INCOMING_FORM_EMAIL_ENABLED`), Lonceng Notifikasi real-time di header aplikasi (polling 10 detik, unread badge, popover daftar terbaru, tandai dibaca, auto-open modal), halaman terpusat **Log Formulir Masuk** dengan 4 status tindak lanjut (`Baru`, `Sudah Dibaca`, `Konfirmasi Jadwal`, `Sudah Dibooking`) yang tersinkron otomatis dengan proses booking, tombol cepat WhatsApp (`Hubungi Klien` & `Koordinasi Tim`), serta riwayat status email dan aksi **Kirim Ulang Email** (khusus Admin & Staff; terblokir `403` untuk Psikolog).
-- **Alur Operasional Konseling & Psikotes:** Pembuatan booking multi-paket & multi-jabatan, penugasan 5 peran tim, *sequential gate* (`Psikotes → Skoring → Surat Keluar → Draft HPP → Editing → Approval → Softcopy → Cetak → Kirim`), jalur prioritas `KILAT`, kirim batch 1 resi, penagihan peserta hadir saja, multi-KILAT per psikolog, overtime kelipatan jam (Opsi A), reschedule psikolog aman (< 24 jam), dan konseling internal UC/HCM (`I`).
-- **Rekap Bulanan & Export Finance:** Rekap `I`/`R` per bulan pelaksanaan tes, rincian per-kandidat, serta export `.xlsx` (termasuk baris per-klien/kandidat).
-- **Kelola Penugasan, Kalender, & GCal OAuth Per-User:** Beban tugas real-time, reassign tugas, kalender operasional, serta sinkronisasi event GCal per-user (menunggu konfigurasi Client ID/Secret produksi).
-- **Hak Akses Backend & Filter Data 3 Role:** Middleware, `Policy`, `visibleToUser`, penyembunyian menu Administrasi dan tombol Admin (`Approval`, `Tandai Kilat Terkirim`, `Bayar`, `Buat Booking`) sudah berjalan di level controller dan kondisi Blade.
-- **Master Data Perusahaan & Hari Libur:** Menu web **Daftar Perusahaan** & **Detail Perusahaan** (`/daftar-perusahaan`) beserta modal tambah cepat pada *Buat Booking Psikotes* telah aktif (Admin & Staff dapat tambah/edit, hapus khusus Admin; `No. WA PIC`, `NIB`, dan `NPWP` opsional sesuai konfirmasi Kak Ayu 23 Nov 2026), sementara tabel `holidays` tetap dikelola langsung via database/seeder.
+### 10.1 Fitur yang Sudah Terimplementasi & Terverifikasi (per 27 November 2026)
+- **7 Formulir Pendaftaran Publik (`/daftar/*`):** Seluruh template (`anak`, `dewasa`, `pra_nikah`, `pernikahan`, `biography_en`, `non_industri`, `industri`) beserta validasi lokal Bahasa Indonesia, batas panjang realistis (`max:*`), penyimpanan ke `clients` & `client_forms`, penomoran tiket otomatis, pencetakan dossier PDF/print, sinkronisasi revisi biodata (`Client::syncToClientForms()`), serta manajemen respon & export CSV pada `/formulir-klien` telah aktif. `Biography Form (English)` otomatis diarahkan eksklusif ke antrean **Layanan Psikotes**.
+- **Sistem Notifikasi Formulir Masuk & Inbox Log Formulir Masuk (`/log-formulir-masuk`):** Notifikasi otomatis in-app (`form_notifications`) dan email HTML + plain-text via SMTP (`IncomingClientFormMail`, non-blocking, idempoten, dengan toggle opt-out per akun di `/profil-saya?tab=pengaturan` dan saklar global `INCOMING_FORM_EMAIL_ENABLED`), Lonceng Notifikasi real-time di header aplikasi (polling 10 detik, unread badge, popover daftar terbaru, tandai dibaca, auto-open modal), serta halaman **Log Formulir Masuk** bergaya **Inbox 2 status** (`Baru` berwarna putih bersih → otomatis menjadi `Sudah Dibaca` dengan baris menggelap abu-abu begitu modal ditutup) yang menggunakan **Modal Dossier 1-to-1 identik Detail Klien** dilengkapi tombol aksi header (`Hubungi WA`, `Buat Booking`, `Profil Klien`, `Download PDF`) — khusus Admin & Staff (`403` untuk Psikolog).
+- **Alur Operasional Konseling & Psikotes:** Tampilan halaman Layanan Konseling (6 kartu KPI & 6 tabel tahap) dan Layanan Psikotes (7 kartu KPI & 7 tabel tahap) dengan filter multi-select checkbox status, tampilan tabel 5½ baris (*peek affordance*), otomatisasi tahap `Konseling Selesai` (toleransi 30 menit + lunas), psikotes individu diperbolehkan ditangani Psikolog saja tanpa Staf, *sequential gate* (`Psikotes → Skoring → Surat Keluar → Draft HPP → Editing → Approval → Softcopy → Cetak → Kirim`) dengan centang sederhana (tanpa wajib bukti) dan tahapan administratif terkunci khusus Admin, izin pengiriman **Softcopy sebelum lunas** pada skema Reguler (`v`), jalur prioritas `KILAT`, kirim batch 1 resi, penagihan peserta hadir saja, multi-KILAT per psikolog, overtime kelipatan jam 1 sesi penuh, reschedule psikolog aman (< 24 jam), dan konseling internal UC/HCM (`I`).
+- **Rekap Bulanan & Export Excel Ringkas Finance:** Rekap `I`/`R` per bulan pelaksanaan tes, rincian per-kandidat di web, serta export `.xlsx` ringkas 5 kolom (`No`, `Tanggal`, `Nama`, `Jenis Psikotes / Layanan`, `Biaya (Rp)`).
+- **Kelola Penugasan, Kalender, Hari Libur UC, & GCal OAuth Per-User:** Beban tugas real-time, reassign tugas, kalender operasional, fitur **Kelola Hari Libur & Cuti Bersama UC** (khusus Admin di halaman Kalender, otomatis memundurkan SLA hari kerja Psikotes), serta sinkronisasi event GCal per-user (menunggu konfigurasi Client ID/Secret produksi).
+- **Hak Akses Backend & Filter Data 3 Role:** Middleware, `Policy`, `visibleToUser`, penyembunyian menu Administrasi dan tombol Admin (`Approval`, `Tandai Kilat Terkirim`, `Bayar`, `Buat Booking`, `Hari Libur & Cuti`) sudah berjalan di level controller dan kondisi Blade.
+- **Master Data Perusahaan:** Menu web **Daftar Perusahaan** & **Detail Perusahaan** (`/daftar-perusahaan`) beserta modal tambah cepat pada *Buat Booking Psikotes* telah aktif (Admin & Staff dapat tambah/edit, hapus khusus Admin; `No. WA PIC`, `NIB`, dan `NPWP` opsional sesuai konfirmasi Kak Ayu).
 
 ### 10.2 Fitur Wajib yang Belum Dibangun (*Backlog Utama*)
 

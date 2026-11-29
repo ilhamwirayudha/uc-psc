@@ -5,7 +5,10 @@ namespace App\Http\Controllers;
 use App\Models\Booking;
 use App\Models\Client;
 use App\Models\Counselor;
+use App\Models\Holiday;
 use App\Models\User;
+use App\Services\ActivityLogger;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 
 class OperationalCalendarController extends Controller
@@ -134,6 +137,39 @@ class OperationalCalendarController extends Controller
             ];
         }
 
+        // --- Agregasi 3: Hari Libur & Cuti Bersama UC ---
+        $holidays = Holiday::orderBy('date')->get();
+        foreach ($holidays as $holiday) {
+            if (!$holiday->date) {
+                continue;
+            }
+            $dateStr = $holiday->date->format('Y-m-d');
+            $calendarEvents[] = [
+                'id' => 'holiday-' . $holiday->id,
+                'category' => 'holiday',
+                'category_label' => 'Hari Libur / Cuti Bersama',
+                'bg_chip' => 'bg-rose-600 hover:bg-rose-700 text-white',
+                'dot_color' => 'bg-rose-500',
+                'date' => $dateStr,
+                'formatted_date' => $holiday->date->locale('id')->isoFormat('dddd, D MMMM Y'),
+                'title' => 'Libur: ' . $holiday->name,
+                'short_title' => 'Libur: ' . $holiday->name,
+                'client_name' => 'Universitas Ciputra / Nasional',
+                'client_id' => null,
+                'counselor_name' => '-',
+                'counselor_id' => null,
+                'counselor_ids' => [],
+                'staff_name' => '-',
+                'staff_id' => null,
+                'staff_ids' => [],
+                'role_label' => 'Hari Libur & Cuti Bersama (SLA Psikotes Mundur)',
+                'status' => 'holiday',
+                'status_label' => 'Hari Libur',
+                'notes' => $holiday->notes ?: 'Tanggal ini tidak dihitung sebagai hari kerja pada SLA pengiriman hasil Psikotes (5 hari kerja / KILAT 1 hari kerja).',
+                'url' => null,
+            ];
+        }
+
         $stats = [
             'total_counselors' => $counselors->count(),
             'total_staff' => $staffList->count(),
@@ -149,7 +185,69 @@ class OperationalCalendarController extends Controller
             'stats',
             'calendarEvents',
             'counselors',
-            'staffList'
+            'staffList',
+            'holidays'
         ));
+    }
+
+    /**
+     * Tambah tanggal hari libur / cuti bersama UC (Admin Only).
+     * Otomatis memundurkan SLA hari kerja psikotes melalui Holiday::booted().
+     */
+    public function storeHoliday(Request $request)
+    {
+        $validated = $request->validate([
+            'date' => 'required|date|unique:holidays,date',
+            'name' => 'required|string|max:120',
+            'notes' => 'nullable|string|max:255',
+        ], [
+            'date.required' => 'Tanggal libur wajib diisi.',
+            'date.date' => 'Format tanggal tidak valid.',
+            'date.unique' => 'Tanggal libur tersebut sudah terdaftar.',
+            'name.required' => 'Nama hari libur / cuti bersama wajib diisi.',
+        ]);
+
+        $holiday = Holiday::create([
+            'date' => Carbon::parse($validated['date'])->toDateString(),
+            'name' => trim($validated['name']),
+            'notes' => isset($validated['notes']) && trim($validated['notes']) !== '' ? trim($validated['notes']) : null,
+        ]);
+
+        $formattedDate = $holiday->date->locale('id')->isoFormat('D MMMM Y');
+        ActivityLogger::recordForCurrentUser(
+            'layanan',
+            'holiday.created',
+            'Menambahkan Hari Libur / Cuti Bersama',
+            "Menambahkan {$holiday->name} ({$formattedDate}) ke kalender libur UC PSC; deadline hari kerja psikotes terkait otomatis disesuaikan.",
+            $formattedDate
+        );
+
+        return redirect()
+            ->route('calendar.index', ['holidays' => 1])
+            ->with('success', "Hari libur \"{$holiday->name}\" ({$formattedDate}) ditambahkan dan deadline psikotes terkait telah disesuaikan.");
+    }
+
+    /**
+     * Hapus tanggal hari libur / cuti bersama UC (Admin Only).
+     * Otomatis menghitung ulang SLA hari kerja psikotes melalui Holiday::booted().
+     */
+    public function destroyHoliday(Holiday $holiday)
+    {
+        $name = $holiday->name;
+        $formattedDate = $holiday->date ? $holiday->date->locale('id')->isoFormat('D MMMM Y') : '-';
+
+        $holiday->delete();
+
+        ActivityLogger::recordForCurrentUser(
+            'layanan',
+            'holiday.deleted',
+            'Menghapus Hari Libur / Cuti Bersama',
+            "Menghapus {$name} ({$formattedDate}) dari kalender libur UC PSC; deadline hari kerja psikotes terkait otomatis dihitung ulang.",
+            $formattedDate
+        );
+
+        return redirect()
+            ->route('calendar.index', ['holidays' => 1])
+            ->with('success', "Hari libur \"{$name}\" ({$formattedDate}) dihapus dan deadline psikotes terkait telah dihitung ulang.");
     }
 }
