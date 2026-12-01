@@ -181,32 +181,44 @@
                             'destroy_url' => route('bookings.destroy', $booking),
                             'follow_up_url' => route('bookings.follow-up', $booking),
                         ];
+                        $rowDetailUrl = $booking->kategori === 'psikotes'
+                            ? route('psychotest-bookings.show', $booking)
+                            : route('bookings.show', $booking);
                     @endphp
-                    <tr class="table-row-clickable hover:bg-slate-100 active:bg-slate-200 transition-colors duration-150 group cursor-pointer" onclick="window.location='{{ $booking->kategori === 'psikotes' ? route('psychotest-bookings.show', $booking) : route('bookings.show', $booking) }}'">
+                    <tr class="table-row-clickable hover:bg-slate-100 active:bg-slate-200 transition-colors duration-150 group cursor-pointer">
                         {{-- ID Booking --}}
-                        <td class="px-6 py-3.5 text-black text-[13px] font-medium whitespace-nowrap">
-                            <span>#{{ $booking->id }}</span>
-                            @if($booking->follow_up_of_booking_id)
-                            <span class="text-[11px] text-slate-500 block font-medium mt-0.5">↳ dari #{{ $booking->follow_up_of_booking_id }}</span>
-                            @endif
+                        <td class="p-0 whitespace-nowrap">
+                            <a href="{{ $rowDetailUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-[13px] font-medium whitespace-nowrap">
+                                <span>#{{ $booking->id }}</span>
+                                @if($booking->follow_up_of_booking_id)
+                                <span class="text-[11px] text-slate-500 block font-medium mt-0.5">↳ dari #{{ $booking->follow_up_of_booking_id }}</span>
+                                @endif
+                            </a>
                         </td>
 
                         {{-- Klien --}}
-                        <td class="px-6 py-3.5 text-black text-[13px] font-medium" @click.stop>
+                        <td class="p-0">
+                            <a href="{{ $rowDetailUrl }}"
+                               @click="if (!$event.ctrlKey && !$event.metaKey && !$event.shiftKey && $event.button === 0) { $event.preventDefault(); openDetail({{ json_encode($bookingData) }}); }"
+                               class="block w-full h-full px-6 py-3.5 text-black text-[13px] font-medium">
                             @if($booking->client)
-                            <button
-                                type="button"
-                                @click.stop="openDetail({{ json_encode($bookingData) }})"
-                                class="text-xs font-medium text-black hover:text-orange text-left transition cursor-pointer flex items-center gap-1.5"
-                                title="Klik untuk Buka Detail Klien & Jadwal"
-                            >
+                            <div class="text-xs font-medium text-black group-hover:text-orange text-left transition flex items-center gap-1.5"
+                                 title="Klik kiri untuk modal ringkas, klik kanan / Ctrl+Klik untuk buka di tab baru">
                                 <span>{{ $booking->client->name }}</span>
                                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-slate-400 shrink-0"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
-                            </button>
+                            </div>
                             <div class="text-[11px] text-slate-500 font-medium capitalize mt-0.5">
                                 {{ in_array($booking->client->jenis ?? '', ['industri', 'company', 'perusahaan']) ? 'Industri' : 'Individu' }}
                                 @if($booking->client->pic_name)
                                 • PIC: {{ $booking->client->pic_name }}
+                                @endif
+                            </div>
+                            @elseif($booking->company)
+                            <div class="text-xs font-medium text-black">{{ $booking->company->name }}</div>
+                            <div class="text-[11px] text-slate-500 font-medium capitalize mt-0.5">
+                                Industri
+                                @if($booking->pic_name || $booking->company->pic_name)
+                                • PIC: {{ $booking->pic_name ?: $booking->company->pic_name }}
                                 @endif
                             </div>
                             @else
@@ -216,58 +228,79 @@
                             @if($booking->participants->count() > 0)
                             <div class="text-[11px] text-slate-500 font-medium mt-0.5">{{ $booking->participants->count() }} peserta tercatat</div>
                             @endif
+                            </a>
                         </td>
 
                         {{-- Kategori --}}
-                        <td class="px-6 py-3.5 text-black text-[13px] font-medium whitespace-nowrap cursor-pointer" @click.stop="openDetail({{ json_encode($bookingData) }})">
-                            {{ ucfirst($booking->kategori) }}
+                        <td class="p-0 whitespace-nowrap">
+                            <a href="{{ $rowDetailUrl }}"
+                               @click="if (!$event.ctrlKey && !$event.metaKey && !$event.shiftKey && $event.button === 0) { $event.preventDefault(); openDetail({{ json_encode($bookingData) }}); }"
+                               class="block w-full h-full px-6 py-3.5 text-black text-[13px] font-medium whitespace-nowrap">
+                                {{ ucfirst($booking->kategori) }}
+                            </a>
                         </td>
 
                         {{-- Tanggal & Jam Dibuat --}}
-                        <td class="px-6 py-3.5 text-black text-[13px] font-medium whitespace-nowrap cursor-pointer" @click.stop="openDetail({{ json_encode($bookingData) }})">
-                            {{ $dibuatTabular }}
+                        <td class="p-0 whitespace-nowrap">
+                            <a href="{{ $rowDetailUrl }}"
+                               @click="if (!$event.ctrlKey && !$event.metaKey && !$event.shiftKey && $event.button === 0) { $event.preventDefault(); openDetail({{ json_encode($bookingData) }}); }"
+                               class="block w-full h-full px-6 py-3.5 text-black text-[13px] font-medium whitespace-nowrap">
+                                {{ $dibuatTabular }}
+                            </a>
                         </td>
 
                         {{-- Jadwal & Jam Pelaksanaan --}}
-                        <td class="px-6 py-3.5 text-black text-[13px] font-medium whitespace-nowrap cursor-pointer" @click.stop="openDetail({{ json_encode($bookingData) }})">
-                            {{ $dijadwalkanTabular }}
+                        <td class="p-0 whitespace-nowrap">
+                            <a href="{{ $rowDetailUrl }}"
+                               @click="if (!$event.ctrlKey && !$event.metaKey && !$event.shiftKey && $event.button === 0) { $event.preventDefault(); openDetail({{ json_encode($bookingData) }}); }"
+                               class="block w-full h-full px-6 py-3.5 text-black text-[13px] font-medium whitespace-nowrap">
+                                {{ $dijadwalkanTabular }}
+                            </a>
                         </td>
 
                         {{-- Status --}}
-                        <td class="px-6 py-3.5 text-black text-[13px] font-medium whitespace-nowrap cursor-pointer" @click.stop="openDetail({{ json_encode($bookingData) }})">
-                            <div>{{ ucfirst(str_replace('_', ' ', $booking->status)) }}</div>
-                            @if($booking->kategori === 'konseling' && $booking->is_realized)
-                            <div class="text-[11px] text-slate-500 font-medium mt-0.5">
-                                {{ $booking->is_overtime ? 'Overtime' : 'Tepat Waktu' }}
-                            </div>
-                            @endif
+                        <td class="p-0 whitespace-nowrap">
+                            <a href="{{ $rowDetailUrl }}"
+                               @click="if (!$event.ctrlKey && !$event.metaKey && !$event.shiftKey && $event.button === 0) { $event.preventDefault(); openDetail({{ json_encode($bookingData) }}); }"
+                               class="block w-full h-full px-6 py-3.5 text-black text-[13px] font-medium whitespace-nowrap">
+                                <div>{{ ucfirst(str_replace('_', ' ', $booking->status)) }}</div>
+                                @if($booking->kategori === 'konseling' && $booking->is_realized)
+                                <div class="text-[11px] text-slate-500 font-medium mt-0.5">
+                                    {{ $booking->is_overtime ? 'Overtime' : 'Tepat Waktu' }}
+                                </div>
+                                @endif
+                            </a>
                         </td>
 
                         {{-- Psikolog / Staff --}}
-                        <td class="px-6 py-3.5 text-black text-[13px] font-medium cursor-pointer" @click.stop="openDetail({{ json_encode($bookingData) }})">
-                            @if($booking->kategori === 'konseling' && $booking->counselor)
-                                <div>{{ $booking->counselor->name }}</div>
-                                <div class="text-[11px] text-slate-500 font-medium">{{ $booking->counselor->specialization ?? 'Psikolog' }}</div>
-                            @elseif($booking->kategori === 'psikotes')
-                                @php
-                                    $summaryPsych = $booking->formatPsychologistQuotaSummary();
-                                    $summaryTester = $booking->formatAssigneeSummary('tester');
-                                @endphp
-                                @if($summaryPsych !== '-')
-                                    <div>Psikolog: {{ $summaryPsych }}</div>
+                        <td class="p-0">
+                            <a href="{{ $rowDetailUrl }}"
+                               @click="if (!$event.ctrlKey && !$event.metaKey && !$event.shiftKey && $event.button === 0) { $event.preventDefault(); openDetail({{ json_encode($bookingData) }}); }"
+                               class="block w-full h-full px-6 py-3.5 text-black text-[13px] font-medium">
+                                @if($booking->kategori === 'konseling' && $booking->counselor)
+                                    <div>{{ $booking->counselor->name }}</div>
+                                    <div class="text-[11px] text-slate-500 font-medium">{{ $booking->counselor->specialization ?? 'Psikolog' }}</div>
+                                @elseif($booking->kategori === 'psikotes')
+                                    @php
+                                        $summaryPsych = $booking->formatPsychologistQuotaSummary();
+                                        $summaryTester = $booking->formatAssigneeSummary('tester');
+                                    @endphp
+                                    @if($summaryPsych !== '-')
+                                        <div>Psikolog: {{ $summaryPsych }}</div>
+                                    @endif
+                                    @if($summaryTester !== '-')
+                                        <div class="text-[11px] text-slate-500 font-medium">Tester: {{ $summaryTester }}</div>
+                                    @endif
+                                    @if($summaryPsych === '-' && $summaryTester === '-')
+                                        @if($booking->staffPenguji) <div>Penguji: {{ $booking->staffPenguji->name }}</div> @endif
+                                        @if($booking->staffKoreksi) <div class="text-[11px] text-slate-500 font-medium">Koreksi: {{ $booking->staffKoreksi->name }}</div> @endif
+                                        @if($booking->staffPelapor) <div class="text-[11px] text-slate-500 font-medium">Pelapor: {{ $booking->staffPelapor->name }}</div> @endif
+                                        @if(!$booking->staffPenguji && !$booking->staffKoreksi && !$booking->staffPelapor) - @endif
+                                    @endif
+                                @else
+                                    -
                                 @endif
-                                @if($summaryTester !== '-')
-                                    <div class="text-[11px] text-slate-500 font-medium">Tester: {{ $summaryTester }}</div>
-                                @endif
-                                @if($summaryPsych === '-' && $summaryTester === '-')
-                                    @if($booking->staffPenguji) <div>Penguji: {{ $booking->staffPenguji->name }}</div> @endif
-                                    @if($booking->staffKoreksi) <div class="text-[11px] text-slate-500 font-medium">Koreksi: {{ $booking->staffKoreksi->name }}</div> @endif
-                                    @if($booking->staffPelapor) <div class="text-[11px] text-slate-500 font-medium">Pelapor: {{ $booking->staffPelapor->name }}</div> @endif
-                                    @if(!$booking->staffPenguji && !$booking->staffKoreksi && !$booking->staffPelapor) - @endif
-                                @endif
-                            @else
-                                -
-                            @endif
+                            </a>
                         </td>
                     </tr>
                     @empty

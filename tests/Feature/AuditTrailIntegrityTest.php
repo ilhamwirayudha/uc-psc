@@ -79,7 +79,8 @@ class AuditTrailIntegrityTest extends TestCase
             'status' => 'menunggu_konfirmasi',
         ]);
 
-        // Menurunkan tarif tanpa audit_reason wajib ditolak validasi
+        // Opsi A (konfirmasi Kak Ayu): ubah status pembayaran langsung berhasil tanpa audit_reason,
+        // manual final_price diabaikan (nominal terkunci pada tarif resmi katalog UC PSC), dan log Before -> After tetap tercatat otomatis.
         $this->put(route('bookings.update', $booking), [
             'client_id' => $client->id,
             'kategori' => 'konseling',
@@ -87,74 +88,39 @@ class AuditTrailIntegrityTest extends TestCase
             'payment_workflow_status' => 'lunas',
             'billing_scheme' => 'v',
             'status' => 'menunggu_konfirmasi',
-        ])->assertSessionHasErrors('audit_reason');
+        ])->assertRedirect()->assertSessionHasNoErrors();
 
-        // Menurunkan tarif dengan audit_reason berhasil dan mencatat Before -> After + alasan
-        $this->put(route('bookings.update', $booking), [
-            'client_id' => $client->id,
-            'kategori' => 'konseling',
-            'final_price' => 350000,
-            'payment_workflow_status' => 'lunas',
-            'billing_scheme' => 'v',
-            'status' => 'menunggu_konfirmasi',
-            'audit_reason' => 'Diskon khusus civitas UC disetujui Kepala PSC',
-        ])->assertRedirect();
+        $booking->refresh();
+        $this->assertEquals(500000.0, (float) $booking->final_price);
+        $this->assertTrue($booking->isPaid());
 
         $log = UserActivityLog::where('action', 'booking.finance_updated')->latest('id')->first();
         $this->assertNotNull($log);
         $this->assertEquals('keuangan', $log->category);
         $this->assertEquals('Booking', $log->subject_type);
         $this->assertEquals($booking->id, $log->subject_id);
-        $this->assertEquals('Diskon khusus civitas UC disetujui Kepala PSC', $log->reason);
-        $this->assertEquals('Rp 500.000', $log->old_values['Nominal Final'] ?? null);
-        $this->assertEquals('Rp 350.000', $log->new_values['Nominal Final'] ?? null);
         $this->assertEquals('Menunggu Pembayaran (VA)', $log->old_values['Status Pembayaran Finance'] ?? null);
         $this->assertEquals('Lunas', $log->new_values['Status Pembayaran Finance'] ?? null);
-        $this->assertStringContainsString('Rp 500.000 → Rp 350.000', $log->description);
 
-        // Setelah Lunas: mengubah nominal kembali tanpa alasan wajib ditolak
-        $booking->refresh();
-        $this->assertTrue($booking->isPaid());
-        $this->put(route('bookings.update', $booking), [
-            'client_id' => $client->id,
-            'kategori' => 'konseling',
-            'final_price' => 400000,
-            'payment_workflow_status' => 'lunas',
-            'billing_scheme' => 'v',
-            'status' => 'menunggu_konfirmasi',
-        ])->assertSessionHasErrors('audit_reason');
-
-        // Non-Admin (Staff) ditolak (403) saat mencoba mengubah atau menghapus transaksi Lunas
+        // Non-Admin (Staff) tetap ditolak (403) saat mencoba mengubah atau menghapus transaksi
         $this->actingAs($actors['staff']);
         $this->put(route('bookings.update', $booking), [
             'client_id' => $client->id,
             'kategori' => 'konseling',
-            'final_price' => 200000,
             'payment_workflow_status' => 'menunggu_bayar',
-            'audit_reason' => 'Coba ubah oleh staff',
         ])->assertStatus(403);
-        $this->delete(route('bookings.destroy', $booking), [
-            'audit_reason' => 'Coba hapus oleh staff',
-        ])->assertStatus(403);
+        $this->delete(route('bookings.destroy', $booking))->assertStatus(403);
 
-        // Pembatalan booking wajib alasan
+        // Pembatalan booking oleh Admin langsung berhasil tanpa wajib audit_reason & tetap tercatat di Log Aktivitas
         $this->actingAs($actors['admin']);
         $this->put(route('bookings.update', $booking), [
             'client_id' => $client->id,
             'kategori' => 'konseling',
             'status' => 'batal',
-        ])->assertSessionHasErrors('audit_reason');
-
-        $this->put(route('bookings.update', $booking), [
-            'client_id' => $client->id,
-            'kategori' => 'konseling',
-            'status' => 'batal',
-            'audit_reason' => 'Klien membatalkan jadwal secara resmi via WA',
-        ])->assertRedirect();
+        ])->assertRedirect()->assertSessionHasNoErrors();
 
         $cancelLog = UserActivityLog::where('action', 'booking.cancelled')->latest('id')->first();
         $this->assertNotNull($cancelLog);
-        $this->assertEquals('Klien membatalkan jadwal secara resmi via WA', $cancelLog->reason);
     }
 
     public function test_missing_observers_soft_deletes_and_log_survival_when_user_deleted(): void
@@ -250,14 +216,14 @@ class AuditTrailIntegrityTest extends TestCase
         $this->assertDatabaseHas('user_activity_logs', ['action' => 'checklist.step_checked', 'category' => 'layanan']);
         $this->assertDatabaseHas('user_activity_logs', ['action' => 'checklist.step_unchecked', 'category' => 'layanan']);
 
-        // 4. Soft-delete Booking & Client wajib audit_reason
-        $this->delete(route('bookings.destroy', $psyBooking))->assertSessionHasErrors('audit_reason');
-        $this->delete(route('bookings.destroy', $psyBooking), ['audit_reason' => 'Booking ganda dibuat tidak sengaja'])
+        // 4. Soft-delete Booking berhasil tanpa wajib audit_reason (Opsi A) namun tetap tercatat di Log Aktivitas;
+        // Soft-delete Client tetap wajib audit_reason.
+        $this->delete(route('bookings.destroy', $psyBooking))
             ->assertRedirect(route('bookings.psychotest'));
         $this->assertSoftDeleted('bookings', ['id' => $psyBooking->id]);
         $this->assertDatabaseHas('user_activity_logs', [
             'action' => 'booking.deleted',
-            'reason' => 'Booking ganda dibuat tidak sengaja',
+            'subject_id' => $psyBooking->id,
         ]);
 
         $this->delete(route('clients.destroy', $client))->assertSessionHasErrors('audit_reason');

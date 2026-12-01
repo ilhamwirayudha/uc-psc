@@ -136,6 +136,7 @@ Route::middleware(\App\Http\Middleware\EnforceDomainBoundary::class . ':app')->g
     Route::put('layanan-psikotes/{booking}/meta', [PsychotestBookingController::class, 'updateMeta'])->name('psychotest-bookings.update-meta');
     Route::post('layanan-psikotes/{booking}/kirim-batch', [PsychotestBookingController::class, 'deliverBatch'])->name('psychotest-bookings.deliver-batch');
     Route::post('layanan-psikotes/{booking}/kandidat/{candidate}/kehadiran', [PsychotestBookingController::class, 'updateAttendance'])->name('psychotest-bookings.candidate.attendance');
+    Route::post('layanan-psikotes/{booking}/kandidat/{candidate}/tautkan-formulir', [PsychotestBookingController::class, 'linkCandidateForm'])->name('psychotest-bookings.candidate.link-form');
     Route::post('layanan-psikotes/{booking}/kandidat/{candidate}/langkah', [PsychotestBookingController::class, 'toggleCandidateStep'])->name('psychotest-bookings.candidate.step');
     Route::post('layanan-psikotes/{booking}/kandidat/{candidate}/softcopy-kirim', [PsychotestBookingController::class, 'toggleSoftcopySent'])->name('psychotest-bookings.candidate.softcopy-sent');
     Route::post('layanan-psikotes/{booking}/kandidat/{candidate}/kilat-kirim', [PsychotestBookingController::class, 'toggleKilatSent'])->name('psychotest-bookings.candidate.kilat-sent');

@@ -865,12 +865,31 @@ class DashboardController extends Controller
             ->sortBy(fn ($b) => ($b->tanggal_dijadwalkan ? Carbon::parse($b->tanggal_dijadwalkan)->format('Y-m-d') : '9999-12-31') . ' ' . ($b->session_start ?: '99:99'))
             ->values();
 
-        $completedBookings = $completedKonselingList
+        $completedCurrentYm = now('Asia/Jakarta')->format('Y-m');
+        $completedPrevYm = now('Asia/Jakarta')->subMonth()->format('Y-m');
+        $completedCurrentMonthLabel = now('Asia/Jakarta')->locale('id')->isoFormat('MMMM Y');
+
+        $isInCompletedMonth = function ($b, string $targetYm): bool {
+            $ref = $b->tanggal_dijadwalkan ?? $b->updated_at ?? $b->created_at;
+            if (!$ref) {
+                return false;
+            }
+
+            return Carbon::parse($ref)->timezone('Asia/Jakarta')->format('Y-m') === $targetYm;
+        };
+
+        $completedBookingsAll = $completedKonselingList
             ->merge($completedPsikotesList)
-            ->sortByDesc(fn ($b) => $b->updated_at ?? $b->tanggal_dijadwalkan ?? $b->created_at)
+            ->sortByDesc(fn ($b) => $b->tanggal_dijadwalkan ?? $b->updated_at ?? $b->created_at)
             ->values();
-        $completedKonselingCount = $completedKonselingList->count();
-        $completedPsikotesCount = $completedPsikotesList->count();
+
+        $completedKonselingMonthList = $completedKonselingList->filter(fn ($b) => $isInCompletedMonth($b, $completedCurrentYm))->values();
+        $completedPsikotesMonthList = $completedPsikotesList->filter(fn ($b) => $isInCompletedMonth($b, $completedCurrentYm))->values();
+
+        // Default tampilan Dashboard: Layanan Selesai menampilkan bulan kalender berjalan (tgl 1 s.d. akhir bulan)
+        $completedBookings = $completedBookingsAll;
+        $completedKonselingCount = $completedKonselingMonthList->count();
+        $completedPsikotesCount = $completedPsikotesMonthList->count();
 
         // L. Rekap Klien & Billing (Seluruh Data Tercatat)
         // Kueri Terpadu #4 (khusus Psikolog): daftar klien ditugaskan (seluruh data tercatat)
@@ -1263,6 +1282,9 @@ class DashboardController extends Controller
             'activeServiceBookings',
             'unpaidDirectBookings',
             'completedBookings',
+            'completedCurrentYm',
+            'completedPrevYm',
+            'completedCurrentMonthLabel',
             'counselingReminders',
             'gcalPendingBookings',
             'upcomingAgenda',

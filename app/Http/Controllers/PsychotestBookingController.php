@@ -56,13 +56,32 @@ class PsychotestBookingController extends Controller
         $preselectedCompanyId = $request->filled('company_id') ? (int) $request->query('company_id') : null;
         $preselectedCompany = $preselectedCompanyId ? $companies->firstWhere('id', $preselectedCompanyId) : null;
 
+        $preselectedFormId = $request->filled('form_id') ? (int) $request->query('form_id') : null;
+        $preselectedForm = $preselectedFormId ? $unbookedForms->firstWhere('id', $preselectedFormId) : null;
+
+        $formCompanyName = $preselectedForm
+            ? trim((string) ($preselectedForm->company_name ?: ($preselectedForm->client?->getRawOriginal('company_name') ?? '')))
+            : '';
+
+        $defaultMode = 'industri';
+        if ($preselectedForm && ($preselectedForm->form_type === 'non_industri' || ($preselectedForm->form_type === 'biography_en' && $formCompanyName === ''))) {
+            $defaultMode = 'non_industri';
+        }
+        if (!$preselectedCompany && $formCompanyName !== '') {
+            $preselectedCompany = $companies->first(
+                fn ($c) => mb_strtolower(trim((string) $c->name)) === mb_strtolower($formCompanyName)
+            );
+        }
+
         return view('bookings.psychotest-create', compact(
             'companies',
             'unbookedForms',
             'counselors',
             'staffs',
             'catalog',
-            'preselectedCompany'
+            'preselectedCompany',
+            'preselectedForm',
+            'defaultMode'
         ));
     }
 
@@ -165,25 +184,10 @@ class PsychotestBookingController extends Controller
             $company = !empty($validated['company_id']) ? Company::find($validated['company_id']) : null;
             $picName = trim((string) ($validated['pic_name'] ?? $company?->pic_name ?? ''));
 
-            // Tentukan Client representatif untuk kompatibilitas modul lain
+            // Untuk Psikotes Industri, booking terikat langsung ke company_id + booking_candidates
+            // (tanpa membuat record Client bayangan perusahaan agar Daftar Klien murni berisi individu).
             if ($validated['mode'] === 'industri' && $company) {
-                $client = Client::firstOrCreate(
-                    ['name' => $company->name, 'jenis' => 'industri'],
-                    [
-                        'company_name' => $company->name,
-                        'pic_name' => $picName ?: null,
-                        'phone' => $company->pic_phone ?: '-',
-                        'email' => $company->pic_email,
-                        'address' => $company->address,
-                        'service_type' => 'psikotes',
-                        'source' => 'whatsapp',
-                        'status' => 'assigned',
-                        'created_by' => auth()->id(),
-                    ]
-                );
-                if ($picName && !$client->pic_name) {
-                    $client->update(['pic_name' => $picName]);
-                }
+                $client = null;
             } else {
                 $firstFormId = collect($validated['candidates'])->pluck('client_form_id')->filter()->first();
                 $firstForm = $firstFormId ? ClientForm::find($firstFormId) : null;
@@ -244,7 +248,7 @@ class PsychotestBookingController extends Controller
             $billingScheme = $validated['billing_scheme'];
 
             $booking = Booking::create([
-                'client_id' => $client->id,
+                'client_id' => $client?->id,
                 'company_id' => $company?->id,
                 'pic_name' => $picName ?: null,
                 'kategori' => 'psikotes',
@@ -295,7 +299,7 @@ class PsychotestBookingController extends Controller
 
                 BookingCandidate::create([
                     'booking_id' => $booking->id,
-                    'client_id' => $form?->client_id ?? $client->id,
+                    'client_id' => $form?->client_id ?? $client?->id,
                     'client_form_id' => $form?->id,
                     'booking_service_item_id' => $serviceItem?->id,
                     'candidate_name' => trim($cand['candidate_name']),
@@ -408,7 +412,110 @@ class PsychotestBookingController extends Controller
         $counselors = Counselor::where('status', 'active')->orderBy('name')->get();
         $staffs = User::where('role', 'staff')->orderBy('name')->get();
 
-        return view('bookings.psychotest-detail', compact('booking', 'counselors', 'staffs'));
+        // Daftar formulir psikotes yang belum tertaut ke booking (untuk fitur "Tautkan Formulir" susulan — konfirmasi Kak Ayu #4)
+        $unbookedPsychotestForms = auth()->user()->isAdmin()
+            ? ClientForm::with('client')
+                ->whereIn('form_type', ['industri', 'non_industri', 'biography_en'])
+                ->whereNull('booking_id')
+                ->where('booking_status', '!=', 'sudah_dibooking')
+                ->latest()
+                ->get()
+                ->map(fn (ClientForm $f) => [
+                    'id' => $f->id,
+                    'client_name' => $f->client_name ?: ($f->client?->name ?? 'Tanpa Nama'),
+                    'client_phone' => $f->client_phone ?: ($f->client?->phone ?? '-'),
+                    'company_name' => $f->company_name ?: ($f->client?->company_name ?? ''),
+                    'form_type_label' => match ($f->form_type) {
+                        'industri' => 'Psikotes Industri',
+                        'biography_en' => 'Biography (EN)',
+                        default => 'Psikotes Non-Industri',
+                    },
+                    'created_at' => $f->created_at ? $f->created_at->format('d/m/Y H:i') : '-',
+                ])
+                ->values()
+            : collect();
+
+        return view('bookings.psychotest-detail', compact('booking', 'counselors', 'staffs', 'unbookedPsychotestForms'));
+    }
+
+    /**
+     * Tautkan formulir kandidat yang baru diisi belakangan ke kandidat manual
+     * pada jadwal batch Psikotes perusahaan (konfirmasi Kak Ayu #4).
+     */
+    public function linkCandidateForm(Request $request, Booking $booking, BookingCandidate $candidate)
+    {
+        if (!auth()->user()->isAdmin()) {
+            abort(403, 'Hanya Admin yang dapat menautkan formulir kandidat.');
+        }
+
+        if ($booking->kategori !== 'psikotes' || (int) $candidate->booking_id !== (int) $booking->id) {
+            abort(404);
+        }
+
+        $validated = $request->validate([
+            'client_form_id' => 'required|integer|exists:client_forms,id',
+        ]);
+
+        $form = ClientForm::with('client')->findOrFail((int) $validated['client_form_id']);
+
+        if (!in_array($form->form_type, ['industri', 'non_industri', 'biography_en'], true)) {
+            return back()->withErrors(['client_form_id' => 'Hanya formulir Psikotes (Industri, Non-Industri, atau Biography EN) yang dapat ditautkan ke kandidat Psikotes.']);
+        }
+
+        if ($form->booking_id !== null || $form->booking_status === 'sudah_dibooking') {
+            return back()->withErrors(['client_form_id' => 'Formulir ini sudah tertaut ke booking lain.']);
+        }
+
+        $booking->loadMissing('company');
+        $companyName = $booking->company?->name;
+
+        DB::transaction(function () use ($booking, $candidate, $form, $companyName) {
+            $answers = is_array($form->answers) ? $form->answers : [];
+            $formTargetPos = trim((string) ($answers['posisi_dilamar'] ?? $answers['jabatan'] ?? $answers['position_applied'] ?? ''));
+
+            $candidateUpdates = [
+                'client_form_id' => $form->id,
+                'client_id' => $form->client_id,
+            ];
+            if (empty($candidate->target_position) && $formTargetPos !== '') {
+                $candidateUpdates['target_position'] = $formTargetPos;
+            }
+            $candidate->update($candidateUpdates);
+
+            $formUpdates = [
+                'booking_id' => $booking->id,
+                'booking_status' => 'sudah_dibooking',
+                'followup_status' => ClientForm::FOLLOWUP_SUDAH_DIBOOKING,
+                'followed_up_by' => auth()->id(),
+                'followed_up_at' => now(),
+            ];
+            if (empty($form->company_name) && $companyName) {
+                $formUpdates['company_name'] = $companyName;
+            }
+            $form->update($formUpdates);
+
+            if ($form->client && empty($form->client->company_name) && $companyName) {
+                $form->client->update(['company_name' => $companyName]);
+            }
+        });
+
+        app(\App\Services\IncomingFormNotificationService::class)->syncBookedFromBooking($booking, auth()->id());
+
+        ActivityLogger::recordForCurrentUser(
+            'psikotes',
+            'psychotest.candidate_form_linked',
+            'Menautkan Formulir Susulan Kandidat Psikotes',
+            "Menautkan formulir #{$form->id} ({$form->client_name}) ke kandidat {$candidate->candidate_name} pada Booking Psikotes #{$booking->id}.",
+            $candidate->candidate_name,
+            [
+                'subject_type' => 'Booking',
+                'subject_id' => $booking->id,
+                'client_form_id' => $form->id,
+                'candidate_id' => $candidate->id,
+            ]
+        );
+
+        return back()->with('success', "Formulir {$form->client_name} berhasil ditautkan ke kandidat {$candidate->candidate_name}.");
     }
 
     public function updateMeta(Request $request, Booking $booking)
@@ -423,10 +530,6 @@ class PsychotestBookingController extends Controller
             $validated = $request->validate([
                 'billing_scheme' => 'required|in:v,I,R,-',
                 'payment_workflow_status' => 'required|string|max:60',
-                'final_price' => 'nullable|numeric|min:0',
-                'finance_invoice_number' => 'nullable|string|max:100',
-                'va_number' => 'nullable|string|max:50',
-                'payment_proof_notes' => 'nullable|string|max:2000',
                 'audit_reason' => 'nullable|string|max:500',
             ]);
 
@@ -435,14 +538,6 @@ class PsychotestBookingController extends Controller
                 abort(403, 'Transaksi yang sudah berstatus Lunas tidak dapat diubah oleh non-Admin.');
             }
 
-            if ($booking->isLoweringPrice($validated) || $isModifyingPaid) {
-                $request->validate([
-                    'audit_reason' => 'required|string|min:5|max:500',
-                ], [
-                    'audit_reason.required' => 'Alasan audit wajib diisi minimal 5 karakter saat menurunkan tarif/diskon, memilih Gratis, atau mengubah transaksi yang sudah Lunas.',
-                    'audit_reason.min' => 'Alasan audit minimal 5 karakter.',
-                ]);
-            }
             unset($validated['audit_reason']);
 
             if (in_array($validated['payment_workflow_status'], ['lunas', 'lunas_overtime'], true) && !$booking->paid_at) {
@@ -452,7 +547,7 @@ class PsychotestBookingController extends Controller
             }
 
             $booking->update($validated);
-            return back()->with('success', 'Data invoice, nominal final UC Finance, dan status pembayaran berhasil diperbarui.');
+            return back()->with('success', 'Skema penagihan dan status pembayaran berhasil diperbarui.');
         }
 
         if ($section === 'schedule') {
@@ -469,14 +564,6 @@ class PsychotestBookingController extends Controller
                 'audit_reason' => 'nullable|string|max:500',
             ]);
 
-            if (($validated['status'] ?? null) === 'batal' && $booking->status !== 'batal') {
-                $request->validate([
-                    'audit_reason' => 'required|string|min:5|max:500',
-                ], [
-                    'audit_reason.required' => 'Alasan pembatalan booking psikotes wajib diisi minimal 5 karakter untuk pencatatan audit.',
-                    'audit_reason.min' => 'Alasan pembatalan minimal 5 karakter.',
-                ]);
-            }
             unset($validated['audit_reason']);
             $validated['requires_outgoing_letter'] = $request->boolean('requires_outgoing_letter');
 
@@ -763,21 +850,21 @@ class PsychotestBookingController extends Controller
     public function monthlyRecap(Request $request)
     {
         if (!auth()->user()->isAdmin()) {
-            abort(403, 'Hanya Admin yang dapat mengakses Rekap Tagihan Akhir Bulan.');
+            abort(403, 'Hanya Admin yang dapat mengakses Rekap Bulanan.');
         }
 
-        [$recapBookings, $month, $scheme, $start] = $this->buildMonthlyRecapData($request);
+        [$recapBookings, $month, $scheme, $service, $start] = $this->buildMonthlyRecapData($request);
 
-        return view('bookings.psychotest-monthly-recap', compact('recapBookings', 'month', 'scheme', 'start'));
+        return view('bookings.psychotest-monthly-recap', compact('recapBookings', 'month', 'scheme', 'service', 'start'));
     }
 
     public function exportMonthlyRecap(Request $request)
     {
         if (!auth()->user()->isAdmin()) {
-            abort(403, 'Hanya Admin yang dapat mengekspor Rekap Tagihan Akhir Bulan.');
+            abort(403, 'Hanya Admin yang dapat mengekspor Rekap Bulanan.');
         }
 
-        [$recapBookings, $month, $scheme, $start] = $this->buildMonthlyRecapData($request);
+        [$recapBookings, $month, $scheme, $service, $start] = $this->buildMonthlyRecapData($request);
 
         $headers = [
             'No',
@@ -790,16 +877,15 @@ class PsychotestBookingController extends Controller
         $rows = [];
         $rowNo = 1;
         foreach ($recapBookings as $b) {
-            $orderFinalAmount = $b->final_price !== null ? (float) $b->final_price : (float) ($b->price ?? 0);
+            // Opsi A (konfirmasi Kak Ayu): nominal terkunci pada tarif resmi katalog UC PSC (Rp 0 jika skema Gratis '-').
+            $orderFinalAmount = $b->billing_scheme === '-' ? 0.0 : (float) ($b->price ?? 0);
 
             if ($b->kategori === 'psikotes' && $b->candidates->isNotEmpty()) {
                 $billableCount = $b->candidates->where('attendance_status', '!=', 'absen')->count();
                 foreach ($b->candidates as $cand) {
-                    $unitPrice = $cand->isAbsent()
+                    $unitPrice = ($cand->isAbsent() || $b->billing_scheme === '-')
                         ? 0.0
-                        : ($billableCount === 1 && $b->final_price !== null
-                            ? $orderFinalAmount
-                            : (float) ($cand->serviceItem?->unit_price ?? ($billableCount > 0 ? ((float) ($b->price ?? 0) / $billableCount) : 0)));
+                        : (float) ($cand->serviceItem?->unit_price ?? ($billableCount > 0 ? ((float) ($b->price ?? 0) / $billableCount) : 0));
 
                     $nameDisplay = $cand->candidate_name
                         . ($b->company?->name ? ' (' . $b->company->name . ')' : '')
@@ -821,26 +907,65 @@ class PsychotestBookingController extends Controller
                     $nameDisplay = $b->client->name . ' (' . $b->company->name . ')';
                 }
 
+                $baseServiceLabel = $b->service_package_name ?: ($b->kategori === 'psikotes' ? 'Psikotes' : 'Konseling');
+                $dateLabel = $b->tanggal_dijadwalkan ? $b->tanggal_dijadwalkan->format('d/m/Y') : '-';
+
                 $rows[] = [
                     $rowNo++,
-                    $b->tanggal_dijadwalkan ? $b->tanggal_dijadwalkan->format('d/m/Y') : '-',
+                    $dateLabel,
                     $nameDisplay,
-                    $b->service_package_name ?: ($b->kategori === 'psikotes' ? 'Psikotes' : 'Konseling'),
+                    $baseServiceLabel,
                     $orderFinalAmount,
                 ];
+
+                // Masukkan baris Overtime Konseling (semua skema) & Penalti Reschedule < 24 Jam (Internal UC I) ke ekspor Rekap Bulanan
+                if ($b->kategori === 'konseling') {
+                    $otAmount = $b->overtime_recap_base_amount;
+                    if ($b->is_overtime && $otAmount > 0) {
+                        $otUnits = max(1, (int) ($b->overtime_units ?: 1));
+                        $rows[] = [
+                            $rowNo++,
+                            $dateLabel,
+                            $nameDisplay,
+                            "Overtime Konseling ({$otUnits} blok) — {$baseServiceLabel}",
+                            $otAmount,
+                        ];
+                    }
+
+                    $reschedulePenalty = $b->reschedule_penalty_recap_amount;
+                    if ($reschedulePenalty > 0) {
+                        $rows[] = [
+                            $rowNo++,
+                            $dateLabel,
+                            $nameDisplay,
+                            "Penalti Reschedule < 24 Jam — {$baseServiceLabel}",
+                            $reschedulePenalty,
+                        ];
+                    }
+                }
             }
         }
 
         $sheetLabel = 'Rekap ' . $start->format('Y-m');
         $xlsxBinary = app(\App\Services\SimpleXlsxExporter::class)->generate($sheetLabel, $headers, $rows);
-        $suffix = in_array($scheme, ['I', 'R'], true) ? "_{$scheme}" : '_I_R';
-        $filename = "rekap_bulanan_ucpsc_{$month}{$suffix}.xlsx";
+        $serviceSuffix = in_array($service, ['konseling', 'psikotes'], true) ? "_{$service}" : '';
+        $schemeSuffix = match ($scheme) {
+            'IR' => '_I_R',
+            'I' => '_I',
+            'R' => '_R',
+            'v' => '_reguler',
+            '-' => '_gratis',
+            default => '_semua',
+        };
+        $filename = "rekap_bulanan_ucpsc_{$month}{$serviceSuffix}{$schemeSuffix}.xlsx";
 
         ActivityLogger::recordForCurrentUser(
             'keuangan',
             'recap.exported_xlsx',
             'Mengekspor Rekap Bulanan (XLSX)',
-            "Mengekspor file {$filename} berisi " . count($rows) . " baris data periode {$month}" . ($scheme ? " (skema {$scheme})" : '') . '.',
+            "Mengekspor file {$filename} berisi " . count($rows) . " baris data periode {$month}"
+                . ($service ? " (layanan {$service})" : '')
+                . ($scheme ? " (skema {$scheme})" : '') . '.',
             $filename
         );
 
@@ -852,31 +977,46 @@ class PsychotestBookingController extends Controller
     }
 
     /**
-     * Query bersama untuk Rekap Tagihan Akhir Bulan (berdasarkan tanggal pelaksanaan layanan).
-     * Mencakup Psikotes berkode I / R serta Konseling internal UC / HCM berkode I.
+     * Query bersama untuk Rekap Bulanan (berdasarkan tanggal pelaksanaan layanan).
+     * Secara default mencakup seluruh pelayanan Konseling & Psikotes (semua skema non-batal),
+     * dan dapat disaring berdasarkan jenis layanan serta skema penagihan (termasuk Rekap Finance I & R).
      *
-     * @return array{0: \Illuminate\Support\Collection, 1: string, 2: ?string, 3: Carbon}
+     * @return array{0: \Illuminate\Support\Collection, 1: string, 2: ?string, 3: ?string, 4: Carbon}
      */
     private function buildMonthlyRecapData(Request $request): array
     {
         $rawMonth = (string) $request->input('month', '');
         $month = preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $rawMonth)
             ? $rawMonth
-            : now()->format('Y-m');
-        $scheme = $request->input('scheme');
+            : now('Asia/Jakarta')->format('Y-m');
+
+        $rawScheme = (string) $request->input('scheme', '');
+        $scheme = in_array($rawScheme, ['IR', 'v', 'I', 'R', '-'], true) ? $rawScheme : null;
+
+        $rawService = (string) $request->input('service', '');
+        $service = in_array($rawService, ['konseling', 'psikotes'], true) ? $rawService : null;
 
         try {
             $start = Carbon::createFromFormat('!Y-m', $month)->startOfMonth();
         } catch (\Throwable) {
-            $month = now()->format('Y-m');
-            $start = now()->copy()->startOfMonth();
+            $month = now('Asia/Jakarta')->format('Y-m');
+            $start = now('Asia/Jakarta')->copy()->startOfMonth();
         }
         $end = $start->copy()->endOfMonth();
 
         $query = Booking::with(['company', 'client', 'counselor', 'candidates.assignedPsikolog', 'candidates.serviceItem', 'serviceItems'])
+            ->whereIn('kategori', ['konseling', 'psikotes'])
             ->where('status', '!=', 'batal')
             ->whereBetween('tanggal_dijadwalkan', [$start->toDateString(), $end->toDateString()])
-            ->where(function ($q) {
+            ->orderBy('tanggal_dijadwalkan')
+            ->orderBy('id');
+
+        if ($service !== null) {
+            $query->where('kategori', $service);
+        }
+
+        if ($scheme === 'IR') {
+            $query->where(function ($q) {
                 $q->where(function ($p) {
                     $p->where('kategori', 'psikotes')
                       ->whereIn('billing_scheme', ['I', 'R']);
@@ -884,13 +1024,15 @@ class PsychotestBookingController extends Controller
                     $c->where('kategori', 'konseling')
                       ->where('billing_scheme', 'I');
                 });
-            })
-            ->orderBy('tanggal_dijadwalkan');
-
-        if (in_array($scheme, ['I', 'R'], true)) {
+            });
+        } elseif ($scheme === 'v') {
+            $query->where(function ($q) {
+                $q->where('billing_scheme', 'v')->orWhereNull('billing_scheme');
+            });
+        } elseif (in_array($scheme, ['I', 'R', '-'], true)) {
             $query->where('billing_scheme', $scheme);
         }
 
-        return [$query->get(), $month, $scheme, $start];
+        return [$query->get(), $month, $scheme, $service, $start];
     }
 }

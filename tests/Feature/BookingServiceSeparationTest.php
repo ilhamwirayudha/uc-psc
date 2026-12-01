@@ -232,7 +232,7 @@ class BookingServiceSeparationTest extends TestCase
         $this->assertEquals('Konseling Reguler - Online - WNI - Kerja Sama', $booking->service_package_name);
         $this->assertEquals(187500, (float) $booking->price);
 
-        // Jika paket tidak berubah namun nominal final diturunkan manual, tetap wajib audit_reason
+        // Opsi A (konfirmasi Kak Ayu): manual final_price override diabaikan sehingga tarif tetap terkunci katalog resmi (tanpa wajib audit_reason)
         $manualDiscountResp = $this->from(route('bookings.counseling', ['tab' => 'menunggu_jadwal']))
             ->put(route('bookings.update', $booking), [
                 'from_modal' => '1',
@@ -247,7 +247,10 @@ class BookingServiceSeparationTest extends TestCase
                 'payment_workflow_status' => 'menunggu_bayar',
                 'status' => 'data_masuk',
             ]);
-        $manualDiscountResp->assertSessionHasErrors('audit_reason');
+        $manualDiscountResp->assertSessionHasNoErrors();
+        $booking->refresh();
+        $this->assertNull($booking->final_price);
+        $this->assertEquals(187500.0, (float) $booking->price);
 
         // Paket Layanan kosong saat require_counseling_package=1 wajib ditolak validasi (Opsi B)
         $emptyPkgResp = $this->from(route('bookings.counseling', ['tab' => 'menunggu_jadwal']))
@@ -269,7 +272,7 @@ class BookingServiceSeparationTest extends TestCase
         $this->assertEquals('Konseling Reguler - Online - WNI - Kerja Sama', $booking->service_package_name);
         $this->assertEquals(187500, (float) $booking->price);
 
-        // Jika booking sudah Lunas, ganti paket yang mengubah tarif tetap wajib audit_reason
+        // Setelah Lunas, ubah paket resmi oleh Admin tetap berhasil tanpa audit_reason dan otomatis masuk Log Aktivitas
         $booking->update(['payment_workflow_status' => 'lunas', 'paid_at' => now()]);
         $paidResp = $this->from(route('bookings.counseling', ['tab' => 'selesai']))
             ->put(route('bookings.update', $booking), [
@@ -285,7 +288,9 @@ class BookingServiceSeparationTest extends TestCase
                 'payment_workflow_status' => 'lunas',
                 'status' => 'data_masuk',
             ]);
-        $paidResp->assertSessionHasErrors('audit_reason');
+        $paidResp->assertSessionHasNoErrors();
+        $booking->refresh();
+        $this->assertEquals(250000.0, (float) $booking->price);
     }
 
     public function test_counseling_overtime_auto_activates_and_updates_overtime_payment_status(): void
@@ -350,8 +355,8 @@ class BookingServiceSeparationTest extends TestCase
         $this->assertEquals(2, $booking->overtime_units);
         $this->assertEquals(120, $booking->overtime_minutes);
         $this->assertEquals('menunggu_bayar', $booking->overtime_payment_status);
-        $this->assertEquals('INV-OT-2026-001', $booking->overtime_finance_invoice_number);
-        $this->assertEquals('988001239999', $booking->overtime_va_number);
+        $this->assertNull($booking->overtime_finance_invoice_number);
+        $this->assertNull($booking->overtime_va_number);
 
         // 3. Kembali ke 60 menit (tidak overtime) -> reset is_overtime = false & tidak_ada
         $this->put(route('bookings.update', $booking), [
@@ -388,5 +393,96 @@ class BookingServiceSeparationTest extends TestCase
         $this->assertSame(0, (int) $booking->actual_duration_minutes);
         $this->assertFalse($booking->is_overtime);
         $this->assertEquals('tidak_ada', $booking->overtime_payment_status);
+    }
+
+    public function test_industrial_psychotest_booking_does_not_create_company_mirror_client(): void
+    {
+        $this->actingAs($this->admin);
+
+        $company = \App\Models\Company::create([
+            'name' => 'PT Tanpa Klien Bayangan',
+            'category' => 'kerja_sama',
+            'email' => 'hrd@tanpabayangan.co.id',
+            'phone' => '0315551234',
+            'address' => 'Surabaya',
+            'pic_name' => 'Ibu Rina',
+            'pic_phone' => '081234560001',
+            'pic_email' => 'rina@tanpabayangan.co.id',
+            'is_active' => true,
+        ]);
+
+        $candidateClient = Client::create([
+            'name' => 'Budi Kandidat Asli',
+            'jenis' => 'industri',
+            'phone' => '081234560099',
+            'email' => 'budi.asli@gmail.com',
+            'service_type' => 'Layanan Industri',
+            'status' => 'unassigned',
+        ]);
+
+        $candidateForm = \App\Models\ClientForm::create([
+            'ticket_number' => 'IND-TEST-9901',
+            'form_type' => 'industri',
+            'client_id' => $candidateClient->id,
+            'client_name' => $candidateClient->name,
+            'client_phone' => $candidateClient->phone,
+            'booking_status' => 'belum_dibooking',
+            'consent_agreed' => true,
+            'consent_agreed_at' => now(),
+            'answers' => ['nama_lengkap' => $candidateClient->name],
+        ]);
+
+        $this->post(route('psychotest-bookings.store'), [
+            'mode' => 'industri',
+            'company_id' => $company->id,
+            'pic_name' => 'Ibu Rina',
+            'tanggal_dijadwalkan' => now()->addDays(2)->toDateString(),
+            'session_start' => '09:00',
+            'session_end' => '12:00',
+            'session_type' => 'tatap_muka',
+            'location' => 'UC PSC',
+            'billing_scheme' => 'v',
+            'delivery_mode' => 'softcopy',
+            'items' => [
+                [
+                    'service_tier' => 'industri',
+                    'service_package_key' => 'long_supervisor_kerja_sama',
+                    'quantity' => 1,
+                ],
+            ],
+            'candidates' => [
+                [
+                    'client_form_id' => $candidateForm->id,
+                    'candidate_name' => $candidateClient->name,
+                    'target_position' => 'Supervisor',
+                    'service_item_index' => 0,
+                    'assigned_psikolog_id' => $this->counselor->id,
+                ],
+            ],
+        ])->assertSessionHasNoErrors();
+
+        // Perusahaan TIDAK boleh masuk ke tabel clients
+        $this->assertFalse(Client::where('name', 'PT Tanpa Klien Bayangan')->exists());
+
+        // Booking terikat langsung ke company_id dengan client_id null
+        $booking = Booking::where('company_id', $company->id)->latest('id')->firstOrFail();
+        $this->assertNull($booking->client_id);
+        $this->assertSame($company->id, $booking->company_id);
+        $this->assertSame('PT Tanpa Klien Bayangan', $booking->display_client_name);
+
+        // Kandidat asli tetap terhubung & company_name terisi otomatis
+        $this->assertSame('PT Tanpa Klien Bayangan', $candidateClient->fresh()->company_name);
+        $this->assertSame($candidateClient->id, $booking->candidates()->firstOrFail()->client_id);
+
+        // Halaman Daftar Klien, Layanan Psikotes, Detail Psikotes, Kalender & Dashboard aman 200
+        $this->get(route('clients.index'))
+            ->assertStatus(200)
+            ->assertSee('Budi Kandidat Asli')
+            ->assertDontSee('hrd@tanpabayangan.co.id')
+            ->assertDontSee('rina@tanpabayangan.co.id');
+        $this->get(route('bookings.psychotest'))->assertStatus(200)->assertSee('PT Tanpa Klien Bayangan');
+        $this->get(route('psychotest-bookings.show', $booking))->assertStatus(200)->assertSee('PT Tanpa Klien Bayangan');
+        $this->get(route('calendar.index'))->assertStatus(200)->assertSee('PT Tanpa Klien Bayangan');
+        $this->get(route('dashboard'))->assertStatus(200);
     }
 }

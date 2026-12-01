@@ -16,32 +16,49 @@ class SimpleXlsxExporter
      */
     public function generate(string $sheetTitle, array $headers, array $rows): string
     {
-        $tmpPath = tempnam(sys_get_temp_dir(), 'ucpsc_xlsx_');
-        if ($tmpPath === false) {
-            throw new RuntimeException('Gagal membuat berkas sementara untuk export Excel.');
+        $tmpDir = function_exists('storage_path')
+            ? storage_path('framework/cache/xlsx_tmp')
+            : sys_get_temp_dir();
+
+        if (!is_dir($tmpDir)) {
+            @mkdir($tmpDir, 0775, true);
+        }
+        if (!is_dir($tmpDir) || !is_writable($tmpDir)) {
+            $tmpDir = sys_get_temp_dir();
         }
 
-        $zip = new ZipArchive();
-        if ($zip->open($tmpPath, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
-            @unlink($tmpPath);
-            throw new RuntimeException('Gagal membuat arsip Excel (.xlsx).');
+        $tmpPath = rtrim($tmpDir, DIRECTORY_SEPARATOR . '/')
+            . DIRECTORY_SEPARATOR
+            . 'ucpsc_xlsx_' . bin2hex(random_bytes(8)) . '.xlsx';
+
+        try {
+            $zip = new ZipArchive();
+            if ($zip->open($tmpPath, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
+                throw new RuntimeException('Gagal membuat arsip Excel (.xlsx).');
+            }
+
+            $safeSheetTitle = preg_replace('/[\\\\\/\?\*\[\]:]/', '', $sheetTitle) ?: 'Rekap';
+            $safeSheetTitle = mb_substr($safeSheetTitle, 0, 31);
+
+            $zip->addFromString('[Content_Types].xml', $this->contentTypesXml());
+            $zip->addFromString('_rels/.rels', $this->rootRelsXml());
+            $zip->addFromString('xl/workbook.xml', $this->workbookXml($safeSheetTitle));
+            $zip->addFromString('xl/_rels/workbook.xml.rels', $this->workbookRelsXml());
+            $zip->addFromString('xl/styles.xml', $this->stylesXml());
+            $zip->addFromString('xl/worksheets/sheet1.xml', $this->worksheetXml($headers, $rows));
+            $zip->close();
+
+            $binary = file_get_contents($tmpPath);
+            if ($binary === false) {
+                throw new RuntimeException('Gagal membaca berkas sementara Excel (.xlsx).');
+            }
+
+            return $binary;
+        } finally {
+            if (is_file($tmpPath)) {
+                @unlink($tmpPath);
+            }
         }
-
-        $safeSheetTitle = preg_replace('/[\\\\\/\?\*\[\]:]/', '', $sheetTitle) ?: 'Rekap';
-        $safeSheetTitle = mb_substr($safeSheetTitle, 0, 31);
-
-        $zip->addFromString('[Content_Types].xml', $this->contentTypesXml());
-        $zip->addFromString('_rels/.rels', $this->rootRelsXml());
-        $zip->addFromString('xl/workbook.xml', $this->workbookXml($safeSheetTitle));
-        $zip->addFromString('xl/_rels/workbook.xml.rels', $this->workbookRelsXml());
-        $zip->addFromString('xl/styles.xml', $this->stylesXml());
-        $zip->addFromString('xl/worksheets/sheet1.xml', $this->worksheetXml($headers, $rows));
-        $zip->close();
-
-        $binary = (string) file_get_contents($tmpPath);
-        @unlink($tmpPath);
-
-        return $binary;
     }
 
     private function contentTypesXml(): string

@@ -232,14 +232,13 @@
              if (last <= 7) {
                  return Array.from({ length: last }, (_, i) => i + 1);
              }
-             const pages = [1];
-             if (current > 3) pages.push('...');
-             const start = Math.max(2, current - 1);
-             const end = Math.min(last - 1, current + 1);
-             for (let i = start; i <= end; i++) pages.push(i);
-             if (current < last - 2) pages.push('...');
-             pages.push(last);
-             return pages;
+             if (current <= 4) {
+                 return [1, 2, 3, 4, 5, '...', last];
+             }
+             if (current >= last - 3) {
+                 return [1, '...', last - 4, last - 3, last - 2, last - 1, last];
+             }
+             return [1, '...', current - 1, current, current + 1, '...', last];
          },
 
          toggleFormType(key) {
@@ -771,20 +770,21 @@
                 <button type="button"
                         :disabled="pagination.current_page <= 1"
                         @click="goToPage(pagination.current_page - 1)"
+                        aria-label="Sebelumnya" title="Sebelumnya"
                         :class="pagination.current_page <= 1 ? 'bg-slate-50 border-slate-200 text-slate-300 cursor-not-allowed' : 'bg-white hover:bg-purple-50 border-[#D9C2F0] text-black hover:text-purple-deep shadow-xs cursor-pointer'"
-                        class="h-[34px] px-3 rounded-lg border text-xs font-semibold transition inline-flex items-center justify-center whitespace-nowrap">
-                    Sebelumnya
+                        class="h-[34px] w-9 rounded-lg border transition inline-flex items-center justify-center shrink-0">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
                 </button>
 
                 <template x-for="(pageItem, pIdx) in paginationPages()" :key="pIdx + '-' + pageItem">
                     <span class="inline-flex">
-                        <span x-show="pageItem === '...'" class="h-[34px] px-2 text-xs font-medium text-slate-400 inline-flex items-center justify-center">&hellip;</span>
+                        <span x-show="pageItem === '...'" class="h-[34px] w-9 text-xs font-medium text-slate-400 inline-flex items-center justify-center shrink-0">&hellip;</span>
                         <button type="button"
                                 x-show="pageItem !== '...'"
                                 @click="goToPage(pageItem)"
                                 :aria-current="Number(pageItem) === Number(pagination.current_page) ? 'page' : null"
                                 :class="Number(pageItem) === Number(pagination.current_page) ? 'bg-purple-deep border-purple-deep text-white shadow-xs' : 'bg-white hover:bg-purple-50 border-[#D9C2F0] text-black hover:text-purple-deep shadow-xs cursor-pointer'"
-                                class="h-[34px] min-w-[34px] px-2.5 rounded-lg border text-xs font-semibold transition inline-flex items-center justify-center"
+                                class="h-[34px] min-w-9 px-1.5 rounded-lg border text-xs font-semibold tabular-nums transition inline-flex items-center justify-center shrink-0"
                                 x-text="pageItem"></button>
                     </span>
                 </template>
@@ -792,9 +792,10 @@
                 <button type="button"
                         :disabled="pagination.current_page >= pagination.last_page"
                         @click="goToPage(pagination.current_page + 1)"
+                        aria-label="Berikutnya" title="Berikutnya"
                         :class="pagination.current_page >= pagination.last_page ? 'bg-slate-50 border-slate-200 text-slate-300 cursor-not-allowed' : 'bg-white hover:bg-purple-50 border-[#D9C2F0] text-black hover:text-purple-deep shadow-xs cursor-pointer'"
-                        class="h-[34px] px-3 rounded-lg border text-xs font-semibold transition inline-flex items-center justify-center whitespace-nowrap">
-                    Berikutnya
+                        class="h-[34px] w-9 rounded-lg border transition inline-flex items-center justify-center shrink-0">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
                 </button>
             </nav>
         </div>

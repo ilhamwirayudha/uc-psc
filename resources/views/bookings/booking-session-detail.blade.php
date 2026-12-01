@@ -249,7 +249,7 @@
     startTimeVal: '{{ $startTime }}',
     endTimeVal: '{{ $endTime }}',
     statusVal: '{{ old('status', $currentStatus) }}',
-    paymentStatusVal: '{{ $currentPaymentStatus }}',
+    paymentStatusVal: '{{ match($currentPaymentStatus) { "lunas", "lunas_overtime" => "lunas", "menunggu_bayar", "draft_ke_finance" => "menunggu_bayar", default => "menunggu_sesi_selesai" } }}',
     vaNumberVal: '{{ $currentVa }}',
     followUpOpen: false,
 
@@ -1243,7 +1243,7 @@
                                                 <div class="bg-slate-50 border border-slate-100 rounded-lg p-3.5 space-y-1">
                                                     <span class="text-xs font-medium text-slate-500 block">Sumber Pembayaran / Skema Penagihan:</span>
                                                     <span class="text-sm font-medium text-black block mt-0.5">
-                                                        {{ $booking->billing_scheme === 'I' ? 'Internal UC / HCM (Rekap Bulanan — I)' : 'Pribadi (Tagihan H-1)' }}
+                                                        {{ $booking->billing_scheme === 'I' ? 'Internal UC / HCM (Rekap Bulanan — I)' : ($booking->billing_scheme === '-' ? 'Gratis / Deal Khusus (-)' : 'Pribadi (Tagihan H-1)') }}
                                                     </span>
                                                 </div>
 
@@ -1251,48 +1251,23 @@
                                                     <span class="text-xs font-medium text-slate-500 block">Status Pembayaran Saat Ini:</span>
                                                     <span class="text-sm font-medium text-black block mt-0.5">
                                                         {{ match($booking->payment_workflow_status) {
-                                                            'draft_ke_finance' => 'Pengajuan Nota (Finance)',
-                                                            'menunggu_bayar' => 'Menunggu Pembayaran (VA)',
-                                                            'lunas' => 'Lunas',
-                                                            'lunas_overtime' => 'Lunas (Overtime)',
-                                                            default => 'Belum Ada Tagihan',
+                                                            'draft_ke_finance', 'menunggu_bayar' => 'Menunggu Bayar',
+                                                            'lunas', 'lunas_overtime' => 'Lunas',
+                                                            default => 'Belum Bayar',
                                                         } }}
                                                     </span>
                                                 </div>
 
-                                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                                    <div class="bg-slate-50 border border-slate-100 rounded-lg p-3.5 space-y-1">
-                                                        <span class="text-xs font-medium text-slate-500 block">Nominal Final UC Finance:</span>
-                                                        <span class="text-sm font-medium text-black block mt-0.5">
-                                                            {{ $booking->final_price ? 'Rp ' . number_format((float) $booking->final_price, 0, ',', '.') : 'Belum diinput' }}
-                                                        </span>
-                                                    </div>
-                                                    <div class="bg-slate-50 border border-slate-100 rounded-lg p-3.5 space-y-1">
-                                                        <span class="text-xs font-medium text-slate-500 block">Nomor VA / Invoice Finance:</span>
-                                                        <span class="text-sm font-medium text-black block mt-0.5">
-                                                            {{ trim(($booking->finance_invoice_number ?: '') . ($booking->va_number ? ' · VA: ' . $booking->va_number : ''), ' ·') ?: '-' }}
-                                                        </span>
-                                                    </div>
-                                                </div>
-
-                                                <div class="bg-slate-50 border border-slate-100 rounded-lg p-3.5 space-y-1">
-                                                    <span class="text-xs font-medium text-slate-500 block">Catatan Bukti Transfer (Diteruskan ke UC Finance):</span>
-                                                    <span class="text-sm font-medium text-black block mt-0.5">{{ $booking->payment_proof_notes ?: '-' }}</span>
-                                                </div>
-
                                                 @if($booking->is_overtime)
                                                     <div class="bg-slate-50 border border-slate-100 rounded-lg p-3.5 space-y-1">
-                                                        <span class="text-xs font-medium text-slate-500 block">Tagihan Nota Overtime Terpisah:</span>
+                                                        <span class="text-xs font-medium text-slate-500 block">Tagihan Overtime (Terpisah):</span>
                                                         <span class="text-sm font-medium text-black block mt-0.5">
                                                             Status: {{ match($booking->overtime_payment_status) {
-                                                                'menunggu_nota' => 'Perlu Pengajuan Nota Overtime ke Finance',
-                                                                'menunggu_bayar' => 'Menunggu Bayar Overtime (VA: ' . ($booking->overtime_va_number ?: '-') . ')',
-                                                                'lunas' => 'Overtime Lunas',
-                                                                default => 'Belum Diproses',
+                                                                'menunggu_bayar', 'draft_ke_finance' => 'Menunggu Bayar',
+                                                                'lunas' => 'Lunas',
+                                                                default => 'Belum Bayar',
                                                             } }}
-                                                            @if($booking->overtime_final_price)
-                                                                · Nominal Final: Rp {{ number_format((float) $booking->overtime_final_price, 0, ',', '.') }}
-                                                            @endif
+                                                            · Tarif Resmi: Rp {{ number_format($booking->overtime_recap_base_amount, 0, ',', '.') }}
                                                         </span>
                                                     </div>
                                                 @endif
@@ -1304,85 +1279,32 @@
                                                     <label class="block text-xs font-medium text-slate-500">Sumber Pembayaran / Skema Penagihan</label>
                                                     <select name="billing_scheme" :disabled="!editPembayaran"
                                                         class="w-full px-3 py-2 border border-[#D9C2F0] rounded-lg text-xs bg-white font-medium text-black">
-                                                        <option value="v" {{ $booking->billing_scheme !== 'I' ? 'selected' : '' }}>Pribadi (Tagihan H-1)</option>
+                                                        <option value="v" {{ $booking->billing_scheme !== 'I' && $booking->billing_scheme !== '-' ? 'selected' : '' }}>Pribadi (Tagihan H-1)</option>
                                                         <option value="I" {{ $booking->billing_scheme === 'I' ? 'selected' : '' }}>Internal UC / HCM (Rekap Bulanan — I)</option>
+                                                        <option value="-" {{ $booking->billing_scheme === '-' ? 'selected' : '' }}>Gratis / Deal Khusus (-)</option>
                                                     </select>
                                                 </div>
 
                                                 <div class="bg-slate-50 border border-slate-100 rounded-lg p-3 space-y-1.5">
-                                                    <label class="block text-xs font-medium text-slate-500">Pilih Status Pembayaran</label>
+                                                    <label class="block text-xs font-medium text-slate-500">Status Pembayaran</label>
                                                     <select name="payment_workflow_status" :disabled="!editPembayaran" x-model="paymentStatusVal" @change="onPaymentStatusChange()"
                                                         class="w-full px-3 py-2 border border-[#D9C2F0] rounded-lg text-xs bg-white font-medium text-black">
-                                                        <option value="menunggu_sesi_selesai">Belum Ada Tagihan</option>
-                                                        <option value="draft_ke_finance">Pengajuan Nota (Email ke Finance)</option>
-                                                        <option value="menunggu_bayar">Menunggu Pembayaran (Invoice + VA)</option>
+                                                        <option value="menunggu_sesi_selesai">Belum Bayar</option>
+                                                        <option value="menunggu_bayar">Menunggu Bayar</option>
                                                         <option value="lunas">Lunas</option>
-                                                        <option value="lunas_overtime">Lunas (Overtime)</option>
                                                     </select>
-                                                </div>
-
-                                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                                    <div class="bg-slate-50 border border-slate-100 rounded-lg p-3 space-y-1.5">
-                                                        <label class="block text-xs font-medium text-slate-500">Nominal Final UC Finance (Rp)</label>
-                                                        @php $initFinalPrice = old('final_price', $booking->final_price !== null ? (int) round((float) $booking->final_price) : ''); @endphp
-                                                        <input type="hidden" name="final_price" value="{{ $initFinalPrice }}">
-                                                        <input type="text" inputmode="numeric" autocomplete="off" data-rupiah-target="final_price" :disabled="!editPembayaran"
-                                                            value="{{ $initFinalPrice !== '' && $initFinalPrice !== null ? 'Rp ' . number_format((float) $initFinalPrice, 0, ',', '.') : '' }}"
-                                                            placeholder="Harga final + pajak"
-                                                            class="w-full px-3 py-2 border border-[#D9C2F0] rounded-lg text-xs bg-white font-medium text-black">
-                                                    </div>
-                                                    <div class="bg-slate-50 border border-slate-100 rounded-lg p-3 space-y-1.5">
-                                                        <label class="block text-xs font-medium text-slate-500">Nomor Invoice Finance</label>
-                                                        <input type="text" name="finance_invoice_number" :disabled="!editPembayaran" value="{{ old('finance_invoice_number', $booking->finance_invoice_number) }}" placeholder="No. Invoice UC Finance"
-                                                            class="w-full px-3 py-2 border border-[#D9C2F0] rounded-lg text-xs bg-white font-medium text-black">
-                                                    </div>
-                                                </div>
-
-                                                <div class="bg-slate-50 border border-slate-100 rounded-lg p-3 space-y-1.5">
-                                                    <label class="block text-xs font-medium text-slate-500">Nomor VA / Referensi Invoice</label>
-                                                    <input type="text" name="va_number" :disabled="!editPembayaran" x-model="vaNumberVal" placeholder="Contoh: 988001234567"
-                                                        class="w-full px-3 py-2 border border-[#D9C2F0] rounded-lg text-xs bg-white font-medium text-black">
-                                                </div>
-
-                                                <div class="bg-slate-50 border border-slate-100 rounded-lg p-3 space-y-1.5">
-                                                    <label class="block text-xs font-medium text-slate-500">Catatan Bukti Transfer (Dikirim ke Finance)</label>
-                                                    <input type="text" name="payment_proof_notes" :disabled="!editPembayaran" value="{{ old('payment_proof_notes', $booking->payment_proof_notes) }}" placeholder="Contoh: Bukti diterima & diteruskan via email"
-                                                        class="w-full px-3 py-2 border border-[#D9C2F0] rounded-lg text-xs bg-white font-medium text-black">
                                                 </div>
 
                                                 @if($booking->is_overtime)
-                                                    <div class="bg-slate-50 border border-slate-100 rounded-lg p-3 space-y-2.5">
-                                                        <label class="block text-xs font-medium text-slate-500">Nota &amp; Pembayaran Overtime (Terpisah)</label>
-                                                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                                                            <select name="overtime_payment_status" :disabled="!editPembayaran" class="w-full px-3 py-2 border border-[#D9C2F0] rounded-lg text-xs bg-white font-medium text-black">
-                                                                <option value="menunggu_nota" {{ $booking->overtime_payment_status === 'menunggu_nota' ? 'selected' : '' }}>Pengajuan Nota Overtime</option>
-                                                                <option value="menunggu_bayar" {{ $booking->overtime_payment_status === 'menunggu_bayar' ? 'selected' : '' }}>Menunggu Bayar (VA)</option>
-                                                                <option value="lunas" {{ $booking->overtime_payment_status === 'lunas' ? 'selected' : '' }}>Overtime Lunas</option>
-                                                            </select>
-                                                            @php $initOtFinalPrice = old('overtime_final_price', $booking->overtime_final_price !== null ? (int) round((float) $booking->overtime_final_price) : ''); @endphp
-                                                            <input type="hidden" name="overtime_final_price" value="{{ $initOtFinalPrice }}">
-                                                            <input type="text" inputmode="numeric" autocomplete="off" data-rupiah-target="overtime_final_price" :disabled="!editPembayaran"
-                                                                value="{{ $initOtFinalPrice !== '' && $initOtFinalPrice !== null ? 'Rp ' . number_format((float) $initOtFinalPrice, 0, ',', '.') : '' }}"
-                                                                placeholder="Nominal Final OT"
-                                                                class="w-full px-3 py-2 border border-[#D9C2F0] rounded-lg text-xs bg-white font-medium text-black">
-                                                            <input type="text" name="overtime_va_number" :disabled="!editPembayaran" value="{{ old('overtime_va_number', $booking->overtime_va_number) }}" placeholder="No. VA Overtime"
-                                                                class="w-full px-3 py-2 border border-[#D9C2F0] rounded-lg text-xs bg-white font-medium text-black">
-                                                        </div>
+                                                    <div class="bg-slate-50 border border-slate-100 rounded-lg p-3 space-y-1.5">
+                                                        <label class="block text-xs font-medium text-slate-500">Status Pembayaran Overtime (Terpisah)</label>
+                                                        <select name="overtime_payment_status" :disabled="!editPembayaran" class="w-full px-3 py-2 border border-[#D9C2F0] rounded-lg text-xs bg-white font-medium text-black">
+                                                            <option value="menunggu_nota" {{ !in_array($booking->overtime_payment_status, ['menunggu_bayar', 'draft_ke_finance', 'lunas'], true) ? 'selected' : '' }}>Belum Bayar</option>
+                                                            <option value="menunggu_bayar" {{ in_array($booking->overtime_payment_status, ['menunggu_bayar', 'draft_ke_finance'], true) ? 'selected' : '' }}>Menunggu Bayar</option>
+                                                            <option value="lunas" {{ $booking->overtime_payment_status === 'lunas' ? 'selected' : '' }}>Lunas</option>
+                                                        </select>
                                                     </div>
                                                 @endif
-
-                                                <div class="bg-slate-50 border border-slate-100 rounded-lg p-3 space-y-1.5">
-                                                    <label class="block text-xs font-medium text-slate-500">
-                                                        Alasan Perubahan Tarif / Status Pembayaran
-                                                        @if($booking->isPaid())
-                                                            (Wajib diisi — transaksi sudah berstatus Lunas)
-                                                        @else
-                                                            (Wajib jika menurunkan tarif atau memilih Gratis)
-                                                        @endif
-                                                    </label>
-                                                    <textarea name="audit_reason" rows="2" :disabled="!editPembayaran" placeholder="Tulis alasan singkat untuk catatan audit (minimal 5 karakter)..."
-                                                        class="w-full px-3 py-2 border border-[#D9C2F0] rounded-lg text-xs bg-white font-medium text-black focus:ring-2 focus:ring-purple-deep focus:outline-none">{{ old('audit_reason') }}</textarea>
-                                                </div>
                                             </div>
                                         </div>
                                     </div>
@@ -1445,14 +1367,6 @@
                                                 <option value="batal" {{ old('status', $booking->status) === 'batal' ? 'selected' : '' }}>Dibatalkan</option>
                                             </select>
                                         </div>
-                                    </div>
-
-                                    {{-- Field Alasan Pembatalan (Wajib bila status diubah ke Dibatalkan) --}}
-                                    <div x-show="editStatus && statusVal === 'batal'" x-cloak class="bg-slate-50 border border-slate-100 rounded-lg p-4 space-y-2">
-                                        <label class="block text-xs font-medium text-slate-500">Alasan Pembatalan Booking (Wajib untuk Audit) *</label>
-                                        <textarea name="audit_reason" rows="2" :disabled="!editStatus || statusVal !== 'batal'" :required="editStatus && statusVal === 'batal'" minlength="5"
-                                            placeholder="Jelaskan alasan pembatalan booking ini (minimal 5 karakter)..."
-                                            class="w-full px-3.5 py-2.5 border border-[#D9C2F0] rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-purple-deep bg-white font-medium text-black">{{ old('audit_reason') }}</textarea>
                                     </div>
 
                                     {{-- Field Catatan Khusus Sesi --}}

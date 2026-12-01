@@ -166,7 +166,51 @@ class Booking extends Model
             return trim((string) $form->client_name);
         }
 
-        return $this->client?->name ?? '-';
+        if ($this->kategori === 'psikotes' && $this->company?->name) {
+            return $this->company->name;
+        }
+
+        return $this->client?->name ?? $this->company?->name ?? '-';
+    }
+
+    /**
+     * Hitung nominal dasar overtime untuk keperluan rekap/tagihan.
+     */
+    public function getOvertimeRecapBaseAmountAttribute(): float
+    {
+        if (!$this->is_overtime) {
+            return 0.0;
+        }
+        $units = max(1, (int) ($this->overtime_units ?: 1));
+        $unitPrice = (float) ($this->overtime_price ?? $this->price ?? 0);
+
+        return $units * $unitPrice;
+    }
+
+    /**
+     * Hitung nominal final overtime untuk keperluan Rekap Bulanan (I).
+     */
+    public function getOvertimeRecapFinalAmountAttribute(): float
+    {
+        if (!$this->is_overtime) {
+            return 0.0;
+        }
+
+        return $this->overtime_final_price !== null
+            ? (float) $this->overtime_final_price
+            : $this->overtime_recap_base_amount;
+    }
+
+    /**
+     * Biaya penalti reschedule mendadak (< 24 jam) klien Internal UC (I) yang ikut masuk Rekap Bulanan (konfirmasi UC PSC #12).
+     */
+    public function getReschedulePenaltyRecapAmountAttribute(): float
+    {
+        if ($this->kategori !== 'konseling' || $this->billing_scheme !== 'I' || !$this->is_payment_forfeited) {
+            return 0.0;
+        }
+
+        return (float) ($this->forfeited_amount ?? $this->final_price ?? $this->price ?? 0);
     }
 
     /**

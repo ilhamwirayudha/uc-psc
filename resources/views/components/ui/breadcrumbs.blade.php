@@ -85,7 +85,7 @@
             'psychotest-bookings.create' => [
                 ['label' => 'Layanan & Jadwal'],
                 ['label' => 'Layanan Psikotes', 'url' => route('bookings.psychotest')],
-                ['label' => 'Buat Booking Psikotes'],
+                ['label' => 'Booking Psikotes'],
             ],
             'psychotest-bookings.show' => [
                 ['label' => 'Layanan & Jadwal'],
@@ -94,7 +94,7 @@
             ],
             'psychotest-bookings.monthly-recap' => [
                 ['label' => 'Administrasi'],
-                ['label' => 'Rekap Bulanan (I / R)'],
+                ['label' => 'Rekap Bulanan'],
             ],
             'bookings.create' => [
                 ['label' => 'Layanan & Jadwal'],

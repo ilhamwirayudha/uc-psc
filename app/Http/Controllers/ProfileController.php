@@ -273,7 +273,7 @@ class ProfileController extends Controller
             }
 
             $kategoriLabel = $booking->kategori === 'psikotes' ? 'Psikotes' : 'Konseling';
-            $clientName = $booking->client?->name ?? 'Klien';
+            $clientName = $booking->company?->name ?? $booking->client?->name ?? 'Klien';
 
             $logs->push([
                 'id' => 'booking-' . $booking->id,

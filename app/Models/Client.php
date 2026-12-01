@@ -214,15 +214,131 @@ class Client extends Model
     }
 
     /**
+     * Normalisasi nomor HP untuk keperluan pencocokan identitas klien lama (WNI 08/+628 & WNA +kode negara).
+     */
+    public static function normalizePhoneForMatch(?string $phone): string
+    {
+        $raw = trim((string) ($phone ?? ''));
+        if ($raw === '') {
+            return '';
+        }
+
+        $hasPlus = str_starts_with($raw, '+');
+        $digits = preg_replace('/\D+/', '', $raw) ?? '';
+        if ($digits === '') {
+            return '';
+        }
+
+        // Normalisasi nomor Indonesia: +628... atau 628... -> 08...
+        if (str_starts_with($digits, '628')) {
+            return '0' . substr($digits, 2);
+        }
+        if (str_starts_with($digits, '08')) {
+            return $digits;
+        }
+
+        return ($hasPlus ? '+' : '') . $digits;
+    }
+
+    /**
+     * Normalisasi nama lengkap dengan menghapus gelar akademik/sapaan umum agar perbandingan lebih akurat.
+     */
+    public static function normalizePersonNameForMatch(?string $name): string
+    {
+        $clean = mb_strtolower(trim((string) ($name ?? '')));
+        if ($clean === '') {
+            return '';
+        }
+
+        // Ambil bagian sebelum koma pertama bila mengandung gelar belakang (mis. "Dimas Prasetyo, S.T., M.M.")
+        if (str_contains($clean, ',')) {
+            $beforeComma = trim(explode(',', $clean)[0]);
+            if ($beforeComma !== '') {
+                $clean = $beforeComma;
+            }
+        }
+
+        // Hapus gelar depan umum (dr., ir., h., hj., prof., drs., dra., moh., muh. dibiarkan tokennya agar cocok initial)
+        $clean = preg_replace('/^(prof\.?|dr\.?|drs\.?|dra\.?|ir\.?|hj?\.?)\s+/iu', '', $clean) ?? $clean;
+        // Hapus tanda baca non-huruf/angka & rapikan spasi
+        $clean = preg_replace('/[^\p{L}\p{N}\s]+/u', ' ', $clean) ?? $clean;
+        $clean = preg_replace('/\s+/u', ' ', trim($clean)) ?? trim($clean);
+
+        return $clean;
+    }
+
+    /**
+     * Bandingkan dua nama: persis sama (setelah hapus gelar) atau cocok inisial (mis. "M Ilham" <-> "Muhammad Ilham").
+     */
+    public static function namesMatchForIdentity(string $nameA, string $nameB, bool $allowInitialFuzzy = false): bool
+    {
+        $normA = self::normalizePersonNameForMatch($nameA);
+        $normB = self::normalizePersonNameForMatch($nameB);
+
+        if ($normA === '' || $normB === '') {
+            return false;
+        }
+
+        if ($normA === $normB) {
+            return true;
+        }
+
+        if (!$allowInitialFuzzy) {
+            return false;
+        }
+
+        $tokensA = explode(' ', $normA);
+        $tokensB = explode(' ', $normB);
+
+        // Minimal 2 kata & seluruh token dari nama yang lebih pendek harus cocok berurutan (exact atau inisial 1 huruf)
+        $shorter = count($tokensA) <= count($tokensB) ? $tokensA : $tokensB;
+        $longer = count($tokensA) <= count($tokensB) ? $tokensB : $tokensA;
+        if (count($shorter) < 2) {
+            return false;
+        }
+
+        $matched = 0;
+        $j = 0;
+        foreach ($shorter as $tok) {
+            $found = false;
+            while ($j < count($longer)) {
+                $target = $longer[$j];
+                $j++;
+                $exact = ($tok === $target);
+                $initialMatch = (mb_strlen($tok) === 1 && str_starts_with($target, $tok))
+                    || (mb_strlen($target) === 1 && str_starts_with($tok, $target));
+                if ($exact || $initialMatch) {
+                    $found = true;
+                    $matched++;
+                    break;
+                }
+            }
+            if (!$found) {
+                return false;
+            }
+        }
+
+        return $matched === count($shorter);
+    }
+
+    /**
      * Temukan atau buat record Client baru untuk pengisian formulir tanpa menimpa klien lain
-     * yang kebetulan berbagi nomor HP (mis. orang tua/saudara atau nomor PIC/HRD perusahaan).
+     * yang kebetulan berbagi nomor HP/email (mis. orang tua/saudara atau nomor PIC/HRD perusahaan).
+     *
+     * Pencocokan klien lama (konfirmasi UC PSC #5):
+     * - Identifier utama: No. HP (ternormalisasi 08/+628) ATAU Email.
+     * - Nama identik (mengabaikan gelar) -> langsung dikenali sebagai klien lama.
+     * - Variasi singkatan/inisial nama (mis. "M. Ilham" <-> "Muhammad Ilham") -> cocok bila Tanggal Lahir sama persis.
+     * - Kakak-beradik dengan HP/email orang tua sama tetap dipisah karena nama & tanggal lahir berbeda.
      */
     public static function resolveForFormSubmission(
         string $phone,
         string $name,
         string $jenis = 'individu',
         ?int $existingClientId = null,
-        ?string $companyName = null
+        ?string $companyName = null,
+        ?string $email = null,
+        ?string $dob = null
     ): self {
         if ($existingClientId) {
             $existing = self::find($existingClientId);
@@ -232,30 +348,78 @@ class Client extends Model
         }
 
         $cleanPhone = trim($phone);
-        $cleanName = mb_strtolower(trim($name));
-        $normalizedJenis = in_array(strtolower($jenis), ['industri', 'company', 'perusahaan'], true) ? 'industri' : 'individu';
+        $normPhone = self::normalizePhoneForMatch($cleanPhone);
+        $cleanEmail = strtolower(trim((string) ($email ?? '')));
+        if ($cleanEmail === '-' || !filter_var($cleanEmail, FILTER_VALIDATE_EMAIL)) {
+            $cleanEmail = '';
+        }
 
-        $candidates = self::where('phone', $cleanPhone)->get();
-        if ($candidates->isNotEmpty()) {
-            $match = $candidates->first(function (self $candidate) use ($cleanName, $normalizedJenis, $companyName) {
-                $candJenis = $candidate->isIndustri() ? 'industri' : 'individu';
-                if ($candJenis !== $normalizedJenis) {
-                    return false;
+        $cleanDob = null;
+        if ($dob !== null && trim($dob) !== '') {
+            try {
+                $cleanDob = \Carbon\Carbon::parse(trim($dob))->toDateString();
+            } catch (\Throwable $e) {
+                $cleanDob = null;
+            }
+        }
+
+        $phoneVariants = array_values(array_unique(array_filter([
+            $cleanPhone,
+            $normPhone,
+            str_starts_with($normPhone, '08') ? ('62' . substr($normPhone, 1)) : null,
+            str_starts_with($normPhone, '08') ? ('+62' . substr($normPhone, 1)) : null,
+        ])));
+
+        $candidates = self::query()
+            ->where(function ($q) use ($phoneVariants, $cleanEmail) {
+                $hasCondition = false;
+                if (!empty($phoneVariants)) {
+                    $q->whereIn('phone', $phoneVariants);
+                    $hasCondition = true;
                 }
-
-                $candName = mb_strtolower(trim((string) $candidate->name));
-                if ($candName !== '' && $candName !== $cleanName) {
-                    return false;
-                }
-
-                if ($normalizedJenis === 'industri' && $companyName !== null && trim($companyName) !== '') {
-                    $candCompany = mb_strtolower(trim((string) ($candidate->attributes['company_name'] ?? '')));
-                    if ($candCompany !== '' && $candCompany !== mb_strtolower(trim($companyName))) {
-                        return false;
+                if ($cleanEmail !== '') {
+                    if ($hasCondition) {
+                        $q->orWhereRaw('LOWER(email) = ?', [$cleanEmail]);
+                    } else {
+                        $q->whereRaw('LOWER(email) = ?', [$cleanEmail]);
                     }
                 }
+            })
+            ->get();
 
-                return true;
+        // Fallback normalisasi phone bila data lama tersimpan dengan spasi/strip (mis. "0812-3456-7890")
+        if ($candidates->isEmpty() && $normPhone !== '' && strlen($normPhone) >= 8) {
+            $tail = substr($normPhone, -7);
+            $candidates = self::where('phone', 'like', '%' . $tail)
+                ->get()
+                ->filter(fn (self $c) => self::normalizePhoneForMatch($c->phone) === $normPhone)
+                ->values();
+        }
+
+        if ($candidates->isNotEmpty()) {
+            $match = $candidates->first(function (self $candidate) use ($name, $cleanDob) {
+                $candName = trim((string) $candidate->name);
+                if ($candName === '') {
+                    return false;
+                }
+
+                // 1. Nama persis sama (abaikan gelar/kapitalisasi)
+                if (self::namesMatchForIdentity($candName, $name, false)) {
+                    // Bila keduanya punya tanggal lahir dan berbeda, tetap pisahkan (jaga kasus nama kembar di 1 keluarga)
+                    $candDob = $candidate->dob ? $candidate->dob->toDateString() : null;
+                    if ($cleanDob && $candDob && $cleanDob !== $candDob) {
+                        return false;
+                    }
+                    return true;
+                }
+
+                // 2. Variasi inisial/singkatan nama + Tanggal Lahir persis sama
+                $candDob = $candidate->dob ? $candidate->dob->toDateString() : null;
+                if ($cleanDob && $candDob && $cleanDob === $candDob && self::namesMatchForIdentity($candName, $name, true)) {
+                    return true;
+                }
+
+                return false;
             });
 
             if ($match) {
@@ -264,6 +428,41 @@ class Client extends Model
         }
 
         return new self(['phone' => $cleanPhone]);
+    }
+
+    /**
+     * Terapkan biodata dari pengisian formulir ke profil Client.
+     * - Klien baru: seluruh field yang terisi langsung disimpan.
+     * - Klien lama (konfirmasi UC PSC #4): mode fill-empty-only — hanya mengisi kolom yang masih kosong
+     *   agar biodata lama tidak otomatis tertimpa oleh typo/data sementara (Admin edit manual bila perlu).
+     */
+    public function applyFormBiodata(array $attributes): void
+    {
+        $isExisting = $this->exists;
+        foreach ($attributes as $key => $value) {
+            if ($value === null) {
+                continue;
+            }
+            if (is_string($value)) {
+                $value = trim($value);
+                if ($value === '' || $value === '-') {
+                    continue;
+                }
+            }
+            if ($isExisting) {
+                $current = $this->getAttribute($key);
+                $isEmpty = $current === null
+                    || (is_string($current) && (trim($current) === '' || trim($current) === '-'));
+                if (!$isEmpty) {
+                    continue;
+                }
+            }
+            if ($key === 'email') {
+                $this->applyOptionalEmail(strtolower((string) $value));
+                continue;
+            }
+            $this->setAttribute($key, $value);
+        }
     }
 
     public function clientForms(): HasMany

@@ -28,6 +28,10 @@
     resiCandidateName: '',
     resiDate: '{{ now()->toDateString() }}',
     resiNumber: '',
+    linkFormModalOpen: false,
+    linkFormActionUrl: '',
+    linkFormCandidateName: '',
+    linkFormSelectedId: '',
     unsavedModalOpen: false,
     pendingCancelSection: null,
     openResiModal(url, name, existingDate, existingNum) {
@@ -37,6 +41,20 @@
         this.resiNumber = existingNum || '';
         this.resiModalOpen = true;
     },
+    openLinkFormModal(url, name) {
+        this.linkFormActionUrl = url;
+        this.linkFormCandidateName = name;
+        this.linkFormSelectedId = '';
+        this.linkFormModalOpen = true;
+    },
+    requestCloseLinkFormModal() {
+        if (String(this.linkFormSelectedId || '').trim() !== '') {
+            this.pendingCancelSection = 'linkForm';
+            this.unsavedModalOpen = true;
+            return;
+        }
+        this.linkFormModalOpen = false;
+    },
     confirmCancelSection(sec) {
         this.pendingCancelSection = sec;
         this.unsavedModalOpen = true;
@@ -45,6 +63,10 @@
         if (this.pendingCancelSection === 'schedule') this.editSchedule = false;
         if (this.pendingCancelSection === 'assignees') this.editAssignees = false;
         if (this.pendingCancelSection === 'finance') this.editFinance = false;
+        if (this.pendingCancelSection === 'linkForm') {
+            this.linkFormModalOpen = false;
+            this.linkFormSelectedId = '';
+        }
         this.pendingCancelSection = null;
         this.unsavedModalOpen = false;
     }
@@ -236,6 +258,23 @@
                                 {{ $cand->candidate_name }}{{ $cand->is_kilat ? ' [KILAT]' : '' }}
                                 @if($cand->target_position)
                                     <span class="block text-[11px] text-slate-500 font-medium">{{ $cand->target_position }}</span>
+                                @endif
+                                @if($cand->client_form_id)
+                                    @if($cand->client_id)
+                                        <a href="{{ route('clients.show', $cand->client_id) }}" class="block text-[11px] text-purple-deep hover:underline font-medium mt-0.5">
+                                            Formulir tertaut · Profil
+                                        </a>
+                                    @else
+                                        <span class="block text-[11px] text-slate-400 font-medium mt-0.5">Formulir tertaut</span>
+                                    @endif
+                                @elseif($isAdmin && $booking->status !== 'batal')
+                                    <button type="button"
+                                        @click="openLinkFormModal('{{ route('psychotest-bookings.candidate.link-form', [$booking, $cand]) }}', '{{ addslashes($cand->candidate_name) }}')"
+                                        class="block text-[11px] text-purple-deep hover:underline font-medium mt-0.5 cursor-pointer">
+                                        + Tautkan Formulir Susulan
+                                    </button>
+                                @else
+                                    <span class="block text-[11px] text-slate-400 font-medium mt-0.5">Menunggu formulir</span>
                                 @endif
                             </td>
                             <td class="px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap">
@@ -433,10 +472,6 @@
                                 </select>
                                 <p class="text-[11px] font-medium text-slate-500 mt-1">Mengubah status menjadi Dibatalkan akan melepas formulir kandidat kembali ke antrean Belum Dibooking dan menghapus jadwal dari Google Calendar.</p>
                             </div>
-                            <div class="sm:col-span-2" x-show="scheduleStatus === 'batal'" x-cloak>
-                                <label class="text-xs font-medium text-slate-500 mb-1 block">Alasan Pembatalan Booking (Wajib untuk Audit) *</label>
-                                <textarea name="audit_reason" rows="2" :disabled="scheduleStatus !== 'batal'" :required="scheduleStatus === 'batal'" minlength="5" placeholder="Jelaskan alasan pembatalan booking psikotes ini (minimal 5 karakter)..." class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] bg-white text-sm font-medium text-black focus:ring-2 focus:ring-purple-deep focus:outline-none">{{ old('audit_reason') }}</textarea>
-                            </div>
                         </div>
                         <div class="flex justify-end">
                             <button type="submit" class="px-5 py-2.5 rounded-lg bg-purple-deep hover:bg-purple-deep/90 text-white font-semibold text-sm shadow-xs cursor-pointer inline-flex items-center gap-2">
@@ -449,10 +484,17 @@
             </div>
         </div>
 
-        {{-- Card B: Invoice, Nominal Final UC Finance, & Bukti Bayar --}}
+        {{-- Card B: Tarif Resmi & Pembayaran (Opsi A — Ringkas & Terkunci Katalog) --}}
+        @php
+            $normalizedPsyPayStatus = match ($booking->payment_workflow_status) {
+                'lunas', 'lunas_overtime' => 'lunas',
+                'menunggu_bayar', 'draft_ke_finance' => 'menunggu_bayar',
+                default => 'menunggu_sesi_selesai',
+            };
+        @endphp
         <div class="glass-card rounded-2xl overflow-hidden">
             <div class="px-6 py-4 bg-purple-deep/95 flex items-center justify-between text-white">
-                <h3 class="text-base font-semibold">Nota &amp; Pembayaran UC Finance</h3>
+                <h3 class="text-base font-semibold">Tarif &amp; Pembayaran</h3>
                 @if($isAdmin)
                     <div class="flex items-center gap-2">
                         <button type="button" x-show="!editFinance" @click="editFinance = true" class="px-3 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-semibold cursor-pointer">Ubah</button>
@@ -462,18 +504,12 @@
             </div>
             <div class="p-6">
                 <div x-show="!editFinance" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                        <span class="text-xs font-medium text-slate-500 mb-1 block">Harga Dasar Pricelist (Peserta Hadir, Sebelum Pajak)</span>
+                    <div class="sm:col-span-2">
+                        <span class="text-xs font-medium text-slate-500 mb-1 block">Tarif Resmi UC PSC (Peserta Hadir — Otomatis Terkunci)</span>
                         <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black">
-                            {{ $booking->price !== null ? 'Rp ' . number_format((float) $booking->price, 0, ',', '.') : '-' }}
+                            {{ $booking->billing_scheme === '-' ? 'Rp 0 (Gratis / Deal Khusus)' : ($booking->price !== null ? 'Rp ' . number_format((float) $booking->price, 0, ',', '.') : '-') }}
                         </div>
-                        <p class="text-[11px] font-medium text-slate-500 mt-1">Otomatis menghitung peserta hadir saja; peserta absen tidak ditagihkan.</p>
-                    </div>
-                    <div>
-                        <span class="text-xs font-medium text-slate-500 mb-1 block">Nominal Final UC Finance</span>
-                        <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black">
-                            {{ $booking->final_price ? 'Rp ' . number_format((float) $booking->final_price, 0, ',', '.') : 'Menunggu balasan Finance' }}
-                        </div>
+                        <p class="text-[11px] font-medium text-slate-500 mt-1">Otomatis mengikuti katalog paket resmi UC PSC untuk peserta hadir; peserta absen tidak ditagihkan.</p>
                     </div>
                     <div>
                         <span class="text-xs font-medium text-slate-500 mb-1 block">Skema Penagihan (Invoice)</span>
@@ -482,26 +518,13 @@
                         </div>
                     </div>
                     <div>
-                        <span class="text-xs font-medium text-slate-500 mb-1 block">Pembayaran</span>
+                        <span class="text-xs font-medium text-slate-500 mb-1 block">Status Pembayaran</span>
                         <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black">
-                            {{ match($booking->payment_workflow_status) {
-                                'draft_ke_finance' => 'Pengajuan Nota (Finance)',
-                                'menunggu_bayar' => 'Menunggu Pembayaran (VA)',
+                            {{ match($normalizedPsyPayStatus) {
+                                'menunggu_bayar' => 'Menunggu Bayar',
                                 'lunas' => 'Lunas',
-                                default => 'Belum Ada Tagihan',
+                                default => 'Belum Bayar',
                             } }}
-                        </div>
-                    </div>
-                    <div>
-                        <span class="text-xs font-medium text-slate-500 mb-1 block">Nomor Invoice / VA Finance</span>
-                        <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black">
-                            {{ trim(($booking->finance_invoice_number ?: '') . ($booking->va_number ? ' · VA: ' . $booking->va_number : ''), ' ·') ?: '-' }}
-                        </div>
-                    </div>
-                    <div>
-                        <span class="text-xs font-medium text-slate-500 mb-1 block">Catatan Bukti Transfer</span>
-                        <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black">
-                            {{ $booking->payment_proof_notes ?: '-' }}
                         </div>
                     </div>
                 </div>
@@ -511,6 +534,12 @@
                         @csrf @method('PUT')
                         <input type="hidden" name="section" value="finance">
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div class="sm:col-span-2">
+                                <span class="text-xs font-medium text-slate-500 mb-1 block">Tarif Resmi UC PSC (Otomatis Terkunci)</span>
+                                <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black">
+                                    {{ $booking->billing_scheme === '-' ? 'Rp 0 (Gratis / Deal Khusus)' : ($booking->price !== null ? 'Rp ' . number_format((float) $booking->price, 0, ',', '.') : '-') }}
+                                </div>
+                            </div>
                             <div>
                                 <label class="text-xs font-medium text-slate-500 mb-1 block">Skema Penagihan *</label>
                                 <select name="billing_scheme" class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] bg-white text-sm font-medium text-black min-h-[42px]">
@@ -521,45 +550,12 @@
                                 </select>
                             </div>
                             <div>
-                                <label class="text-xs font-medium text-slate-500 mb-1 block">Pembayaran *</label>
+                                <label class="text-xs font-medium text-slate-500 mb-1 block">Status Pembayaran *</label>
                                 <select name="payment_workflow_status" class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] bg-white text-sm font-medium text-black min-h-[42px]">
-                                    <option value="menunggu_sesi_selesai" {{ $booking->payment_workflow_status === 'menunggu_sesi_selesai' ? 'selected' : '' }}>Belum Ada Tagihan</option>
-                                    <option value="draft_ke_finance" {{ $booking->payment_workflow_status === 'draft_ke_finance' ? 'selected' : '' }}>Pengajuan Nota (Email ke Finance)</option>
-                                    <option value="menunggu_bayar" {{ $booking->payment_workflow_status === 'menunggu_bayar' ? 'selected' : '' }}>Menunggu Pembayaran (Invoice + VA)</option>
-                                    <option value="lunas" {{ $booking->payment_workflow_status === 'lunas' ? 'selected' : '' }}>Lunas</option>
+                                    <option value="menunggu_sesi_selesai" {{ $normalizedPsyPayStatus === 'menunggu_sesi_selesai' ? 'selected' : '' }}>Belum Bayar</option>
+                                    <option value="menunggu_bayar" {{ $normalizedPsyPayStatus === 'menunggu_bayar' ? 'selected' : '' }}>Menunggu Bayar</option>
+                                    <option value="lunas" {{ $normalizedPsyPayStatus === 'lunas' ? 'selected' : '' }}>Lunas</option>
                                 </select>
-                            </div>
-                            <div>
-                                <label class="text-xs font-medium text-slate-500 mb-1 block">Nominal Final dari UC Finance (Rp)</label>
-                                @php $initPsyFinalPrice = old('final_price', $booking->final_price !== null ? (int) round((float) $booking->final_price) : ''); @endphp
-                                <input type="hidden" name="final_price" value="{{ $initPsyFinalPrice }}">
-                                <input type="text" inputmode="numeric" autocomplete="off" data-rupiah-target="final_price"
-                                    value="{{ $initPsyFinalPrice !== '' && $initPsyFinalPrice !== null ? 'Rp ' . number_format((float) $initPsyFinalPrice, 0, ',', '.') : '' }}"
-                                    placeholder="Nominal akhir termasuk pajak / tarif khusus"
-                                    class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] bg-white text-sm font-medium text-black min-h-[42px]">
-                            </div>
-                            <div>
-                                <label class="text-xs font-medium text-slate-500 mb-1 block">Nomor Invoice Finance</label>
-                                <input type="text" name="finance_invoice_number" value="{{ $booking->finance_invoice_number }}" class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] bg-white text-sm font-medium text-black min-h-[42px]">
-                            </div>
-                            <div>
-                                <label class="text-xs font-medium text-slate-500 mb-1 block">Nomor Virtual Account (VA)</label>
-                                <input type="text" name="va_number" value="{{ $booking->va_number }}" class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] bg-white text-sm font-medium text-black min-h-[42px]">
-                            </div>
-                            <div>
-                                <label class="text-xs font-medium text-slate-500 mb-1 block">Catatan Bukti Transfer</label>
-                                <input type="text" name="payment_proof_notes" value="{{ $booking->payment_proof_notes }}" placeholder="Tanggal terima & diteruskan ke Finance" class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] bg-white text-sm font-medium text-black min-h-[42px]">
-                            </div>
-                            <div class="sm:col-span-2">
-                                <label class="text-xs font-medium text-slate-500 mb-1 block">
-                                    Alasan Perubahan Tarif / Pembayaran
-                                    @if($booking->isPaid())
-                                        (Wajib diisi — transaksi sudah berstatus Lunas)
-                                    @else
-                                        (Wajib jika menurunkan tarif atau memilih Gratis)
-                                    @endif
-                                </label>
-                                <textarea name="audit_reason" rows="2" placeholder="Tulis alasan singkat perubahan tarif/pembayaran untuk catatan audit (minimal 5 karakter)..." class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] bg-white text-sm font-medium text-black focus:ring-2 focus:ring-purple-deep focus:outline-none">{{ old('audit_reason') }}</textarea>
                             </div>
                         </div>
                         <div class="flex justify-end">
@@ -752,6 +748,53 @@
             </div>
         </div>
     </div>
+
+    {{-- Modal Tautkan Formulir Susulan Kandidat --}}
+    @if($isAdmin)
+        <div x-show="linkFormModalOpen" x-cloak class="fixed inset-0 z-50 overflow-y-auto" role="dialog" aria-modal="true">
+            <div class="fixed inset-0 bg-[#1F0E38]/50 backdrop-blur-md"></div>
+            <div class="flex min-h-full items-center justify-center p-4">
+                <div class="relative w-full max-w-lg rounded-2xl bg-white shadow-[0_30px_70px_rgba(74,35,128,0.2)] overflow-hidden">
+                    <div class="px-6 py-4 bg-purple-deep/95 flex items-center justify-between text-white">
+                        <h3 class="text-base font-semibold">Tautkan Formulir Susulan Kandidat</h3>
+                        <button type="button" @click="requestCloseLinkFormModal()" class="p-1 rounded-lg text-white/80 hover:text-white hover:bg-white/15 cursor-pointer">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                        </button>
+                    </div>
+                    <form method="POST" :action="linkFormActionUrl" class="p-6 space-y-4">
+                        @csrf
+                        <div class="p-3.5 rounded-lg bg-slate-50 border border-slate-100">
+                            <span class="text-xs font-medium text-slate-500 block">Kandidat pada Jadwal Batch</span>
+                            <span class="text-sm font-medium text-black" x-text="linkFormCandidateName"></span>
+                        </div>
+                        <div>
+                            <label class="text-xs font-medium text-slate-500 mb-1 block">Pilih Formulir Psikotes Masuk (Belum Dibooking) *</label>
+                            <select name="client_form_id" x-model="linkFormSelectedId" required class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] bg-white text-sm font-medium text-black min-h-[42px]">
+                                <option value="">-- Pilih Formulir Kandidat --</option>
+                                @foreach($unbookedPsychotestForms as $uf)
+                                    <option value="{{ $uf['id'] }}">
+                                        {{ $uf['client_name'] }} — {{ $uf['form_type_label'] }}{{ $uf['company_name'] ? ' (' . $uf['company_name'] . ')' : '' }} · {{ $uf['created_at'] }}
+                                    </option>
+                                @endforeach
+                            </select>
+                            @if($unbookedPsychotestForms->isEmpty())
+                                <p class="text-[11px] font-medium text-slate-500 mt-1.5">Belum ada formulir Psikotes masuk berstatus Belum Dibooking saat ini.</p>
+                            @else
+                                <p class="text-[11px] font-medium text-slate-500 mt-1.5">Menautkan formulir akan otomatis memperbarui status formulir menjadi Sudah Dibooking dan menyinkronkan profil klien ke perusahaan ini.</p>
+                            @endif
+                        </div>
+                        <div class="pt-3 flex items-center justify-end gap-3 border-t border-slate-100">
+                            <button type="button" @click="requestCloseLinkFormModal()" class="px-5 py-2.5 rounded-lg bg-white hover:bg-purple-50 text-purple-deep font-semibold border border-[#D9C2F0] text-sm shadow-xs cursor-pointer">Batal</button>
+                            <button type="submit" :disabled="!linkFormSelectedId" class="px-5 py-2.5 rounded-lg bg-purple-deep hover:bg-purple-deep/90 disabled:opacity-50 text-white font-semibold text-sm shadow-xs cursor-pointer inline-flex items-center gap-2">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+                                <span>Tautkan Formulir</span>
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    @endif
 
     {{-- Modal Unsaved Changes --}}
     <x-ui.unsaved-changes-modal

@@ -78,12 +78,7 @@
                 <label class="block text-xs font-medium text-slate-500 mb-1">
                     No. Telp/HP <span class="text-red-500">*</span>
                 </label>
-                <input type="tel" name="phone" value="{{ old('phone') }}" required
-                    inputmode="numeric" pattern="[0-9]+" title="Hanya boleh diisi angka (0-9)"
-                    oninput="this.value = this.value.replace(/[^0-9]/g, '')"
-                    onkeydown="if (!/[0-9]/.test(event.key) && !['Backspace', 'Delete', 'ArrowLeft', 'ArrowRight', 'Tab', 'Home', 'End', 'Enter'].includes(event.key) && !event.ctrlKey && !event.metaKey) event.preventDefault()"
-                    placeholder="Contoh: 081234567890"
-                    class="w-full px-3.5 py-2.5 bg-white border border-[#D9C2F0] rounded-lg text-sm font-medium text-black min-h-[42px] focus:outline-none focus:ring-2 focus:ring-purple-deep @error('phone') border-red-400 bg-red-50/20 @enderror">
+                <x-ui.phone-input name="phone" :value="old('phone')" :required="true" placeholder="81234567890" />
                 @error('phone') <p class="text-red-500 text-xs font-medium mt-1">{{ $message }}</p> @enderror
             </div>
 

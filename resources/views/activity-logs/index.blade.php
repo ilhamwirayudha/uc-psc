@@ -209,14 +209,13 @@
              if (last <= 7) {
                  return Array.from({ length: last }, (_, i) => i + 1);
              }
-             const pages = [1];
-             if (cur > 3) pages.push('...');
-             const start = Math.max(2, cur - 1);
-             const end = Math.min(last - 1, cur + 1);
-             for (let i = start; i <= end; i++) pages.push(i);
-             if (cur < last - 2) pages.push('...');
-             pages.push(last);
-             return pages;
+             if (cur <= 4) {
+                 return [1, 2, 3, 4, 5, '...', last];
+             }
+             if (cur >= last - 3) {
+                 return [1, '...', last - 4, last - 3, last - 2, last - 1, last];
+             }
+             return [1, '...', cur - 1, cur, cur + 1, '...', last];
          },
          goToPage(p) {
              const target = Math.min(Math.max(1, Number(p) || 1), this.totalPages);
@@ -415,21 +414,22 @@
                 <button type="button"
                         @click="goToPage(safePage - 1)"
                         :disabled="safePage <= 1"
+                        aria-label="Sebelumnya" title="Sebelumnya"
                         :class="safePage <= 1 ? 'bg-slate-50 border-slate-200 text-slate-300 cursor-not-allowed' : 'bg-white hover:bg-purple-50 border-[#D9C2F0] text-black hover:text-purple-deep shadow-xs cursor-pointer'"
-                        class="h-[34px] px-3 rounded-lg border text-xs font-semibold transition inline-flex items-center justify-center whitespace-nowrap">
-                    Sebelumnya
+                        class="h-[34px] w-9 rounded-lg border transition inline-flex items-center justify-center shrink-0">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
                 </button>
                 <template x-for="(pItem, pIdx) in pageNumbers" :key="pIdx + '-' + pItem">
                     <span class="inline-flex">
                         <template x-if="pItem === '...'">
-                            <span class="h-[34px] px-2 text-xs font-medium text-slate-400 inline-flex items-center justify-center">&hellip;</span>
+                            <span class="h-[34px] w-9 text-xs font-medium text-slate-400 inline-flex items-center justify-center shrink-0">&hellip;</span>
                         </template>
                         <template x-if="pItem !== '...'">
                             <button type="button"
                                     @click="goToPage(pItem)"
                                     :aria-current="pItem === safePage ? 'page' : null"
                                     :class="pItem === safePage ? 'bg-purple-deep border-purple-deep text-white' : 'bg-white hover:bg-purple-50 border-[#D9C2F0] text-black hover:text-purple-deep'"
-                                    class="h-[34px] min-w-[34px] px-2.5 rounded-lg border text-xs font-semibold shadow-xs transition inline-flex items-center justify-center cursor-pointer"
+                                    class="h-[34px] min-w-9 px-1.5 rounded-lg border text-xs font-semibold tabular-nums shadow-xs transition inline-flex items-center justify-center cursor-pointer shrink-0"
                                     x-text="pItem"></button>
                         </template>
                     </span>
@@ -437,9 +437,10 @@
                 <button type="button"
                         @click="goToPage(safePage + 1)"
                         :disabled="safePage >= totalPages"
+                        aria-label="Berikutnya" title="Berikutnya"
                         :class="safePage >= totalPages ? 'bg-slate-50 border-slate-200 text-slate-300 cursor-not-allowed' : 'bg-white hover:bg-purple-50 border-[#D9C2F0] text-black hover:text-purple-deep shadow-xs cursor-pointer'"
-                        class="h-[34px] px-3 rounded-lg border text-xs font-semibold transition inline-flex items-center justify-center whitespace-nowrap">
-                    Berikutnya
+                        class="h-[34px] w-9 rounded-lg border transition inline-flex items-center justify-center shrink-0">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
                 </button>
             </nav>
         </div>

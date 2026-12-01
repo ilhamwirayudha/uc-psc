@@ -121,7 +121,7 @@ class AppServiceProvider extends ServiceProvider
 
         // 2. BOOKING & TARIF / PEMBAYARAN
         Booking::created(function (Booking $booking) {
-            $clientName = $booking->client?->name ?? 'Klien';
+            $clientName = $booking->company?->name ?? $booking->client?->name ?? 'Klien';
             $kategori = $booking->kategori === 'psikotes' ? 'Psikotes' : 'Konseling';
             $priceNote = $booking->price !== null ? (' (Tarif dasar: ' . ActivityLogger::formatRupiah($booking->price) . ')') : '';
 
@@ -186,7 +186,7 @@ class AppServiceProvider extends ServiceProvider
             $hasFinancialChange = array_intersect($diff['changed_keys'], $financialFields) !== [];
             $isCancelled = in_array('status', $diff['changed_keys'], true) && $booking->status === 'batal';
 
-            $clientName = $booking->client?->name ?? 'Klien';
+            $clientName = $booking->company?->name ?? $booking->client?->name ?? 'Klien';
             $kategori = $booking->kategori === 'psikotes' ? 'Psikotes' : 'Konseling';
 
             $logCategory = $hasFinancialChange ? 'keuangan' : 'layanan';
@@ -213,7 +213,7 @@ class AppServiceProvider extends ServiceProvider
         });
 
         Booking::deleted(function (Booking $booking) {
-            $clientName = $booking->client?->name ?? 'Klien';
+            $clientName = $booking->company?->name ?? $booking->client?->name ?? 'Klien';
             $kategori = $booking->kategori === 'psikotes' ? 'Psikotes' : 'Konseling';
             $isFinancial = $booking->isPaid() || ((float) ($booking->final_price ?? $booking->price ?? 0) > 0);
             $priceStr = ActivityLogger::formatRupiah($booking->final_price ?? $booking->price);

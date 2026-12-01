@@ -56,11 +56,7 @@
 
             <div>
                 <label class="block text-xs font-medium text-slate-500 mb-1">No. Telp/HP <span class="text-red-500">*</span></label>
-                <input type="tel" name="phone" value="{{ old('phone') }}" required inputmode="numeric" pattern="[0-9]+" title="Hanya boleh diisi angka (0-9)"
-                    oninput="this.value = this.value.replace(/[^0-9]/g, '')"
-                    onkeydown="if (!/[0-9]/.test(event.key) && !['Backspace', 'Delete', 'ArrowLeft', 'ArrowRight', 'Tab', 'Home', 'End', 'Enter'].includes(event.key) && !event.ctrlKey && !event.metaKey) event.preventDefault()"
-                    placeholder="Kontak utama orang tua / anak"
-                    class="w-full px-3.5 py-2.5 bg-white border border-[#D9C2F0] rounded-lg text-sm font-medium text-black min-h-[42px] focus:outline-none focus:ring-2 focus:ring-purple-deep">
+                <x-ui.phone-input name="phone" :value="old('phone')" :required="true" placeholder="81234567890" />
             </div>
 
             <div>
@@ -249,11 +245,7 @@
             </div>
             <div>
                 <label class="block text-xs font-medium text-slate-500 mb-1">No. Telepon Ayah (Opsional)</label>
-                <input type="tel" name="phone_ayah" value="{{ old('phone_ayah') }}" inputmode="numeric" pattern="[0-9]*" title="Hanya boleh diisi angka (0-9)"
-                    oninput="this.value = this.value.replace(/[^0-9]/g, '')"
-                    onkeydown="if (!/[0-9]/.test(event.key) && !['Backspace', 'Delete', 'ArrowLeft', 'ArrowRight', 'Tab', 'Home', 'End', 'Enter'].includes(event.key) && !event.ctrlKey && !event.metaKey) event.preventDefault()"
-                    placeholder="08xxxxxxxx"
-                    class="w-full px-3.5 py-2.5 bg-white border border-[#D9C2F0] rounded-lg text-sm font-medium text-black min-h-[42px] focus:outline-none focus:ring-2 focus:ring-purple-deep">
+                <x-ui.phone-input name="phone_ayah" :value="old('phone_ayah')" :required="false" placeholder="81234567890" />
             </div>
             <div>
                 <label class="block text-xs font-medium text-slate-500 mb-1">Pernikahan Ayah Ke- (Opsional)</label>
@@ -338,11 +330,7 @@
             </div>
             <div>
                 <label class="block text-xs font-medium text-slate-500 mb-1">No. Telepon Ibu (Opsional)</label>
-                <input type="tel" name="phone_ibu" value="{{ old('phone_ibu') }}" inputmode="numeric" pattern="[0-9]*" title="Hanya boleh diisi angka (0-9)"
-                    oninput="this.value = this.value.replace(/[^0-9]/g, '')"
-                    onkeydown="if (!/[0-9]/.test(event.key) && !['Backspace', 'Delete', 'ArrowLeft', 'ArrowRight', 'Tab', 'Home', 'End', 'Enter'].includes(event.key) && !event.ctrlKey && !event.metaKey) event.preventDefault()"
-                    placeholder="08xxxxxxxx"
-                    class="w-full px-3.5 py-2.5 bg-white border border-[#D9C2F0] rounded-lg text-sm font-medium text-black min-h-[42px] focus:outline-none focus:ring-2 focus:ring-purple-deep">
+                <x-ui.phone-input name="phone_ibu" :value="old('phone_ibu')" :required="false" placeholder="81234567890" />
             </div>
             <div>
                 <label class="block text-xs font-medium text-slate-500 mb-1">Pernikahan Ibu Ke- (Opsional)</label>

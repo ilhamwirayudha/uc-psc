@@ -16,7 +16,7 @@
 @section('content')
 <div class="max-w-3xl" x-data="{
     kategori: '{{ old('kategori', $booking->kategori) }}',
-    jenisKlien: '{{ $booking->client->jenis ?? 'individu' }}',
+    jenisKlien: '{{ $booking->client?->jenis ?? ($booking->company_id ? 'industri' : 'individu') }}',
     participants: {{ json_encode($booking->participants->pluck('nama_peserta')->count() > 0 ? $booking->participants->pluck('nama_peserta')->toArray() : ['']) }},
     addParticipant() { this.participants.push('') },
     removeParticipant(i) { this.participants.splice(i, 1) }

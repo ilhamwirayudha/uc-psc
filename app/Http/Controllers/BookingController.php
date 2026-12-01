@@ -280,11 +280,11 @@ class BookingController extends Controller
         if ($cSort === 'id') {
             $query->orderBy('id', $cDir);
         } elseif ($cSort === 'klien') {
-            $query->join('clients', 'bookings.client_id', '=', 'clients.id')
+            $query->leftJoin('clients', 'bookings.client_id', '=', 'clients.id')
                   ->orderBy('clients.name', $cDir)
                   ->select('bookings.*');
         } elseif ($cSort === 'kewarganegaraan') {
-            $query->join('clients', 'bookings.client_id', '=', 'clients.id')
+            $query->leftJoin('clients', 'bookings.client_id', '=', 'clients.id')
                   ->orderByRaw("CASE WHEN (UPPER(COALESCE(clients.counseling_type, '')) LIKE '%WNA%' OR UPPER(COALESCE(bookings.service_package_name, '')) LIKE '%WNA%' OR UPPER(COALESCE(bookings.notes, '')) LIKE '%WNA%' OR UPPER(COALESCE(clients.notes, '')) LIKE '%WNA%') THEN 1 ELSE 0 END {$cDir}")
                   ->orderBy('bookings.id', 'desc')
                   ->select('bookings.*');
@@ -294,7 +294,7 @@ class BookingController extends Controller
                   ->orderBy('bookings.id', 'desc')
                   ->select('bookings.*');
         } elseif ($cSort === 'tipe') {
-            $query->join('clients', 'bookings.client_id', '=', 'clients.id')
+            $query->leftJoin('clients', 'bookings.client_id', '=', 'clients.id')
                   ->orderByRaw("COALESCE(NULLIF(bookings.service_package_name, ''), clients.counseling_type, 'zzzz') {$cDir}")
                   ->orderBy('bookings.id', 'desc')
                   ->select('bookings.*');
@@ -390,6 +390,74 @@ class BookingController extends Controller
             ->where('status', 'active')
             ->values();
 
+        // Daftar klien konseling lama untuk tombol "+ Buat Booking" sesi lanjutan (khusus Admin, konfirmasi UC PSC #9)
+        $returningCounselingClients = collect();
+        if ($isAdmin) {
+            $latestCounselingByClient = Booking::where('kategori', 'konseling')
+                ->where('status', '!=', 'batal')
+                ->orderByDesc('tanggal_dijadwalkan')
+                ->orderByDesc('id')
+                ->get(['id', 'client_id', 'counselor_id', 'service_package_name', 'session_type', 'billing_scheme'])
+                ->groupBy('client_id');
+
+            $latestFormByClient = ClientForm::whereIn('form_type', ['dewasa', 'anak', 'pra_nikah', 'pernikahan'])
+                ->orderByDesc('created_at')
+                ->orderByDesc('id')
+                ->get(['id', 'client_id', 'form_type', 'service_preference', 'created_at'])
+                ->groupBy('client_id');
+
+            $returningCounselingClients = Client::query()
+                ->orderBy('name')
+                ->get([
+                    'id', 'name', 'pic_name', 'company_name', 'phone', 'email',
+                    'counseling_type', 'occupation', 'gender', 'birth_place', 'dob',
+                    'education', 'religion', 'address',
+                ])
+                ->map(function (Client $cl) use ($latestCounselingByClient, $latestFormByClient) {
+                    $cBookings = $latestCounselingByClient->get($cl->id, collect());
+                    $lastBooking = $cBookings->first();
+                    $lastForm = $latestFormByClient->get($cl->id, collect())->first();
+
+                    $jobTitle = $cl->occupation;
+                    if ($jobTitle && str_contains($jobTitle, ' - ')) {
+                        $jobTitle = trim(explode(' - ', $jobTitle)[0]);
+                    }
+                    $formattedDob = trim(
+                        ($cl->birth_place ?? '')
+                        . ($cl->dob ? (($cl->birth_place ? ', ' : '') . $cl->dob->locale('id')->isoFormat('D MMMM Y')) : '')
+                    ) ?: '-';
+
+                    $prefRaw = trim((string) ($lastForm?->service_preference ?? ($lastBooking?->session_type === 'online' ? 'Online' : ($lastBooking?->session_type === 'tatap_muka' ? 'Offline' : ($cl->counseling_type ?? '')))));
+
+                    return [
+                        'id' => (int) $cl->id,
+                        'name' => $cl->name,
+                        'phone' => $cl->phone ?: '-',
+                        'email' => $cl->email ?: '-',
+                        'gender' => $cl->gender_label ?: '-',
+                        'birth_place' => $cl->birth_place ?: '-',
+                        'dob_only' => $cl->dob ? $cl->dob->locale('id')->isoFormat('D MMMM Y') : '-',
+                        'dob' => $formattedDob,
+                        'education' => $cl->education_label ?? ($cl->education ?: '-'),
+                        'religion' => $cl->religion_label ?: '-',
+                        'company' => $cl->company_name ?: ($cl->pic_name ?: '-'),
+                        'occupation' => $jobTitle ?: '-',
+                        'address' => $cl->address ?: '-',
+                        'profile_url' => route('clients.show', $cl->id),
+                        'sessions_count' => $cBookings->count(),
+                        'last_booking_id' => $lastBooking?->id ? (int) $lastBooking->id : null,
+                        'last_counselor_id' => $lastBooking?->counselor_id ? (string) $lastBooking->counselor_id : '',
+                        'last_package' => (string) ($lastBooking?->service_package_name ?? ''),
+                        'last_session_type' => (string) ($lastBooking?->session_type ?? 'tatap_muka'),
+                        'last_billing_scheme' => (string) ($lastBooking?->billing_scheme ?? 'v'),
+                        'last_form_type_label' => $lastForm?->form_type_label ?? 'Sesi Lanjutan (Tanpa Formulir Ulang)',
+                        'last_form_date' => $lastForm?->created_at ? $lastForm->created_at->locale('id')->isoFormat('D MMMM Y, HH:mm') : '-',
+                        'pref_label' => $prefRaw !== '' ? ucfirst(strtolower($prefRaw)) : '-',
+                    ];
+                })
+                ->values();
+        }
+
         return view('bookings.booking-counseling-list', compact(
             'counselingBookings',
             'unbookedCounselingForms',
@@ -400,7 +468,8 @@ class BookingController extends Controller
             'kpiStats',
             'counselorFilterOptions',
             'allRegisteredCounselors',
-            'activeCounselors'
+            'activeCounselors',
+            'returningCounselingClients'
         ));
     }
 
@@ -517,18 +586,22 @@ class BookingController extends Controller
             $billingFilter = null;
         }
 
-        // Filter Status Bayar (khusus Admin/Staf)
+        // Filter Status Bayar (khusus Admin/Staf — Opsi A 3 status + Rekap Bulanan)
         $paymentFilter = $request->input('payment');
-        if ($isAdminOrStaff && in_array($paymentFilter, ['belum', 'lunas', 'rekap'], true)) {
+        if ($isAdminOrStaff && in_array($paymentFilter, ['belum', 'belum_bayar', 'menunggu_bayar', 'lunas', 'rekap'], true)) {
             if ($paymentFilter === 'lunas') {
                 $query->where(fn ($q) => $q
                     ->whereIn('bookings.payment_workflow_status', ['lunas', 'lunas_overtime'])
                     ->orWhere('bookings.billing_scheme', '-'));
             } elseif ($paymentFilter === 'rekap') {
                 $query->whereIn('bookings.billing_scheme', ['I', 'R']);
-            } else {
+            } elseif ($paymentFilter === 'menunggu_bayar') {
                 $query->where(fn ($q) => $q->whereNull('bookings.billing_scheme')->orWhere('bookings.billing_scheme', 'v'))
-                    ->where(fn ($q) => $q->whereNull('bookings.payment_workflow_status')->orWhereNotIn('bookings.payment_workflow_status', ['lunas', 'lunas_overtime']));
+                    ->whereIn('bookings.payment_workflow_status', ['menunggu_bayar', 'draft_ke_finance']);
+            } else {
+                // 'belum' atau 'belum_bayar'
+                $query->where(fn ($q) => $q->whereNull('bookings.billing_scheme')->orWhere('bookings.billing_scheme', 'v'))
+                    ->where(fn ($q) => $q->whereNull('bookings.payment_workflow_status')->orWhereNotIn('bookings.payment_workflow_status', ['menunggu_bayar', 'draft_ke_finance', 'lunas', 'lunas_overtime']));
             }
         } else {
             $paymentFilter = null;
@@ -581,9 +654,12 @@ class BookingController extends Controller
                         $q->where(fn ($pq) => $pq->whereIn('payment_workflow_status', ['lunas', 'lunas_overtime'])->orWhere('billing_scheme', '-'));
                     } elseif ($paymentFilter === 'rekap') {
                         $q->whereIn('billing_scheme', ['I', 'R']);
+                    } elseif ($paymentFilter === 'menunggu_bayar') {
+                        $q->where(fn ($pq) => $pq->whereNull('billing_scheme')->orWhere('billing_scheme', 'v'))
+                          ->whereIn('payment_workflow_status', ['menunggu_bayar', 'draft_ke_finance']);
                     } else {
                         $q->where(fn ($pq) => $pq->whereNull('billing_scheme')->orWhere('billing_scheme', 'v'))
-                          ->where(fn ($pq) => $pq->whereNull('payment_workflow_status')->orWhereNotIn('payment_workflow_status', ['lunas', 'lunas_overtime']));
+                          ->where(fn ($pq) => $pq->whereNull('payment_workflow_status')->orWhereNotIn('payment_workflow_status', ['menunggu_bayar', 'draft_ke_finance', 'lunas', 'lunas_overtime']));
                     }
                 }
             })
@@ -741,6 +817,7 @@ class BookingController extends Controller
         $validated = $request->validate([
             'client_id' => 'required|exists:clients,id',
             'client_form_id' => 'nullable|exists:client_forms,id',
+            'follow_up_of_booking_id' => 'nullable|exists:bookings,id',
             'company_id' => 'nullable|exists:companies,id',
             'pic_name' => 'nullable|string|max:255',
             'kategori' => 'required|in:konseling,psikotes',
@@ -831,20 +908,34 @@ class BookingController extends Controller
         $validated['delivery_mode'] = $validated['delivery_mode'] ?? 'softcopy';
         $validated['requires_outgoing_letter'] = $request->boolean('requires_outgoing_letter');
 
+        // Opsi A (konfirmasi Kak Ayu): nominal terkunci pada tarif resmi katalog UC PSC & field detail Finance dihapus.
+        unset(
+            $validated['final_price'],
+            $validated['finance_invoice_number'],
+            $validated['va_number'],
+            $validated['payment_proof_notes'],
+            $validated['overtime_finance_invoice_number'],
+            $validated['overtime_va_number'],
+            $validated['overtime_final_price']
+        );
+
         if (!auth()->user()->isAdmin()) {
             unset(
                 $validated['payment_workflow_status'],
-                $validated['final_price'],
-                $validated['finance_invoice_number'],
-                $validated['va_number'],
-                $validated['payment_proof_notes'],
-                $validated['overtime_payment_status'],
-                $validated['overtime_finance_invoice_number'],
-                $validated['overtime_va_number'],
-                $validated['overtime_final_price']
+                $validated['overtime_payment_status']
             );
-        } elseif (!empty($validated['payment_workflow_status']) && in_array($validated['payment_workflow_status'], ['lunas', 'lunas_overtime'], true)) {
-            $validated['paid_at'] = now();
+        } else {
+            if (($validated['payment_workflow_status'] ?? null) === 'draft_ke_finance') {
+                $validated['payment_workflow_status'] = 'menunggu_bayar';
+            } elseif (($validated['payment_workflow_status'] ?? null) === 'lunas_overtime') {
+                $validated['payment_workflow_status'] = 'lunas';
+            }
+            if (($validated['overtime_payment_status'] ?? null) === 'draft_ke_finance') {
+                $validated['overtime_payment_status'] = 'menunggu_bayar';
+            }
+            if (!empty($validated['payment_workflow_status']) && $validated['payment_workflow_status'] === 'lunas') {
+                $validated['paid_at'] = now();
+            }
         }
 
         if ($validated['billing_scheme'] === '-') {
@@ -904,10 +995,11 @@ class BookingController extends Controller
         $booking = Booking::create($validated);
 
         // Tautkan formulir klien yang belum terbooking (jika dipilih atau milik klien ini) agar berpindah dari antrean Belum Dibooking
+        // Kecuali saat Admin secara eksplisit membuat Sesi Lanjutan (is_follow_up=1) tanpa formulir baru (konfirmasi UC PSC #9).
         $linkedForm = null;
         if (!empty($validated['client_form_id'])) {
             $linkedForm = ClientForm::find($validated['client_form_id']);
-        } elseif ($validated['kategori'] === 'konseling') {
+        } elseif ($validated['kategori'] === 'konseling' && !$request->boolean('is_follow_up')) {
             $linkedForm = ClientForm::where('client_id', $validated['client_id'])
                 ->whereIn('form_type', ['anak', 'dewasa', 'pra_nikah', 'pernikahan', 'biography_en'])
                 ->where(fn ($q) => $q->where('booking_status', 'belum_dibooking')->orWhereNull('booking_id'))
@@ -1211,18 +1303,18 @@ class BookingController extends Controller
             abort(403, 'Transaksi yang sudah berstatus Lunas tidak dapat diubah nominal atau status pembayarannya oleh non-Admin.');
         }
 
-        // Wajib isi alasan audit untuk aksi kritis: pembatalan, penurunan tarif/diskon/gratis, atau perubahan transaksi Lunas
-        $isCancelling = isset($validated['status']) && $validated['status'] === 'batal' && $booking->status !== 'batal';
-        $isLoweringTariff = $booking->isLoweringPrice($validated);
-        if ($isCancelling || $isLoweringTariff || $isModifyingPaid) {
-            $request->validate([
-                'audit_reason' => 'required|string|min:5|max:500',
-            ], [
-                'audit_reason.required' => 'Alasan audit wajib diisi minimal 5 karakter untuk pembatalan booking, penurunan tarif/diskon, atau perubahan transaksi Lunas.',
-                'audit_reason.min' => 'Alasan audit minimal 5 karakter agar dapat dipertanggungjawabkan.',
-            ]);
-        }
-        unset($validated['audit_reason']);
+        // Konfirmasi UC PSC (Opsi A): tidak ada diskon/penurunan harga manual dan tidak wajib ketik audit_reason
+        // (seluruh perubahan tetap tercatat otomatis di Log Aktivitas Users).
+        unset(
+            $validated['audit_reason'],
+            $validated['final_price'],
+            $validated['overtime_final_price'],
+            $validated['finance_invoice_number'],
+            $validated['va_number'],
+            $validated['payment_proof_notes'],
+            $validated['overtime_finance_invoice_number'],
+            $validated['overtime_va_number']
+        );
 
         // Tanggal formulir masuk / pembuatan booking bersifat beku (immutable) setelah tercatat
         $validated['tanggal_booking_dibuat'] = $booking->tanggal_booking_dibuat
@@ -1287,9 +1379,16 @@ class BookingController extends Controller
             $validated['rescheduled_by'] = $rescheduledBy;
 
             $hoursBeforeSession = now()->diffInMinutes($originalSessionAt, false) / 60;
-            if ($hoursBeforeSession < 24 && $booking->isPaid()) {
+            $effectiveScheme = $validated['billing_scheme'] ?? $booking->billing_scheme;
+            $isInternalScheme = $effectiveScheme === 'I';
+            if ($hoursBeforeSession < 24 && ($booking->isPaid() || $isInternalScheme)) {
                 if ($rescheduledBy === 'psychologist') {
                     $forfeitNotice = ' Jadwal diperbarui atas permintaan Psikolog — pembayaran klien tetap aman (tidak hangus).';
+                } elseif ($isInternalScheme) {
+                    $validated['is_payment_forfeited'] = true;
+                    $validated['forfeited_amount'] = $booking->final_price ?? $booking->price ?? 0;
+                    $validated['forfeited_reason'] = 'Reschedule mendadak oleh klien Internal UC (< 24 jam) — masuk Rekap Bulanan (I)';
+                    $forfeitNotice = ' Perhatian: Reschedule dilakukan < 24 jam oleh klien Internal UC (I), sehingga biaya penalti reschedule otomatis ikut masuk ke Rekap Bulanan (I).';
                 } else {
                     $validated['is_payment_forfeited'] = true;
                     $validated['forfeited_amount'] = $booking->final_price ?? $booking->price ?? 0;
@@ -1546,10 +1645,7 @@ class BookingController extends Controller
         }
 
         $request->validate([
-            'audit_reason' => 'required|string|min:5|max:500',
-        ], [
-            'audit_reason.required' => 'Alasan penghapusan booking wajib diisi minimal 5 karakter untuk pencatatan audit.',
-            'audit_reason.min' => 'Alasan penghapusan booking minimal 5 karakter.',
+            'audit_reason' => 'nullable|string|max:500',
         ]);
 
         $kategori = $booking->kategori;

@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Services\GoogleCalendarService;
 use App\Services\PsychotestSlaService;
 use App\Services\PsychotestWorkflowService;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -101,15 +102,203 @@ class AssignmentController extends Controller
             ];
         });
 
-        $activeTab = in_array($request->get('tab'), ['psikolog', 'staff'], true) ? $request->get('tab') : 'psikolog';
+        $activeTab = in_array($request->get('tab'), ['psikolog', 'staff', 'rekap_bulanan'], true)
+            ? $request->get('tab')
+            : 'psikolog';
+
+        // Rekap Fee & Beban Bulanan per Kandidat (Long vs Short) — cut-off tgl 1 s.d. akhir bulan
+        $recapMonth = (string) $request->get('month', now()->format('Y-m'));
+        if (!preg_match('/^\d{4}-\d{2}$/', $recapMonth)) {
+            $recapMonth = now()->format('Y-m');
+        }
+        $monthStart = Carbon::createFromFormat('Y-m', $recapMonth)->startOfMonth();
+        $monthEnd = $monthStart->copy()->endOfMonth();
+        $recapMonthLabel = $monthStart->locale('id')->translatedFormat('F Y');
+        $currentMonthKey = now()->format('Y-m');
+        $previousMonthKey = now()->copy()->subMonthNoOverflow()->format('Y-m');
+
+        $monthlyPsychotestBookings = Booking::with(['candidates.serviceItem', 'assignees', 'company', 'client'])
+            ->where('kategori', 'psikotes')
+            ->where('status', '!=', 'batal')
+            ->whereBetween('tanggal_dijadwalkan', [$monthStart->toDateString(), $monthEnd->toDateString()])
+            ->orderBy('tanggal_dijadwalkan')
+            ->get();
+
+        $monthlyCounselingBookings = Booking::with(['client'])
+            ->where('kategori', 'konseling')
+            ->where('status', '!=', 'batal')
+            ->whereBetween('tanggal_dijadwalkan', [$monthStart->toDateString(), $monthEnd->toDateString()])
+            ->orderBy('tanggal_dijadwalkan')
+            ->get();
+
+        $emptyRoleCounts = fn () => ['long' => 0, 'short' => 0, 'khusus' => 0, 'total' => 0];
+
+        $staffMonthlyMap = [];
+        foreach ($staffUsers as $su) {
+            $staffMonthlyMap[$su->id] = [
+                'staff' => $su,
+                'roles' => [
+                    'tester' => $emptyRoleCounts(),
+                    'skorer_manual' => $emptyRoleCounts(),
+                    'skorer_software' => $emptyRoleCounts(),
+                    'editor' => $emptyRoleCounts(),
+                ],
+                'grand' => $emptyRoleCounts(),
+                'details' => [],
+            ];
+        }
+
+        $psychMonthlyMap = [];
+        foreach ($counselors as $co) {
+            $psychMonthlyMap[$co->id] = [
+                'counselor' => $co,
+                'counseling_count' => $monthlyCounselingBookings->where('counselor_id', $co->id)->count(),
+                'long' => 0,
+                'short' => 0,
+                'khusus' => 0,
+                'kilat' => 0,
+                'psychotest_total' => 0,
+                'grand_total' => $monthlyCounselingBookings->where('counselor_id', $co->id)->count(),
+            ];
+        }
+
+        $roleLabels = [
+            'tester' => 'Tester',
+            'skorer_manual' => 'Skorer Manual',
+            'skorer_software' => 'Skorer Software',
+            'editor' => 'Editor',
+        ];
+
+        foreach ($monthlyPsychotestBookings as $booking) {
+            $presentCandidates = $booking->candidates
+                ->filter(fn (BookingCandidate $cand) => $cand->attendance_status !== 'absen')
+                ->values();
+
+            if ($presentCandidates->isEmpty()) {
+                continue;
+            }
+
+            $bookingLabel = $booking->company?->name ?? $booking->client?->name ?? ('Booking #' . $booking->id);
+            $dateLabel = $booking->tanggal_dijadwalkan ? $booking->tanggal_dijadwalkan->format('d/m/Y') : '-';
+
+            // Hitung distribusi format Long / Short / Khusus untuk batch ini
+            $batchFormatCounts = ['long' => 0, 'short' => 0, 'khusus' => 0];
+            foreach ($presentCandidates as $cand) {
+                $fmt = $this->classifyCandidateFormat($cand, $booking);
+                $batchFormatCounts[$fmt]++;
+
+                // Editor per kandidat
+                if ($cand->assigned_editor_id && isset($staffMonthlyMap[$cand->assigned_editor_id])) {
+                    $uid = $cand->assigned_editor_id;
+                    $staffMonthlyMap[$uid]['roles']['editor'][$fmt]++;
+                    $staffMonthlyMap[$uid]['roles']['editor']['total']++;
+                    $staffMonthlyMap[$uid]['grand'][$fmt]++;
+                    $staffMonthlyMap[$uid]['grand']['total']++;
+                    $staffMonthlyMap[$uid]['details'][] = [
+                        'booking_id' => $booking->id,
+                        'date' => $dateLabel,
+                        'role' => $roleLabels['editor'],
+                        'subject' => $cand->candidate_name . ' — ' . $bookingLabel,
+                        'format_summary' => '1 ' . ucfirst($fmt),
+                        'is_kilat' => (bool) $cand->is_kilat,
+                    ];
+                }
+
+                // Psikolog per kandidat
+                if ($cand->assigned_psikolog_id && isset($psychMonthlyMap[$cand->assigned_psikolog_id])) {
+                    $pid = $cand->assigned_psikolog_id;
+                    $psychMonthlyMap[$pid][$fmt]++;
+                    $psychMonthlyMap[$pid]['psychotest_total']++;
+                    $psychMonthlyMap[$pid]['grand_total']++;
+                    if ($cand->is_kilat) {
+                        $psychMonthlyMap[$pid]['kilat']++;
+                    }
+                }
+            }
+
+            // Peran kolektif batch (Tester, Skorer Manual, Skorer Software) dihitung per kandidat hadir
+            foreach (['tester', 'skorer_manual', 'skorer_software'] as $batchRole) {
+                $assignedUserIds = $booking->assignees
+                    ->where('role_type', $batchRole)
+                    ->pluck('user_id')
+                    ->filter()
+                    ->unique();
+
+                foreach ($assignedUserIds as $uid) {
+                    if (!isset($staffMonthlyMap[$uid])) {
+                        continue;
+                    }
+                    foreach (['long', 'short', 'khusus'] as $fmt) {
+                        $cnt = $batchFormatCounts[$fmt];
+                        if ($cnt > 0) {
+                            $staffMonthlyMap[$uid]['roles'][$batchRole][$fmt] += $cnt;
+                            $staffMonthlyMap[$uid]['roles'][$batchRole]['total'] += $cnt;
+                            $staffMonthlyMap[$uid]['grand'][$fmt] += $cnt;
+                            $staffMonthlyMap[$uid]['grand']['total'] += $cnt;
+                        }
+                    }
+
+                    $parts = [];
+                    if ($batchFormatCounts['long'] > 0) $parts[] = $batchFormatCounts['long'] . ' Long';
+                    if ($batchFormatCounts['short'] > 0) $parts[] = $batchFormatCounts['short'] . ' Short';
+                    if ($batchFormatCounts['khusus'] > 0) $parts[] = $batchFormatCounts['khusus'] . ' Khusus';
+
+                    $staffMonthlyMap[$uid]['details'][] = [
+                        'booking_id' => $booking->id,
+                        'date' => $dateLabel,
+                        'role' => $roleLabels[$batchRole],
+                        'subject' => $bookingLabel . ' (' . $presentCandidates->count() . ' kandidat hadir)',
+                        'format_summary' => implode(' · ', $parts),
+                        'is_kilat' => $presentCandidates->contains('is_kilat', true),
+                    ];
+                }
+            }
+        }
+
+        $staffMonthlyRecap = collect(array_values($staffMonthlyMap));
+        $psychologistMonthlyRecap = collect(array_values($psychMonthlyMap));
 
         return view('assignments.staff-assignment-board', compact(
             'psychologistWorkloads',
             'staffWorkloads',
+            'staffMonthlyRecap',
+            'psychologistMonthlyRecap',
+            'recapMonth',
+            'recapMonthLabel',
+            'currentMonthKey',
+            'previousMonthKey',
             'counselors',
             'staffUsers',
             'activeTab'
         ));
+    }
+
+    /**
+     * Klasifikasikan format tes kandidat ke 'long', 'short', atau 'khusus'
+     * untuk kebutuhan hitung fee Asisten & Psikolog per kandidat (konfirmasi Kak Ayu #2).
+     */
+    private function classifyCandidateFormat(BookingCandidate $candidate, ?Booking $booking = null): string
+    {
+        $tier = strtolower((string) ($candidate->serviceItem?->service_tier ?? $booking?->service_tier ?? ''));
+        if ($tier === 'non_industri_khusus') {
+            return 'khusus';
+        }
+
+        $haystack = strtolower(trim(implode(' ', [
+            (string) ($candidate->serviceItem?->service_package_key ?? ''),
+            (string) ($candidate->serviceItem?->service_package_name ?? ''),
+            (string) ($booking?->service_package_key ?? ''),
+            (string) ($booking?->service_package_name ?? ''),
+        ])));
+
+        if (str_contains($haystack, 'short')) {
+            return 'short';
+        }
+        if (str_contains($haystack, 'long')) {
+            return 'long';
+        }
+
+        return 'khusus';
     }
 
     /**

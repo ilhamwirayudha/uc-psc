@@ -141,8 +141,8 @@
             return this.canEditBooking ? 'Detail & Atur Booking Konseling' : 'Detail Booking Konseling';
         }
         return this.lockCategory === 'konseling'
-            ? 'Buat Booking Jadwal Konseling'
-            : (this.lockCategory === 'psikotes' ? 'Buat Booking Jadwal Psikotes' : 'Buat Booking / Jadwal Sesi');
+            ? 'Booking Jadwal Konseling'
+            : (this.lockCategory === 'psikotes' ? 'Booking Jadwal Psikotes' : 'Booking / Jadwal Sesi');
     },
 
     get isScheduleModifiedInEdit() {
@@ -533,22 +533,26 @@
 
             this.billingScheme = b.billing_scheme || 'v';
             this.originalBillingScheme = this.billingScheme;
-            this.paymentWorkflowStatus = b.payment_workflow_status || 'menunggu_sesi_selesai';
+            const rawModalPay = b.payment_workflow_status || 'menunggu_sesi_selesai';
+            this.paymentWorkflowStatus = rawModalPay === 'draft_ke_finance'
+                ? 'menunggu_bayar'
+                : (rawModalPay === 'lunas_overtime' ? 'lunas' : rawModalPay);
             this.originalPaymentWorkflowStatus = this.paymentWorkflowStatus;
-            this.finalPrice = b.final_price !== null && b.final_price !== undefined && b.final_price !== '' ? String(b.final_price) : '';
-            this.originalFinalPrice = this.finalPrice;
-            this.vaNumber = b.va_number || '';
-            this.originalVaNumber = this.vaNumber;
-            this.financeInvoiceNumber = b.finance_invoice_number || '';
-            this.originalFinanceInvoiceNumber = this.financeInvoiceNumber;
-            this.paymentProofNotes = b.payment_proof_notes || '';
+            this.finalPrice = '';
+            this.originalFinalPrice = '';
+            this.vaNumber = '';
+            this.originalVaNumber = '';
+            this.financeInvoiceNumber = '';
+            this.originalFinanceInvoiceNumber = '';
+            this.paymentProofNotes = '';
             this.isOvertime = !!b.is_overtime;
             this.overtimeMinutes = Number(b.overtime_minutes || 0);
             this.overtimeUnits = Number(b.overtime_units || 0);
-            this.overtimePaymentStatus = b.overtime_payment_status || 'tidak_ada';
+            const rawModalOtPay = b.overtime_payment_status || 'tidak_ada';
+            this.overtimePaymentStatus = rawModalOtPay === 'draft_ke_finance' ? 'menunggu_bayar' : rawModalOtPay;
             this.originalOvertimePaymentStatus = this.overtimePaymentStatus;
-            this.overtimeVaNumber = b.overtime_va_number || '';
-            this.overtimeFinalPrice = b.overtime_final_price !== null && b.overtime_final_price !== undefined && b.overtime_final_price !== '' ? String(b.overtime_final_price) : '';
+            this.overtimeVaNumber = '';
+            this.overtimeFinalPrice = '';
             this.isPaymentForfeited = !!b.is_payment_forfeited;
             this.forfeitedReason = b.forfeited_reason || '';
             this.paidAtLabel = b.paid_at_label || '';
@@ -780,7 +784,7 @@ aria-labelledby="modal-booking-title" role="dialog" aria-modal="true" x-cloak>
                     <div>
                         <h3 class="text-xl sm:text-2xl font-bold text-white tracking-tight" id="modal-booking-title"
                             x-text="modalTitle">
-                            Buat Booking / Jadwal Sesi
+                            Booking / Jadwal Sesi
                         </h3>
                     </div>
 
@@ -1160,7 +1164,7 @@ aria-labelledby="modal-booking-title" role="dialog" aria-modal="true" x-cloak>
                                         <div class="space-y-4">
                                             <div class="bg-slate-50 border border-slate-100 rounded-lg p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                                                 <p class="text-xs font-medium text-slate-600">
-                                                    Untuk batch multi-kandidat, multi-paket, dan penugasan 5 peran lengkap, gunakan halaman Buat Booking Psikotes.
+                                                    Untuk batch multi-kandidat, multi-paket, dan penugasan 5 peran lengkap, gunakan halaman Booking Psikotes.
                                                 </p>
                                                 <a href="{{ route('psychotest-bookings.create') }}" class="px-3.5 py-2 rounded-lg bg-purple-deep text-white text-xs font-semibold hover:bg-purple-deep/90 whitespace-nowrap text-center">
                                                     Buka Form Psikotes Batch →
@@ -1443,50 +1447,13 @@ aria-labelledby="modal-booking-title" role="dialog" aria-modal="true" x-cloak>
                                             </div>
 
                                             <div>
-                                                <label class="block text-xs font-medium text-slate-500 mb-1">Pembayaran Konseling</label>
+                                                <label class="block text-xs font-medium text-slate-500 mb-1">Status Pembayaran Konseling</label>
                                                 <select name="payment_workflow_status" x-model="paymentWorkflowStatus" :disabled="!canEditBooking"
                                                     class="w-full px-3.5 py-2.5 border border-[#D9C2F0] rounded-lg text-sm font-medium text-black min-h-[42px] focus:outline-none focus:ring-2 focus:ring-purple-deep bg-white">
-                                                    <option value="menunggu_sesi_selesai">Belum Ada Tagihan</option>
-                                                    <option value="draft_ke_finance">Pengajuan Nota (Email ke Finance)</option>
-                                                    <option value="menunggu_bayar">Menunggu Pembayaran (Invoice + VA)</option>
+                                                    <option value="menunggu_sesi_selesai">Belum Bayar</option>
+                                                    <option value="menunggu_bayar">Menunggu Bayar</option>
                                                     <option value="lunas">Lunas</option>
-                                                    <option value="lunas_overtime">Lunas (Overtime)</option>
                                                 </select>
-                                            </div>
-                                        </div>
-
-                                        <div x-show="paymentWorkflowStatus !== 'menunggu_sesi_selesai' || finalPrice !== '' || financeInvoiceNumber !== '' || vaNumber !== '' || paymentProofNotes !== ''" x-cloak class="space-y-4 pt-3 border-t border-[#EDE1FA]">
-                                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                                <div>
-                                                    <label class="block text-xs font-medium text-slate-500 mb-1">Nominal Final UC Finance (Rp)</label>
-                                                    <input type="hidden" name="final_price" :value="finalPrice">
-                                                    <input type="text" inputmode="numeric" autocomplete="off"
-                                                        :value="window.ucpscRupiah ? window.ucpscRupiah.format(finalPrice) : finalPrice"
-                                                        @keydown="window.ucpscRupiah && window.ucpscRupiah.handleKeydown($event)"
-                                                        @input="finalPrice = window.ucpscRupiah ? window.ucpscRupiah.handleInput($event.target) : $event.target.value.replace(/\D+/g, '')"
-                                                        :disabled="!canEditBooking" placeholder="Harga final + pajak (jika ada)"
-                                                        class="w-full px-3.5 py-2.5 border border-[#D9C2F0] rounded-lg text-sm font-medium text-black min-h-[42px] focus:outline-none focus:ring-2 focus:ring-purple-deep bg-white">
-                                                </div>
-
-                                                <div>
-                                                    <label class="block text-xs font-medium text-slate-500 mb-1">Nomor Invoice Finance</label>
-                                                    <input type="text" name="finance_invoice_number" x-model="financeInvoiceNumber" :disabled="!canEditBooking" placeholder="No. Invoice UC Finance"
-                                                        class="w-full px-3.5 py-2.5 border border-[#D9C2F0] rounded-lg text-sm font-medium text-black min-h-[42px] focus:outline-none focus:ring-2 focus:ring-purple-deep bg-white">
-                                                </div>
-                                            </div>
-
-                                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                                <div>
-                                                    <label class="block text-xs font-medium text-slate-500 mb-1">Nomor VA / Referensi Invoice</label>
-                                                    <input type="text" name="va_number" x-model="vaNumber" :disabled="!canEditBooking" placeholder="Contoh: 988001234567"
-                                                        class="w-full px-3.5 py-2.5 border border-[#D9C2F0] rounded-lg text-sm font-medium text-black min-h-[42px] focus:outline-none focus:ring-2 focus:ring-purple-deep bg-white">
-                                                </div>
-
-                                                <div>
-                                                    <label class="block text-xs font-medium text-slate-500 mb-1">Catatan Bukti Transfer</label>
-                                                    <input type="text" name="payment_proof_notes" x-model="paymentProofNotes" :disabled="!canEditBooking" placeholder="Contoh: Bukti diterima & diteruskan via email"
-                                                        class="w-full px-3.5 py-2.5 border border-[#D9C2F0] rounded-lg text-sm font-medium text-black min-h-[42px] focus:outline-none focus:ring-2 focus:ring-purple-deep bg-white">
-                                                </div>
                                             </div>
                                         </div>
 
@@ -1496,32 +1463,15 @@ aria-labelledby="modal-booking-title" role="dialog" aria-modal="true" x-cloak>
                                                 <span class="text-xs font-medium text-slate-500">Tagihan Overtime (Terpisah)</span>
                                                 <span x-show="overtimeMinutes > 0" class="text-xs font-medium text-black" x-text="'Overtime +' + overtimeMinutes + ' menit (' + overtimeUnits + ' blok)'"></span>
                                             </div>
-                                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                                                <div>
-                                                    <label class="block text-xs font-medium text-slate-500 mb-1">Pembayaran Overtime</label>
-                                                    <select name="overtime_payment_status" x-model="overtimePaymentStatus" :disabled="!canEditBooking"
-                                                        class="w-full px-3.5 py-2.5 border border-[#D9C2F0] rounded-lg text-sm font-medium text-black min-h-[42px] focus:outline-none focus:ring-2 focus:ring-purple-deep bg-white">
-                                                        <option value="tidak_ada">Tidak Ada Overtime</option>
-                                                        <option value="menunggu_nota">Pengajuan Nota Overtime</option>
-                                                        <option value="menunggu_bayar">Menunggu Bayar (VA)</option>
-                                                        <option value="lunas">Overtime Lunas</option>
-                                                    </select>
-                                                </div>
-                                                <div>
-                                                    <label class="block text-xs font-medium text-slate-500 mb-1">Nominal Final Overtime (Rp)</label>
-                                                    <input type="hidden" name="overtime_final_price" :value="overtimeFinalPrice">
-                                                    <input type="text" inputmode="numeric" autocomplete="off"
-                                                        :value="window.ucpscRupiah ? window.ucpscRupiah.format(overtimeFinalPrice) : overtimeFinalPrice"
-                                                        @keydown="window.ucpscRupiah && window.ucpscRupiah.handleKeydown($event)"
-                                                        @input="overtimeFinalPrice = window.ucpscRupiah ? window.ucpscRupiah.handleInput($event.target) : $event.target.value.replace(/\D+/g, '')"
-                                                        :disabled="!canEditBooking" placeholder="Nominal Final OT"
-                                                        class="w-full px-3.5 py-2.5 border border-[#D9C2F0] rounded-lg text-sm font-medium text-black min-h-[42px] focus:outline-none focus:ring-2 focus:ring-purple-deep bg-white">
-                                                </div>
-                                                <div>
-                                                    <label class="block text-xs font-medium text-slate-500 mb-1">Nomor VA Overtime</label>
-                                                    <input type="text" name="overtime_va_number" x-model="overtimeVaNumber" :disabled="!canEditBooking" placeholder="No. VA Overtime"
-                                                        class="w-full px-3.5 py-2.5 border border-[#D9C2F0] rounded-lg text-sm font-medium text-black min-h-[42px] focus:outline-none focus:ring-2 focus:ring-purple-deep bg-white">
-                                                </div>
+                                            <div>
+                                                <label class="block text-xs font-medium text-slate-500 mb-1">Status Pembayaran Overtime</label>
+                                                <select name="overtime_payment_status" x-model="overtimePaymentStatus" :disabled="!canEditBooking"
+                                                    class="w-full px-3.5 py-2.5 border border-[#D9C2F0] rounded-lg text-sm font-medium text-black min-h-[42px] focus:outline-none focus:ring-2 focus:ring-purple-deep bg-white">
+                                                    <option value="tidak_ada">Tidak Ada Overtime</option>
+                                                    <option value="menunggu_nota">Belum Bayar</option>
+                                                    <option value="menunggu_bayar">Menunggu Bayar</option>
+                                                    <option value="lunas">Lunas</option>
+                                                </select>
                                             </div>
                                         </div>
                                     </div>
@@ -1568,16 +1518,6 @@ aria-labelledby="modal-booking-title" role="dialog" aria-modal="true" x-cloak>
                                         <textarea name="notes" x-model="bookingNotes" :disabled="editingBookingId && !canEditBooking" rows="3" placeholder="Informasi kebutuhan khusus klien, paket yang diambil, atau instruksi ruangan..."
                                             :class="(editingBookingId && !canEditBooking) ? 'bg-slate-50 border-slate-100 cursor-default' : 'bg-white border-[#D9C2F0]'"
                                             class="w-full px-3.5 py-2.5 border rounded-lg text-sm font-medium text-black focus:outline-none focus:ring-2 focus:ring-purple-deep"></textarea>
-                                    </div>
-
-                                    {{-- Field 3: Alasan Audit (Muncul otomatis saat aksi sensitif: Batal / Turunkan Tarif / Ubah Lunas) --}}
-                                    <div x-show="editingBookingId && canEditBooking && needsAuditReason" x-cloak class="bg-slate-50 border border-slate-200 rounded-lg p-4 space-y-1.5">
-                                        <label class="block text-xs font-medium text-slate-500">
-                                            Alasan Perubahan / Audit <span class="text-red-500">*</span> (Minimal 5 karakter — wajib untuk pembatalan, penurunan tarif/gratis, atau perubahan transaksi Lunas)
-                                        </label>
-                                        <input type="text" name="audit_reason" x-model="auditReason" :required="editingBookingId && canEditBooking && needsAuditReason" :disabled="!(editingBookingId && canEditBooking && needsAuditReason)"
-                                            placeholder="Tuliskan alasan singkat yang dapat dipertanggungjawabkan..."
-                                            class="w-full px-3.5 py-2.5 border border-[#D9C2F0] rounded-lg text-sm font-medium text-black min-h-[42px] focus:outline-none focus:ring-2 focus:ring-purple-deep bg-white">
                                     </div>
                                 </div>
                             </div>
@@ -1667,22 +1607,13 @@ aria-labelledby="modal-booking-title" role="dialog" aria-modal="true" x-cloak>
                     <p class="text-sm font-medium text-black leading-relaxed">
                         Yakin ingin menghapus data booking konseling ini? Formulir pendaftaran klien akan dikembalikan ke status <span>Belum Dibooking</span>.
                     </p>
-                    <div>
-                        <label class="block text-xs font-medium text-slate-500 mb-1">
-                            Alasan Penghapusan <span class="text-red-500">*</span> (Minimal 5 karakter)
-                        </label>
-                        <input type="text" name="audit_reason" x-model="deleteAuditReason" required minlength="5" maxlength="500"
-                               placeholder="Contoh: Duplikasi jadwal booking klien"
-                               class="w-full px-3.5 py-2.5 border border-[#D9C2F0] rounded-lg text-sm font-medium text-black min-h-[42px] focus:outline-none focus:ring-2 focus:ring-purple-deep bg-white">
-                    </div>
                     <div class="flex items-center justify-end gap-3 pt-2">
                         <button type="button" @click="deleteBookingModalOpen = false"
                                 class="px-4 py-2.5 rounded-lg bg-white hover:bg-purple-50 text-purple-deep font-semibold border border-[#D9C2F0] text-sm shadow-xs transition cursor-pointer">
                             Batal
                         </button>
-                        <button type="submit" :disabled="deleteAuditReason.trim().length < 5"
-                                :class="deleteAuditReason.trim().length < 5 ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'"
-                                class="px-4 py-2.5 rounded-lg bg-red-500 hover:bg-red-600 text-white font-semibold text-sm shadow-xs transition inline-flex items-center gap-2">
+                        <button type="submit"
+                                class="px-4 py-2.5 rounded-lg bg-red-500 hover:bg-red-600 text-white font-semibold text-sm shadow-xs transition inline-flex items-center gap-2 cursor-pointer">
                             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
                             <span>Hapus Booking</span>
                         </button>

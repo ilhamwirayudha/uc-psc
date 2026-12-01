@@ -100,7 +100,7 @@
                             @php $cBkUrl = route('bookings.show', $booking); @endphp
                             <tr class="table-row-clickable hover:bg-slate-100 active:bg-slate-200 transition-colors duration-150 cursor-pointer">
                                 <td class="p-0 text-center"><a href="{{ $cBkUrl }}" class="block w-full h-full px-6 py-3.5 text-center text-black text-[13px] font-medium whitespace-nowrap">{{ $booking->tanggal_dijadwalkan ? $booking->tanggal_dijadwalkan->format('d/m/Y') : '-' }}</a></td>
-                                <td class="p-0"><a href="{{ $cBkUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-[13px] font-medium whitespace-nowrap">{{ $booking->client?->name ?? '-' }}</a></td>
+                                <td class="p-0"><a href="{{ $cBkUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-[13px] font-medium whitespace-nowrap">{{ $booking->company?->name ?? $booking->client?->name ?? '-' }}</a></td>
                                 <td class="p-0"><a href="{{ $cBkUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-[13px] font-medium whitespace-nowrap">{{ $booking->session_type === 'online' ? 'Online' : 'Offline' }}</a></td>
                                 <td class="p-0"><a href="{{ $cBkUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-[13px] font-medium whitespace-nowrap">{{ ucfirst(str_replace('_', ' ', $booking->status)) }}</a></td>
                             </tr>

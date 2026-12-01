@@ -30,7 +30,22 @@
          },
          trendVisible: { forms: true, konseling: true, psikotes: true },
          activeTab: @js($defaultQueueTab),
+         completedScope: 'bulan_ini',
+         completedCurrentYm: @js($completedCurrentYm ?? now('Asia/Jakarta')->format('Y-m')),
+         completedPrevYm: @js($completedPrevYm ?? now('Asia/Jakarta')->subMonth()->format('Y-m')),
+         completedRowYms: @js($completedBookings->map(function ($cb) {
+             $ref = $cb->tanggal_dijadwalkan ?? $cb->updated_at ?? $cb->created_at;
+             return $ref ? \Carbon\Carbon::parse($ref)->timezone('Asia/Jakarta')->format('Y-m') : '';
+         })->values()->all()),
          compTab: 'forms',
+         matchesCompletedScope(ym) {
+             if (this.completedScope === 'semua') return true;
+             if (this.completedScope === 'bulan_lalu') return ym === this.completedPrevYm;
+             return ym === this.completedCurrentYm;
+         },
+         completedScopeCount() {
+             return this.completedRowYms.filter(ym => this.matchesCompletedScope(ym)).length;
+         },
          selectPeriod(pKey) {
              if (this.selectedPeriod === pKey || !this.analyticsByPeriod[pKey]) return;
              this.selectedPeriod = pKey;
@@ -217,7 +232,7 @@
         <div class="relative group">
             <div class="w-full h-full text-left bg-[#2E8B6E] border border-[#1F6A53]/30 text-white rounded-2xl p-3.5 shadow-xs flex items-center justify-between gap-2 select-none">
                 <div class="min-w-0">
-                    <span class="text-xs font-medium text-white/90 block truncate">Layanan Selesai</span>
+                    <span class="text-xs font-medium text-white/90 block truncate">Layanan Selesai ({{ $completedCurrentMonthLabel ?? now('Asia/Jakarta')->locale('id')->isoFormat('MMM Y') }})</span>
                     <span class="text-2xl font-semibold text-white block leading-tight mt-1">{{ $stats['completed_total'] }}</span>
                     <span class="text-[11px] font-medium text-white/90 block mt-1 leading-snug">{{ $stats['completed_konseling'] }} Konseling · {{ $stats['completed_psikotes'] }} Psikotes</span>
                 </div>
@@ -227,8 +242,8 @@
             </div>
             <div role="tooltip" class="pointer-events-none opacity-0 invisible translate-y-1 group-hover:opacity-100 group-hover:visible group-hover:translate-y-0 transition-all duration-150 absolute right-0 top-full mt-2 w-72 z-40 rounded-xl bg-slate-900 text-white px-4 py-3 shadow-lg">
                 <span class="absolute -top-1 right-6 w-2.5 h-2.5 rotate-45 bg-slate-900"></span>
-                <p class="text-xs font-semibold text-white">Layanan Selesai</p>
-                <p class="text-xs font-normal text-slate-200 leading-relaxed mt-1">Total keseluruhan layanan Konseling yang telah tuntas &amp; lunas, serta Psikotes yang seluruh laporannya telah selesai dikirim.</p>
+                <p class="text-xs font-semibold text-white">Layanan Selesai (Bulan Ini)</p>
+                <p class="text-xs font-normal text-slate-200 leading-relaxed mt-1">Total layanan Konseling yang telah tuntas &amp; lunas serta Psikotes yang hasilnya telah terkirim pada bulan kalender berjalan (tgl 1 s.d. akhir bulan).</p>
             </div>
         </div>
     </div>
@@ -243,6 +258,11 @@
             {{-- Header Ungu 1-Baris (Sejajar dengan Card Kanan) --}}
             <div class="px-5 py-3.5 bg-purple-deep/95 text-white border-b border-purple-900/30 flex items-center justify-between gap-2 shrink-0">
                 <h3 class="text-sm font-bold text-white truncate">Rincian Tahap &amp; Tindak Lanjut</h3>
+                <div x-show="activeTab === 'selesai'" x-cloak class="inline-flex items-center rounded-lg bg-white/15 p-0.5 text-[11px] font-medium shrink-0">
+                    <button type="button" @click="completedScope = 'bulan_ini'" :class="completedScope === 'bulan_ini' ? 'bg-white text-purple-deep font-semibold' : 'text-white/90 hover:text-white'" class="px-2 py-0.5 rounded-md transition cursor-pointer">Bulan Ini</button>
+                    <button type="button" @click="completedScope = 'bulan_lalu'" :class="completedScope === 'bulan_lalu' ? 'bg-white text-purple-deep font-semibold' : 'text-white/90 hover:text-white'" class="px-2 py-0.5 rounded-md transition cursor-pointer">Bulan Lalu</button>
+                    <button type="button" @click="completedScope = 'semua'" :class="completedScope === 'semua' ? 'bg-white text-purple-deep font-semibold' : 'text-white/90 hover:text-white'" class="px-2 py-0.5 rounded-md transition cursor-pointer">Semua</button>
+                </div>
             </div>
 
             {{-- Sub-header 7-Tab Switcher (Sinkron 1-to-1 dengan 7 KPI Cards) --}}
@@ -261,13 +281,21 @@
                     ['key' => 'selesai', 'label' => 'Layanan Selesai', 'count' => $stats['completed_total'], 'tone' => 'neutral'],
                 ];
             @endphp
-            <div class="px-5 py-2.5 bg-white border-b border-slate-200 flex flex-wrap items-center gap-1.5 shrink-0" role="tablist">
+            <div class="px-5 py-2.5 bg-slate-50/80 border-b border-[#EDE1FA] flex flex-wrap items-center gap-1.5 shrink-0" role="tablist">
                 @foreach($queueTabs as $qt)
                     <button type="button" role="tab" @click="activeTab = '{{ $qt['key'] }}'"
                             :aria-selected="(activeTab === '{{ $qt['key'] }}').toString()"
-                            :class="activeTab === '{{ $qt['key'] }}' ? 'bg-purple-deep text-white font-semibold shadow-xs border-purple-deep' : 'bg-slate-50 hover:bg-slate-100 text-slate-600 font-medium border-slate-200/80'"
-                            class="px-2.5 py-1.5 rounded-lg border text-xs transition cursor-pointer inline-flex items-center whitespace-nowrap">
-                        {{ $qt['label'] }}
+                            :class="activeTab === '{{ $qt['key'] }}' ? 'bg-purple-deep text-white font-semibold shadow-xs border-purple-deep' : 'bg-white text-slate-700 hover:text-purple-deep hover:bg-purple-50/70 font-medium border-[#E5D6F7]'"
+                            class="px-2.5 py-1.5 rounded-lg border text-xs transition cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap">
+                        <span>{{ $qt['label'] }}</span>
+                        @if($qt['key'] === 'selesai')
+                            <span :class="activeTab === 'selesai' ? 'bg-white/20 text-white' : (completedScopeCount() > 0 ? 'bg-purple-deep/10 text-purple-deep' : 'bg-slate-100 text-slate-500')"
+                                  class="px-1.5 py-0.5 rounded-md text-[11px] font-semibold leading-none tabular-nums"
+                                  x-text="completedScopeCount()">{{ $qt['count'] }}</span>
+                        @else
+                            <span :class="activeTab === '{{ $qt['key'] }}' ? 'bg-white/20 text-white' : '{{ (int) $qt['count'] > 0 ? 'bg-purple-deep/10 text-purple-deep' : 'bg-slate-100 text-slate-500' }}'"
+                                  class="px-1.5 py-0.5 rounded-md text-[11px] font-semibold leading-none tabular-nums">{{ $qt['count'] }}</span>
+                        @endif
                     </button>
                 @endforeach
             </div>
@@ -632,17 +660,24 @@
                         </tbody>
                     @endif
 
-                    {{-- TAB 6: LAYANAN SELESAI --}}
+                    {{-- TAB 6: LAYANAN SELESAI (Default Bulan Berjalan, bisa alih ke Bulan Lalu / Semua) --}}
                     <tbody x-show="activeTab === 'selesai'" x-cloak class="divide-y divide-[#F3EAFB] bg-white">
-                        @forelse($completedBookings as $cb)
+                        @php
+                            $completedRowYms = $completedBookings->map(function ($cb) {
+                                $ref = $cb->tanggal_dijadwalkan ?? $cb->updated_at ?? $cb->created_at;
+                                return $ref ? \Carbon\Carbon::parse($ref)->timezone('Asia/Jakarta')->format('Y-m') : '';
+                            })->values()->all();
+                        @endphp
+                        @forelse($completedBookings as $cbIdx => $cb)
                             @php
                                 $cbUrl = $cb->kategori === 'psikotes' ? route('psychotest-bookings.show', $cb) : route('bookings.show', $cb);
                                 $cbTarget = $cb->kategori === 'psikotes'
                                     ? ($cb->company?->name ?? $cb->client?->name ?? '-')
                                     : ($cb->display_client_name ?: ($cb->client?->name ?? '-'));
-                                $cbDoneAt = $cb->updated_at ?? $cb->tanggal_dijadwalkan ?? $cb->created_at;
+                                $cbDoneAt = $cb->tanggal_dijadwalkan ?? $cb->updated_at ?? $cb->created_at;
+                                $cbYm = $completedRowYms[$cbIdx] ?? '';
                             @endphp
-                            <tr class="table-row-clickable hover:bg-slate-100 active:bg-slate-200 transition-colors duration-150 cursor-pointer">
+                            <tr x-show="matchesCompletedScope(@js($cbYm))" class="table-row-clickable hover:bg-slate-100 active:bg-slate-200 transition-colors duration-150 cursor-pointer">
                                 <td class="p-0 text-center"><a href="{{ $cbUrl }}" class="block w-full h-full px-4 py-3.5 text-center text-black text-xs font-medium whitespace-nowrap">{{ $cbDoneAt ? \Carbon\Carbon::parse($cbDoneAt)->format('d/m/Y') : '-' }}</a></td>
                                 <td class="p-0"><a href="{{ $cbUrl }}" class="block w-full h-full px-4 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $cbTarget }}</a></td>
                                 <td class="p-0"><a href="{{ $cbUrl }}" class="block w-full h-full px-4 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ ucfirst($cb->kategori) }}</a></td>
@@ -655,6 +690,13 @@
                                 </td>
                             </tr>
                         @endforelse
+                        @if($completedBookings->isNotEmpty())
+                            <tr x-show="@js($completedRowYms).filter(ym => matchesCompletedScope(ym)).length === 0" x-cloak>
+                                <td colspan="4" class="px-4 py-10 text-center text-slate-400 text-xs font-medium bg-white">
+                                    Belum ada layanan selesai pada periode ini.
+                                </td>
+                            </tr>
+                        @endif
                     </tbody>
                 </table>
             </div>

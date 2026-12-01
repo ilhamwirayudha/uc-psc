@@ -1759,13 +1759,7 @@ function clientProfileDetail() {
                                 {{-- 6. No. Telepon / WhatsApp --}}
                                 <div>
                                     <label class="block text-xs font-medium text-slate-500 mb-1">No. Telepon / WhatsApp</label>
-                                    <input type="text" name="phone" x-model="formData.phone" placeholder="Contoh: 08123456789"
-                                           inputmode="numeric"
-                                           pattern="[0-9]+"
-                                           title="Hanya boleh diisi angka (0-9)"
-                                           @input="formData.phone = $el.value.replace(/[^0-9]/g, ''); $el.value = formData.phone"
-                                           @keydown="if (!/[0-9]/.test($event.key) && !['Backspace', 'Delete', 'ArrowLeft', 'ArrowRight', 'Tab', 'Home', 'End', 'Enter'].includes($event.key) && !$event.ctrlKey && !$event.metaKey) $event.preventDefault()"
-                                           class="block w-full px-3.5 py-2.5 h-[42px] min-h-[42px] rounded-lg border border-[#D9C2F0] focus:outline-none focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black bg-white shadow-xs">
+                                    <x-ui.phone-input name="phone" x-model="formData.phone" placeholder="81234567890" />
                                 </div>
 
                                 {{-- 7. Email --}}
@@ -1871,11 +1865,7 @@ function clientProfileDetail() {
                                 <div class="space-y-4">
                                     <div>
                                         <label class="block text-xs font-medium text-slate-500 mb-1">No. Telepon / WhatsApp</label>
-                                        <input type="tel" name="partner_phone" x-model="formData.partner_phone" placeholder="Contoh: 08123456789"
-                                               inputmode="numeric" pattern="[0-9]*" title="Hanya boleh diisi angka (0-9)"
-                                               @input="formData.partner_phone = $el.value.replace(/[^0-9]/g, ''); $el.value = formData.partner_phone"
-                                               @keydown="if (!/[0-9]/.test($event.key) && !['Backspace', 'Delete', 'ArrowLeft', 'ArrowRight', 'Tab', 'Home', 'End', 'Enter'].includes($event.key) && !$event.ctrlKey && !$event.metaKey) $event.preventDefault()"
-                                               class="block w-full px-3.5 py-2.5 h-[42px] min-h-[42px] rounded-lg border border-[#D9C2F0] focus:outline-none focus:ring-2 focus:ring-purple-deep text-sm font-medium text-black bg-white shadow-xs">
+                                        <x-ui.phone-input name="partner_phone" x-model="formData.partner_phone" placeholder="81234567890" />
                                     </div>
                                     <div>
                                         <label class="block text-xs font-medium text-slate-500 mb-1">Email</label>

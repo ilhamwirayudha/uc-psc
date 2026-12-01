@@ -74,10 +74,8 @@
             $basePaymentLabel = 'Rekap Perusahaan (R)';
         } elseif ($isBasePaid) {
             $basePaymentLabel = 'Lunas';
-        } elseif ($booking->payment_workflow_status === 'menunggu_bayar') {
-            $basePaymentLabel = 'Menunggu Pembayaran';
-        } elseif ($booking->payment_workflow_status === 'draft_ke_finance') {
-            $basePaymentLabel = 'Diajukan ke Finance';
+        } elseif (in_array($booking->payment_workflow_status, ['menunggu_bayar', 'draft_ke_finance'], true)) {
+            $basePaymentLabel = 'Menunggu Bayar';
         } else {
             $basePaymentLabel = 'Belum Bayar';
         }
@@ -92,14 +90,10 @@
             $overtimePaymentLabel = 'Rekap Perusahaan (R)';
         } elseif ($isOtPaid) {
             $overtimePaymentLabel = 'Lunas';
-        } elseif ($booking->overtime_payment_status === 'menunggu_bayar') {
-            $overtimePaymentLabel = 'Menunggu Pembayaran';
-        } elseif ($booking->overtime_payment_status === 'menunggu_nota') {
-            $overtimePaymentLabel = 'Pengajuan Nota OT';
-        } elseif ($booking->overtime_payment_status === 'draft_ke_finance') {
-            $overtimePaymentLabel = 'Diajukan ke Finance';
+        } elseif (in_array($booking->overtime_payment_status, ['menunggu_bayar', 'draft_ke_finance'], true)) {
+            $overtimePaymentLabel = 'Menunggu Bayar';
         } else {
-            $overtimePaymentLabel = 'Belum Lunas';
+            $overtimePaymentLabel = 'Belum Bayar';
         }
 
         $counselorName = $booking->counselor ? $booking->counselor->name : '-';
@@ -119,6 +113,9 @@
         $monthKey = $booking->tanggal_dijadwalkan
             ? $booking->tanggal_dijadwalkan->format('Y-m')
             : ($booking->created_at ? $booking->created_at->format('Y-m') : '');
+        $dateIso = $booking->tanggal_dijadwalkan
+            ? $booking->tanggal_dijadwalkan->format('Y-m-d')
+            : ($booking->created_at ? $booking->created_at->format('Y-m-d') : '');
 
         return [
             'id' => $booking->id,
@@ -126,6 +123,8 @@
             'tanggal_text' => $tanggalText,
             'tanggal_ts' => $tanggalTs,
             'ym' => $monthKey,
+            'date_iso' => $dateIso,
+            'form_type' => (string) ($booking->clientForm?->form_type ?? ''),
             'jam_mulai_text' => $jamMulaiText,
             'jam_selesai_text' => $jamSelesaiText,
             'client_name' => $booking->display_client_name,
@@ -197,6 +196,7 @@
             'client_address' => $cl?->address ?: '-',
             'client_profile_url' => $uf->client_id ? route('clients.show', $uf->client_id) : '',
             'client_counseling_type' => (string) ($cl?->counseling_type ?? $prefRaw),
+            'form_type' => (string) ($uf->form_type ?? ''),
             'form_type_label' => $uf->form_type_label,
             'pref_label' => $prefLabel,
             'mode_key' => $modeKey,
@@ -210,49 +210,23 @@
         ];
     })->values();
 
-    $monthFilterOptions = [
-        '01' => 'Januari',
-        '02' => 'Februari',
-        '03' => 'Maret',
-        '04' => 'April',
-        '05' => 'Mei',
-        '06' => 'Juni',
-        '07' => 'Juli',
-        '08' => 'Agustus',
-        '09' => 'September',
-        '10' => 'Oktober',
-        '11' => 'November',
-        '12' => 'Desember',
+    $formTypeFilterOptions = [
+        'anak' => 'Konseling Anak',
+        'dewasa' => 'Konseling Dewasa',
+        'pra_nikah' => 'Konseling Pra-Nikah',
+        'pernikahan' => 'Konseling Pernikahan',
     ];
 
-    $currentYearNow = (int) now('Asia/Jakarta')->format('Y');
-    $dataYears = collect([$currentYearNow])
-        ->merge($preparedRows->pluck('ym'))
-        ->merge($preparedUnbookedForms->pluck('ym'))
-        ->map(function ($ym) {
-            if (is_int($ym)) return $ym;
-            if (is_string($ym) && preg_match('/^(\d{4})/', $ym, $m)) return (int) $m[1];
-            return null;
-        })
-        ->filter()
-        ->values();
-    $minYear = min(2024, (int) ($dataYears->min() ?? $currentYearNow));
-    $maxYear = max($currentYearNow + 1, (int) ($dataYears->max() ?? $currentYearNow));
-    $yearFilterOptions = collect(range($minYear, $maxYear))
-        ->merge($dataYears)
-        ->unique()
-        ->sortDesc()
-        ->values()
-        ->all();
+    $rawDateFrom = trim((string) request('date_from', ''));
+    $rawDateTo = trim((string) request('date_to', ''));
+    $initialDateFrom = preg_match('/^\d{4}-\d{2}-\d{2}$/', $rawDateFrom) ? $rawDateFrom : '';
+    $initialDateTo = preg_match('/^\d{4}-\d{2}-\d{2}$/', $rawDateTo) ? $rawDateTo : '';
 
-    $rawReqMonth = trim((string) request('month', ''));
-    $rawReqYear = trim((string) request('year', ''));
-    if (preg_match('/^(\d{4})-(\d{2})$/', $rawReqMonth, $ymMatch)) {
-        if ($rawReqYear === '') $rawReqYear = $ymMatch[1];
-        $rawReqMonth = $ymMatch[2];
-    }
-    $initialMonth = array_key_exists($rawReqMonth, $monthFilterOptions) ? $rawReqMonth : '';
-    $initialYear = preg_match('/^\d{4}$/', $rawReqYear) ? $rawReqYear : '';
+    $rawFormType = trim((string) request('form_type', ''));
+    $initialFormType = array_key_exists($rawFormType, $formTypeFilterOptions) ? $rawFormType : '';
+
+    $rawMode = strtolower(trim((string) request('mode', '')));
+    $initialMode = in_array($rawMode, ['offline', 'online'], true) ? $rawMode : '';
 
     $rawReqCounselors = (string) request('counselors', request('counselor', ''));
     $initialCounselors = collect(explode(',', $rawReqCounselors))
@@ -293,11 +267,17 @@
         'unbookedRows' => $preparedUnbookedForms,
         'counselors' => $activeCounselors->map(fn ($c) => ['id' => (string) $c->id, 'name' => $c->name])->values(),
         'allCounselorOptions' => $allCounselorOptions,
+        'returningClients' => $returningCounselingClients ?? collect(),
+        'todayIso' => now('Asia/Jakarta')->toDateString(),
         'isAdmin' => $isAdmin,
         'isAdminOrStaff' => $isAdminOrStaff,
         'initialSearch' => (string) request('search', ''),
-        'initialMonth' => $initialMonth,
-        'initialYear' => $initialYear,
+        'initialDateFrom' => $initialDateFrom,
+        'initialDateTo' => $initialDateTo,
+        'initialFormType' => $initialFormType,
+        'initialMode' => $initialMode,
+        'currentMonthYm' => now('Asia/Jakarta')->format('Y-m'),
+        'prevMonthYm' => now('Asia/Jakarta')->subMonth()->format('Y-m'),
         'initialCounselors' => $initialCounselors,
         'routes' => [
             'store' => route('bookings.store'),
@@ -339,21 +319,29 @@
                 </button>
             </div>
 
-            <select x-model="monthFilter" aria-label="Filter Bulan"
+            <select x-model="formTypeFilter" aria-label="Filter Jenis Formulir"
                     class="h-[42px] px-3.5 glass-input rounded-lg text-sm font-medium text-black focus:outline-none focus:ring-2 focus:ring-purple-deep cursor-pointer">
-                <option value="">Semua Bulan</option>
-                @foreach($monthFilterOptions as $mKey => $mLabel)
-                    <option value="{{ $mKey }}">{{ $mLabel }}</option>
+                <option value="">Semua Jenis Formulir</option>
+                @foreach($formTypeFilterOptions as $ftKey => $ftLabel)
+                    <option value="{{ $ftKey }}">{{ $ftLabel }}</option>
                 @endforeach
             </select>
 
-            <select x-model="yearFilter" aria-label="Filter Tahun"
+            <select x-model="modeFilter" aria-label="Filter Media Konseling"
                     class="h-[42px] px-3.5 glass-input rounded-lg text-sm font-medium text-black focus:outline-none focus:ring-2 focus:ring-purple-deep cursor-pointer">
-                <option value="">Semua Tahun</option>
-                @foreach($yearFilterOptions as $yr)
-                    <option value="{{ $yr }}">{{ $yr }}</option>
-                @endforeach
+                <option value="">Semua Media</option>
+                <option value="offline">Offline</option>
+                <option value="online">Online</option>
             </select>
+
+            <div @date-range-changed="dateFrom = $event.detail.from; dateTo = $event.detail.to">
+                <x-ui.date-range-picker
+                    mode="alpine"
+                    :from-value="$initialDateFrom"
+                    :to-value="$initialDateTo"
+                    placeholder="Semua Tanggal"
+                />
+            </div>
 
             @if($isAdminOrStaff && $allCounselorOptions->isNotEmpty())
             <div class="relative" x-show="activeTab !== 'belum_dibooking'" x-cloak
@@ -408,6 +396,16 @@
                 Reset
             </button>
         </div>
+
+        @if($isAdmin)
+        <div class="flex items-center gap-2.5 shrink-0">
+            <button type="button" @click="openFollowUpCreateDrawer()"
+                    class="h-[42px] px-4 rounded-lg bg-orange hover:bg-orange/90 text-white text-sm font-semibold shadow-xs transition inline-flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                <span>Buat Booking</span>
+            </button>
+        </div>
+        @endif
     </div>
 
     {{-- 2. SATU RUANG KERJA TABEL UTAMA (2-HEAD: UNGU -> TAB TAHAP -> ABU-ABU -> PUTIH, VIEWPORT-LOCKED) --}}
@@ -415,7 +413,14 @@
         {{-- Card Title Bar (Ungu Brand) --}}
         <div class="px-5 py-3.5 bg-purple-deep/95 text-white border-b border-purple-900/30 flex items-center justify-between gap-3 shrink-0">
             <h2 class="text-sm font-semibold text-white tracking-tight" x-text="activeTabTitle()">{{ $defaultTabLabel }}</h2>
-            <span class="text-xs font-medium text-white/90 whitespace-nowrap" x-text="activeTabCountLabel()"></span>
+            <div class="flex items-center gap-3 shrink-0">
+                <div x-show="activeTab === 'selesai' && !dateFrom && !dateTo" x-cloak class="inline-flex items-center rounded-lg bg-white/15 p-0.5 text-[11px] font-medium">
+                    <button type="button" @click="completedScope = 'bulan_ini'" :class="completedScope === 'bulan_ini' ? 'bg-white text-purple-deep font-semibold' : 'text-white/90 hover:text-white'" class="px-2.5 py-0.5 rounded-md transition cursor-pointer">Bulan Ini</button>
+                    <button type="button" @click="completedScope = 'bulan_lalu'" :class="completedScope === 'bulan_lalu' ? 'bg-white text-purple-deep font-semibold' : 'text-white/90 hover:text-white'" class="px-2.5 py-0.5 rounded-md transition cursor-pointer">Bulan Lalu</button>
+                    <button type="button" @click="completedScope = 'semua'" :class="completedScope === 'semua' ? 'bg-white text-purple-deep font-semibold' : 'text-white/90 hover:text-white'" class="px-2.5 py-0.5 rounded-md transition cursor-pointer">Semua</button>
+                </div>
+                <span class="text-xs font-medium text-white/90 whitespace-nowrap" x-text="activeTabCountLabel()"></span>
+            </div>
         </div>
 
         {{-- Segmented Stage Tab Bar (Pengganti 6 KPI Cards + 6 Tabel Bertumpuk) --}}
@@ -541,14 +546,13 @@
                 @if($isAdminOrStaff)
                 <tbody x-show="activeTab === 'belum_dibooking'" x-cloak class="divide-y divide-[#F3EAFB] bg-white">
                     <template x-for="(uf, idx) in sortedFilteredUnbooked()" :key="uf.id">
-                        <tr @click="openUnbookedDrawer(uf)"
-                            :class="(drawerOpen && drawerMode === 'create' && activeFormId === uf.id) ? 'bg-purple-50/80' : 'hover:bg-slate-100 active:bg-slate-200'"
+                        <tr :class="(drawerOpen && drawerMode === 'create' && activeFormId === uf.id) ? 'bg-purple-50/80' : 'hover:bg-slate-100 active:bg-slate-200'"
                             class="table-row-clickable transition-colors duration-150 cursor-pointer">
-                            <td class="px-4 py-3.5 text-center text-black text-[13px] font-medium whitespace-nowrap" x-text="idx + 1"></td>
-                            <td class="px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap" x-text="uf.client_name"></td>
-                            <td class="px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap" x-text="uf.form_type_label"></td>
-                            <td class="px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap" x-text="uf.pref_label"></td>
-                            <td class="px-4 py-3.5 text-center text-black text-[13px] font-medium whitespace-nowrap" x-text="uf.created_text"></td>
+                            <td class="p-0 text-center"><a :href="isAdmin ? (uf.client_profile_url || uf.staff_url) : uf.staff_url" @click="if (!$event.ctrlKey && !$event.metaKey && !$event.shiftKey && $event.button === 0) { $event.preventDefault(); openUnbookedDrawer(uf); }" class="block w-full h-full px-4 py-3.5 text-center text-black text-[13px] font-medium whitespace-nowrap" x-text="idx + 1"></a></td>
+                            <td class="p-0"><a :href="isAdmin ? (uf.client_profile_url || uf.staff_url) : uf.staff_url" @click="if (!$event.ctrlKey && !$event.metaKey && !$event.shiftKey && $event.button === 0) { $event.preventDefault(); openUnbookedDrawer(uf); }" class="block w-full h-full px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap" x-text="uf.client_name"></a></td>
+                            <td class="p-0"><a :href="isAdmin ? (uf.client_profile_url || uf.staff_url) : uf.staff_url" @click="if (!$event.ctrlKey && !$event.metaKey && !$event.shiftKey && $event.button === 0) { $event.preventDefault(); openUnbookedDrawer(uf); }" class="block w-full h-full px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap" x-text="uf.form_type_label"></a></td>
+                            <td class="p-0"><a :href="isAdmin ? (uf.client_profile_url || uf.staff_url) : uf.staff_url" @click="if (!$event.ctrlKey && !$event.metaKey && !$event.shiftKey && $event.button === 0) { $event.preventDefault(); openUnbookedDrawer(uf); }" class="block w-full h-full px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap" x-text="uf.pref_label"></a></td>
+                            <td class="p-0 text-center"><a :href="isAdmin ? (uf.client_profile_url || uf.staff_url) : uf.staff_url" @click="if (!$event.ctrlKey && !$event.metaKey && !$event.shiftKey && $event.button === 0) { $event.preventDefault(); openUnbookedDrawer(uf); }" class="block w-full h-full px-4 py-3.5 text-center text-black text-[13px] font-medium whitespace-nowrap" x-text="uf.created_text"></a></td>
                         </tr>
                     </template>
                     <tr x-show="sortedFilteredUnbooked().length === 0" x-cloak>
@@ -560,20 +564,19 @@
                 {{-- BODY B: BOOKING LAYANAN KONSELING --}}
                 <tbody x-show="activeTab !== 'belum_dibooking'" x-cloak class="divide-y divide-[#F3EAFB] bg-white">
                     <template x-for="(row, rIdx) in sortedActiveRows()" :key="row.id">
-                        <tr @click="openBookingDrawer(row.id)"
-                            :class="(drawerOpen && drawerMode === 'edit' && editingBookingId === row.id) ? 'bg-purple-50/80' : 'hover:bg-slate-100 active:bg-slate-200'"
+                        <tr :class="(drawerOpen && drawerMode === 'edit' && editingBookingId === row.id) ? 'bg-purple-50/80' : 'hover:bg-slate-100 active:bg-slate-200'"
                             class="table-row-clickable transition-colors duration-150 cursor-pointer">
-                            <td class="px-4 py-3.5 text-center text-black text-[13px] font-medium whitespace-nowrap" x-text="rIdx + 1"></td>
-                            <td class="px-4 py-3.5 text-black text-[13px] font-medium" x-text="row.client_name"></td>
-                            <td class="px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap" x-text="row.counselor_name"></td>
-                            <td class="px-4 py-3.5 text-center text-black text-[13px] font-medium whitespace-nowrap" x-text="row.tanggal_text"></td>
-                            <td class="px-4 py-3.5 text-center text-black text-[13px] font-medium whitespace-nowrap" x-text="row.jam_mulai_text"></td>
-                            <td class="px-4 py-3.5 text-center text-black text-[13px] font-medium whitespace-nowrap" x-text="row.jam_selesai_text"></td>
-                            <td class="px-4 py-3.5 text-black text-[13px] font-medium" x-text="row.paket_text"></td>
-                            <td x-show="showStageCol()" class="px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap" x-text="stageDisplayLabel(row)"></td>
+                            <td class="p-0 text-center"><a :href="row.url" @click="if (!$event.ctrlKey && !$event.metaKey && !$event.shiftKey && $event.button === 0) { $event.preventDefault(); openBookingDrawer(row.id); }" class="block w-full h-full px-4 py-3.5 text-center text-black text-[13px] font-medium whitespace-nowrap" x-text="rIdx + 1"></a></td>
+                            <td class="p-0"><a :href="row.url" @click="if (!$event.ctrlKey && !$event.metaKey && !$event.shiftKey && $event.button === 0) { $event.preventDefault(); openBookingDrawer(row.id); }" class="block w-full h-full px-4 py-3.5 text-black text-[13px] font-medium" x-text="row.client_name"></a></td>
+                            <td class="p-0"><a :href="row.url" @click="if (!$event.ctrlKey && !$event.metaKey && !$event.shiftKey && $event.button === 0) { $event.preventDefault(); openBookingDrawer(row.id); }" class="block w-full h-full px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap" x-text="row.counselor_name"></a></td>
+                            <td class="p-0 text-center"><a :href="row.url" @click="if (!$event.ctrlKey && !$event.metaKey && !$event.shiftKey && $event.button === 0) { $event.preventDefault(); openBookingDrawer(row.id); }" class="block w-full h-full px-4 py-3.5 text-center text-black text-[13px] font-medium whitespace-nowrap" x-text="row.tanggal_text"></a></td>
+                            <td class="p-0 text-center"><a :href="row.url" @click="if (!$event.ctrlKey && !$event.metaKey && !$event.shiftKey && $event.button === 0) { $event.preventDefault(); openBookingDrawer(row.id); }" class="block w-full h-full px-4 py-3.5 text-center text-black text-[13px] font-medium whitespace-nowrap" x-text="row.jam_mulai_text"></a></td>
+                            <td class="p-0 text-center"><a :href="row.url" @click="if (!$event.ctrlKey && !$event.metaKey && !$event.shiftKey && $event.button === 0) { $event.preventDefault(); openBookingDrawer(row.id); }" class="block w-full h-full px-4 py-3.5 text-center text-black text-[13px] font-medium whitespace-nowrap" x-text="row.jam_selesai_text"></a></td>
+                            <td class="p-0"><a :href="row.url" @click="if (!$event.ctrlKey && !$event.metaKey && !$event.shiftKey && $event.button === 0) { $event.preventDefault(); openBookingDrawer(row.id); }" class="block w-full h-full px-4 py-3.5 text-black text-[13px] font-medium" x-text="row.paket_text"></a></td>
+                            <td x-show="showStageCol()" class="p-0"><a :href="row.url" @click="if (!$event.ctrlKey && !$event.metaKey && !$event.shiftKey && $event.button === 0) { $event.preventDefault(); openBookingDrawer(row.id); }" class="block w-full h-full px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap" x-text="stageDisplayLabel(row)"></a></td>
                             @if($isAdminOrStaff)
-                            <td x-show="showBasePaymentCol()" class="px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap" x-text="row.base_payment_label"></td>
-                            <td x-show="showOvertimePaymentCol()" class="px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap" x-text="row.overtime_payment_label"></td>
+                            <td x-show="showBasePaymentCol()" class="p-0"><a :href="row.url" @click="if (!$event.ctrlKey && !$event.metaKey && !$event.shiftKey && $event.button === 0) { $event.preventDefault(); openBookingDrawer(row.id); }" class="block w-full h-full px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap" x-text="row.base_payment_label"></a></td>
+                            <td x-show="showOvertimePaymentCol()" class="p-0"><a :href="row.url" @click="if (!$event.ctrlKey && !$event.metaKey && !$event.shiftKey && $event.button === 0) { $event.preventDefault(); openBookingDrawer(row.id); }" class="block w-full h-full px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap" x-text="row.overtime_payment_label"></a></td>
                             @endif
                         </tr>
                     </template>
@@ -623,7 +626,7 @@
                     <div class="w-7 h-7 rounded-lg bg-white/20 flex items-center justify-center shrink-0">
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
                     </div>
-                    <p class="flex-1 text-sm font-medium leading-snug">Lengkapi 4 pilihan Paket Layanan (Jenis, Metode, Klien, Kategori) terlebih dahulu agar Penjadwalan Konseling dan Pembayaran bisa diisi.</p>
+                    <p class="flex-1 text-sm font-medium leading-snug" x-text="lockedHintMessage || 'Lengkapi 4 pilihan Paket Layanan (Jenis, Metode, Klien, Kategori) terlebih dahulu agar Penjadwalan Konseling dan Pembayaran bisa diisi.'"></p>
                     <button type="button" @click="lockedHintVisible = false" class="text-white/80 hover:text-white p-1 rounded-md hover:bg-white/10 transition cursor-pointer shrink-0" title="Tutup">
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
                     </button>
@@ -633,7 +636,7 @@
                 <div class="px-6 py-3.5 bg-purple-deep/95 text-white flex items-center justify-between gap-3 shrink-0">
                     <div class="min-w-0 flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
                         <h3 class="text-lg sm:text-xl font-bold text-white truncate"
-                            x-text="drawerMode === 'create' ? 'Buat Booking Konseling' : (canEdit ? 'Detail & Atur Booking Konseling' : 'Detail Booking Konseling')"></h3>
+                            x-text="drawerMode === 'create' ? 'Booking Konseling' : (canEdit ? 'Detail & Atur Booking Konseling' : 'Detail Booking Konseling')"></h3>
                         <span class="text-xs font-medium text-purple-200 truncate"
                               x-text="drawerMode === 'create'
                                   ? ((form.formTypeLabel && form.formTypeLabel !== '-' ? form.formTypeLabel : 'Formulir Masuk') + (form.servicePreferenceLabel && form.servicePreferenceLabel !== '-' ? ' · Preferensi: ' + form.servicePreferenceLabel : ''))
@@ -673,7 +676,7 @@
                       x-ref="drawerForm"
                       method="POST"
                       :action="drawerMode === 'edit' ? form.updateUrl : routes.store"
-                      @submit="if (!isPackageComplete()) { $event.preventDefault(); showLockedHint(); return; }"
+                      @submit="if (drawerMode === 'create' && !form.clientId) { $event.preventDefault(); showLockedHint('Pilih Klien Lama terlebih dahulu sebelum menyimpan booking sesi lanjutan.'); return; } if (!isPackageComplete()) { $event.preventDefault(); showLockedHint(); return; }"
                       class="flex-1 min-h-0 flex flex-col overflow-hidden">
                     @csrf
                     <template x-if="drawerMode === 'edit'">
@@ -682,6 +685,8 @@
                     <input type="hidden" name="from_modal" value="1">
                     <input type="hidden" name="return_tab" :value="activeTab">
                     <input type="hidden" name="require_counseling_package" value="1">
+                    <input type="hidden" name="is_follow_up" :value="(drawerMode === 'create' && createSource === 'followup') ? '1' : '0'">
+                    <input type="hidden" name="follow_up_of_booking_id" :value="form.followUpOfBookingId || ''">
                     <input type="hidden" name="editing_booking_id" :value="editingBookingId || ''">
                     <input type="hidden" name="client_id" :value="form.clientId">
                     <input type="hidden" name="client_form_id" :value="form.clientFormId || ''">
@@ -715,6 +720,25 @@
                                 <div class="pb-2 border-b border-[#F3EAFB] flex items-center justify-between gap-2">
                                     <h4 class="text-xs font-semibold uppercase tracking-wider text-purple-deep">Biodata Klien</h4>
                                     <span x-show="drawerMode === 'edit'" class="text-xs font-medium text-slate-500 truncate" x-text="computedDrawerStageLabel()"></span>
+                                    <span x-show="drawerMode === 'create' && createSource === 'followup'" x-cloak class="text-xs font-medium text-slate-500 truncate">Sesi Lanjutan</span>
+                                </div>
+
+                                {{-- Pemilih Klien Lama (khusus mode Buat Booking Sesi Lanjutan) --}}
+                                <div x-show="drawerMode === 'create' && createSource === 'followup'" x-cloak class="space-y-2 pb-2 border-b border-[#F3EAFB]">
+                                    <div>
+                                        <label class="block text-xs font-medium text-slate-500 mb-1">Pilih Klien Lama (Sesi Lanjutan) <span class="text-red-500">*</span></label>
+                                        <select x-model="selectedFollowUpClientId"
+                                                @change="selectFollowUpClient($event.target.value)"
+                                                class="w-full px-3.5 py-2 rounded-lg border border-[#D9C2F0] bg-white text-sm font-medium text-black min-h-[40px] focus:outline-none focus:ring-2 focus:ring-purple-deep cursor-pointer">
+                                            <option value="">-- Pilih Klien Terdaftar --</option>
+                                            <template x-for="rc in returningClients" :key="rc.id">
+                                                <option :value="String(rc.id)" x-text="rc.name + (rc.sessions_count > 0 ? ' (' + rc.sessions_count + ' sesi konseling)' : '')"></option>
+                                            </template>
+                                        </select>
+                                    </div>
+                                    <p class="text-[11px] font-medium text-slate-500 leading-snug">
+                                        Klien konseling lama tidak perlu mengisi formulir ulang. Paket &amp; psikolog dari sesi terakhir akan otomatis terisi dan tetap dapat disesuaikan.
+                                    </p>
                                 </div>
 
                                 <div>
@@ -1019,47 +1043,19 @@
                                 </div>
 
                                 <div>
-                                    <label class="block text-xs font-medium text-slate-500 mb-1">Pembayaran Konseling</label>
+                                    <label class="block text-xs font-medium text-slate-500 mb-1">Tarif Resmi Konseling</label>
+                                    <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black"
+                                         x-text="form.billingScheme === '-' ? 'Gratis (Rp 0)' : formatRupiah(resolvedCounselingPrice())"></div>
+                                </div>
+
+                                <div>
+                                    <label class="block text-xs font-medium text-slate-500 mb-1">Status Pembayaran Konseling</label>
                                     <select name="payment_workflow_status" x-model="form.paymentWorkflowStatus" :disabled="drawerMode === 'edit' && !canEdit"
                                             class="w-full px-3.5 py-2.5 border border-[#D9C2F0] rounded-lg text-sm font-medium text-black min-h-[42px] focus:outline-none focus:ring-2 focus:ring-purple-deep bg-white">
                                         <option value="menunggu_sesi_selesai">Belum Bayar</option>
-                                        <option value="draft_ke_finance">Pengajuan Nota (Email ke Finance)</option>
-                                        <option value="menunggu_bayar">Menunggu Pembayaran (Invoice + VA)</option>
+                                        <option value="menunggu_bayar">Menunggu Bayar</option>
                                         <option value="lunas">Lunas</option>
-                                        <option value="lunas_overtime">Lunas (Termasuk Overtime)</option>
                                     </select>
-                                </div>
-
-                                <div class="pt-2.5 border-t border-[#F3EAFB] space-y-3">
-                                    <div>
-                                        <label class="block text-xs font-medium text-slate-500 mb-1">Nominal Final Finance (Rp)</label>
-                                        <input type="hidden" name="final_price" :value="form.finalPrice">
-                                        <input type="text" inputmode="numeric" autocomplete="off"
-                                               :value="formatRupiahInput(form.finalPrice)"
-                                               @keydown="handleRupiahKeydown($event)"
-                                               @input="form.finalPrice = handleRupiahInput($event)"
-                                               :disabled="drawerMode === 'edit' && !canEdit"
-                                               placeholder="Opsional (bila beda tarif dasar)"
-                                               class="w-full px-3.5 py-2.5 border border-[#D9C2F0] rounded-lg text-sm font-medium text-black min-h-[42px] focus:outline-none focus:ring-2 focus:ring-purple-deep bg-white">
-                                    </div>
-                                    <div>
-                                        <label class="block text-xs font-medium text-slate-500 mb-1">Nomor Invoice Finance</label>
-                                        <input type="text" name="finance_invoice_number" x-model="form.financeInvoiceNumber" :disabled="drawerMode === 'edit' && !canEdit"
-                                               placeholder="No. Invoice UC Finance"
-                                               class="w-full px-3.5 py-2.5 border border-[#D9C2F0] rounded-lg text-sm font-medium text-black min-h-[42px] focus:outline-none focus:ring-2 focus:ring-purple-deep bg-white">
-                                    </div>
-                                    <div>
-                                        <label class="block text-xs font-medium text-slate-500 mb-1">Nomor Virtual Account (VA)</label>
-                                        <input type="text" name="va_number" x-model="form.vaNumber" :disabled="drawerMode === 'edit' && !canEdit"
-                                               placeholder="988001234567"
-                                               class="w-full px-3.5 py-2.5 border border-[#D9C2F0] rounded-lg text-sm font-medium text-black min-h-[42px] focus:outline-none focus:ring-2 focus:ring-purple-deep bg-white">
-                                    </div>
-                                    <div>
-                                        <label class="block text-xs font-medium text-slate-500 mb-1">Catatan Bukti Transfer</label>
-                                        <input type="text" name="payment_proof_notes" x-model="form.paymentProofNotes" :disabled="drawerMode === 'edit' && !canEdit"
-                                               placeholder="Ringkasan bukti transfer..."
-                                               class="w-full px-3.5 py-2.5 border border-[#D9C2F0] rounded-lg text-sm font-medium text-black min-h-[42px] focus:outline-none focus:ring-2 focus:ring-purple-deep bg-white">
-                                    </div>
                                 </div>
 
                                 {{-- Sub-section Overtime (Otomatis muncul saat durasi > 90 menit) --}}
@@ -1067,60 +1063,22 @@
                                      class="pt-3 border-t border-[#EDE1FA] space-y-2.5">
                                     <span class="block text-xs font-semibold text-purple-deep">Tagihan Overtime (Terpisah)</span>
                                     <div>
-                                        <label class="block text-xs font-medium text-slate-500 mb-1">Estimasi Tarif Overtime</label>
+                                        <label class="block text-xs font-medium text-slate-500 mb-1">Tarif Resmi Overtime</label>
                                         <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black"
                                              x-text="estimatedOvertimeLabel()"></div>
                                     </div>
                                     <div>
-                                        <label class="block text-xs font-medium text-slate-500 mb-1">Pembayaran Overtime</label>
+                                        <label class="block text-xs font-medium text-slate-500 mb-1">Status Pembayaran Overtime</label>
                                         <select name="overtime_payment_status" x-model="form.overtimePaymentStatus"
                                                 :disabled="(drawerMode === 'edit' && !canEdit) || !isOvertimeActive()"
                                                 class="w-full px-3.5 py-2.5 border border-[#D9C2F0] rounded-lg text-sm font-medium text-black min-h-[42px] focus:outline-none focus:ring-2 focus:ring-purple-deep bg-white">
-                                            <option value="menunggu_nota">Pengajuan Nota OT</option>
-                                            <option value="menunggu_bayar">Menunggu Bayar (VA)</option>
+                                            <option value="menunggu_nota">Belum Bayar</option>
+                                            <option value="menunggu_bayar">Menunggu Bayar</option>
                                             <option value="lunas">Lunas</option>
                                         </select>
                                     </div>
-                                    <div>
-                                        <label class="block text-xs font-medium text-slate-500 mb-1">Nominal Final Finance OT (Rp)</label>
-                                        <input type="hidden" name="overtime_final_price" :value="isOvertimeActive() ? form.overtimeFinalPrice : ''">
-                                        <input type="text" inputmode="numeric" autocomplete="off"
-                                               :value="formatRupiahInput(form.overtimeFinalPrice)"
-                                               @keydown="handleRupiahKeydown($event)"
-                                               @input="form.overtimeFinalPrice = handleRupiahInput($event)"
-                                               :disabled="(drawerMode === 'edit' && !canEdit) || !isOvertimeActive()"
-                                               placeholder="Opsional (bila beda estimasi)"
-                                               class="w-full px-3.5 py-2.5 border border-[#D9C2F0] rounded-lg text-sm font-medium text-black min-h-[42px] focus:outline-none focus:ring-2 focus:ring-purple-deep bg-white">
-                                    </div>
-                                    <div>
-                                        <label class="block text-xs font-medium text-slate-500 mb-1">Nomor Invoice Finance OT</label>
-                                        <input type="text" name="overtime_finance_invoice_number" x-model="form.overtimeFinanceInvoiceNumber"
-                                               :disabled="(drawerMode === 'edit' && !canEdit) || !isOvertimeActive()"
-                                               placeholder="No. Invoice UC Finance OT"
-                                               class="w-full px-3.5 py-2.5 border border-[#D9C2F0] rounded-lg text-sm font-medium text-black min-h-[42px] focus:outline-none focus:ring-2 focus:ring-purple-deep bg-white">
-                                    </div>
-                                    <div>
-                                        <label class="block text-xs font-medium text-slate-500 mb-1">Nomor Virtual Account (VA) OT</label>
-                                        <input type="text" name="overtime_va_number" x-model="form.overtimeVaNumber"
-                                               :disabled="(drawerMode === 'edit' && !canEdit) || !isOvertimeActive()"
-                                               placeholder="988001234567"
-                                               class="w-full px-3.5 py-2.5 border border-[#D9C2F0] rounded-lg text-sm font-medium text-black min-h-[42px] focus:outline-none focus:ring-2 focus:ring-purple-deep bg-white">
-                                    </div>
                                 </div>
                             </div>
-                        </div>
-
-                        {{-- Alasan Audit (Full-width strip di bawah 3 kolom bila aksi sensitif aktif) --}}
-                        <div x-show="drawerMode === 'edit' && canEdit && needsAuditReason()" x-cloak
-                             class="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-1.5">
-                            <label class="block text-xs font-medium text-slate-500">
-                                Alasan Perubahan / Audit <span class="text-red-500">*</span> (Minimal 5 karakter — wajib untuk pembatalan, penurunan tarif/gratis, atau perubahan transaksi Lunas)
-                            </label>
-                            <input type="text" name="audit_reason" x-model="form.auditReason"
-                                   :required="drawerMode === 'edit' && canEdit && needsAuditReason()"
-                                   :disabled="!(drawerMode === 'edit' && canEdit && needsAuditReason())"
-                                   placeholder="Tuliskan alasan singkat yang dapat dipertanggungjawabkan..."
-                                   class="w-full px-3.5 py-2.5 border border-[#D9C2F0] rounded-lg text-sm font-medium text-black min-h-[42px] focus:outline-none focus:ring-2 focus:ring-purple-deep bg-white">
                         </div>
                     </div>
 
@@ -1208,22 +1166,15 @@
                     <p class="text-sm font-medium text-black leading-relaxed">
                         Yakin ingin menghapus booking konseling milik <span class="underline" x-text="form.clientName"></span>? Formulir klien terkait akan dikembalikan ke antrean Formulir Masuk dan jadwal di Google Calendar akan dihapus.
                     </p>
-                    <div>
-                        <label class="block text-xs font-medium text-slate-500 mb-1">Alasan Penghapusan (Wajib untuk Audit, min. 5 karakter) <span class="text-red-500">*</span></label>
-                        <input type="text" name="audit_reason" x-model="deleteAuditReason" required minlength="5"
-                               placeholder="Contoh: Duplikat entri booking oleh admin"
-                               class="w-full px-3.5 py-2.5 border border-[#D9C2F0] rounded-lg text-sm font-medium text-black min-h-[42px] focus:outline-none focus:ring-2 focus:ring-purple-deep bg-white">
-                    </div>
                     <div class="flex items-center justify-end gap-2.5 pt-1">
                         <button type="button" @click="deleteModalOpen = false"
                                 class="h-10 px-4 rounded-lg bg-white hover:bg-purple-50 text-purple-deep font-semibold text-sm border border-[#D9C2F0] shadow-xs transition cursor-pointer">
                             Batal
                         </button>
-                        <button type="submit" :disabled="deleteAuditReason.trim().length < 5"
-                                :class="deleteAuditReason.trim().length < 5 ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'"
-                                class="h-10 px-4 rounded-lg bg-red-500 hover:bg-red-600 text-white font-semibold text-sm shadow-xs transition inline-flex items-center gap-1.5">
+                        <button type="submit"
+                                class="h-10 px-4 rounded-lg bg-red-500 hover:bg-red-600 text-white font-semibold text-sm shadow-xs transition inline-flex items-center gap-1.5 cursor-pointer">
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
-                            <span>Hapus Permanen</span>
+                            <span>Hapus</span>
                         </button>
                     </div>
                 </form>
@@ -1308,6 +1259,7 @@ function counselingWorkspace(cfg) {
         originalBookingStatus: 'data_masuk',
         notes: '',
         auditReason: '',
+        followUpOfBookingId: '',
         updateUrl: '',
         deleteUrl: '',
     });
@@ -1319,13 +1271,20 @@ function counselingWorkspace(cfg) {
         unbookedRows: cfg.unbookedRows || [],
         counselors: cfg.counselors || [],
         allCounselorOptions: cfg.allCounselorOptions || [],
+        returningClients: cfg.returningClients || [],
+        todayIso: cfg.todayIso || '',
         isAdmin: !!cfg.isAdmin,
         isAdminOrStaff: !!cfg.isAdminOrStaff,
         routes: cfg.routes || {},
 
         search: cfg.initialSearch || '',
-        monthFilter: cfg.initialMonth || '',
-        yearFilter: cfg.initialYear || '',
+        dateFrom: cfg.initialDateFrom || '',
+        dateTo: cfg.initialDateTo || '',
+        formTypeFilter: cfg.initialFormType || '',
+        modeFilter: cfg.initialMode || '',
+        currentMonthYm: cfg.currentMonthYm || '',
+        prevMonthYm: cfg.prevMonthYm || '',
+        completedScope: 'bulan_ini',
         selectedCounselors: Array.isArray(cfg.initialCounselors) ? cfg.initialCounselors : [],
         counselorMenuOpen: false,
         sortCol: null,
@@ -1336,6 +1295,8 @@ function counselingWorkspace(cfg) {
 
         drawerOpen: false,
         drawerMode: 'edit', // 'edit' | 'create'
+        createSource: 'form', // 'form' | 'followup'
+        selectedFollowUpClientId: '',
         drawerTab: 'jadwal', // 'jadwal' | 'pembayaran' | 'catatan'
         drawerLoading: false,
         drawerError: '',
@@ -1354,7 +1315,7 @@ function counselingWorkspace(cfg) {
         init() {
             setInterval(() => { this.nowMs = Date.now(); }, 10000);
 
-            ['search', 'monthFilter', 'yearFilter', 'selectedCounselors'].forEach((prop) => {
+            ['search', 'dateFrom', 'dateTo', 'formTypeFilter', 'modeFilter', 'selectedCounselors'].forEach((prop) => {
                 this.$watch(prop, () => this.syncUrlState());
             });
             this.$watch('form.startTime', () => this.syncOvertimePaymentStatus());
@@ -1393,15 +1354,18 @@ function counselingWorkspace(cfg) {
             }
             const q = this.search.trim();
             if (q) url.searchParams.set('search', q); else url.searchParams.delete('search');
-            if (this.monthFilter) url.searchParams.set('month', this.monthFilter); else url.searchParams.delete('month');
-            if (this.yearFilter) url.searchParams.set('year', this.yearFilter); else url.searchParams.delete('year');
+            url.searchParams.delete('month');
+            url.searchParams.delete('year');
+            if (this.dateFrom) url.searchParams.set('date_from', this.dateFrom); else url.searchParams.delete('date_from');
+            if (this.dateTo) url.searchParams.set('date_to', this.dateTo); else url.searchParams.delete('date_to');
+            if (this.formTypeFilter) url.searchParams.set('form_type', this.formTypeFilter); else url.searchParams.delete('form_type');
+            if (this.modeFilter) url.searchParams.set('mode', this.modeFilter); else url.searchParams.delete('mode');
             url.searchParams.delete('counselor');
             if (this.selectedCounselors.length > 0) {
                 url.searchParams.set('counselors', this.selectedCounselors.join(','));
             } else {
                 url.searchParams.delete('counselors');
             }
-            url.searchParams.delete('mode');
             url.searchParams.delete('payment');
             window.history.replaceState({}, '', url.toString());
         },
@@ -1487,17 +1451,21 @@ function counselingWorkspace(cfg) {
             return `${this.selectedCounselors.length} Psikolog Dipilih`;
         },
 
-        matchesMonthYear(ym) {
-            const val = String(ym || '');
-            if (this.monthFilter && val.slice(5, 7) !== this.monthFilter) return false;
-            if (this.yearFilter && val.slice(0, 4) !== this.yearFilter) return false;
+        matchesDateRange(iso) {
+            if (!this.dateFrom && !this.dateTo) return true;
+            const val = String(iso || '');
+            if (!val) return false;
+            if (this.dateFrom && val < this.dateFrom) return false;
+            if (this.dateTo && val > this.dateTo) return false;
             return true;
         },
 
         matchesBookingFilters(r) {
             const q = this.search.trim().toLowerCase();
             if (q && !r.h.includes(q)) return false;
-            if (!this.matchesMonthYear(r.ym)) return false;
+            if (!this.matchesDateRange(r.date_iso)) return false;
+            if (this.formTypeFilter && String(r.form_type || '') !== this.formTypeFilter) return false;
+            if (this.modeFilter && String(r.md || r.mode_key || '') !== this.modeFilter) return false;
             if (this.selectedCounselors.length > 0 && !this.selectedCounselors.includes(String(r.c || ''))) return false;
             return true;
         },
@@ -1505,13 +1473,21 @@ function counselingWorkspace(cfg) {
         matchesUnbookedFilters(uf) {
             const q = this.search.trim().toLowerCase();
             if (q && !uf.haystack.includes(q)) return false;
-            if (!this.matchesMonthYear(uf.ym)) return false;
+            if (!this.matchesDateRange(uf.created_iso)) return false;
+            if (this.formTypeFilter && String(uf.form_type || '') !== this.formTypeFilter) return false;
+            if (this.modeFilter && String(uf.mode_key || '') !== this.modeFilter) return false;
             return true;
         },
 
         rowBelongsToTab(r, tabKey) {
             if (tabKey === 'belum_bayar') return r.u;
-            return this.evaluateStage(r) === tabKey;
+            const stage = this.evaluateStage(r);
+            if (stage !== tabKey) return false;
+            if (tabKey === 'selesai' && !this.dateFrom && !this.dateTo) {
+                if (this.completedScope === 'bulan_ini') return String(r.ym || '') === this.currentMonthYm;
+                if (this.completedScope === 'bulan_lalu') return String(r.ym || '') === this.prevMonthYm;
+            }
+            return true;
         },
 
         tabCount(tabKey) {
@@ -1522,19 +1498,27 @@ function counselingWorkspace(cfg) {
         },
 
         hasActiveFilters() {
-            return this.search.trim() !== '' || this.monthFilter !== '' || this.yearFilter !== '' || this.selectedCounselors.length > 0;
+            return this.search.trim() !== ''
+                || this.dateFrom !== ''
+                || this.dateTo !== ''
+                || this.formTypeFilter !== ''
+                || this.modeFilter !== ''
+                || this.selectedCounselors.length > 0;
         },
 
         resetFilters() {
             this.search = '';
-            this.monthFilter = '';
-            this.yearFilter = '';
+            this.dateFrom = '';
+            this.dateTo = '';
+            this.formTypeFilter = '';
+            this.modeFilter = '';
             this.selectedCounselors = [];
             this.counselorMenuOpen = false;
             this.sortCol = null;
             this.sortDir = 'asc';
             this.unbookedSortCol = null;
             this.unbookedSortDir = 'asc';
+            window.dispatchEvent(new CustomEvent('ucpsc-reset-date-range'));
         },
 
         toggleSort(col) {
@@ -1617,6 +1601,7 @@ function counselingWorkspace(cfg) {
         // =========================================================
         snapshotForm() {
             return JSON.stringify({
+                clientId: this.form.clientId,
                 counselorId: this.form.counselorId,
                 jenis: this.form.jenis,
                 metode: this.form.metode,
@@ -1670,6 +1655,9 @@ function counselingWorkspace(cfg) {
         closeDrawerForce() {
             this.drawerOpen = false;
             this.lockedHintVisible = false;
+            this.lockedHintMessage = '';
+            this.createSource = 'form';
+            this.selectedFollowUpClientId = '';
             this.drawerLoading = false;
             this.drawerError = '';
             this.editingBookingId = null;
@@ -1698,6 +1686,87 @@ function counselingWorkspace(cfg) {
             };
         },
 
+        openFollowUpCreateDrawer() {
+            if (!this.isAdmin) return;
+            if (this.drawerOpen && this.isDrawerDirty()) {
+                this.requestCloseDrawer(() => this.openFollowUpCreateDrawer());
+                return;
+            }
+            this.drawerMode = 'create';
+            this.createSource = 'followup';
+            this.selectedFollowUpClientId = '';
+            this.drawerTab = 'jadwal';
+            this.drawerLoading = false;
+            this.drawerError = '';
+            this.editingBookingId = null;
+            this.activeFormId = null;
+            this.canEdit = true;
+            this.canDelete = false;
+            this.canViewBilling = this.isAdmin;
+
+            const f = emptyForm();
+            f.formTypeLabel = 'Sesi Lanjutan (Tanpa Formulir Ulang)';
+            f.formSubmittedAtDisplay = '-';
+            f.tanggalBookingDibuat = this.todayIso || '';
+            f.bookingStatus = 'data_masuk';
+            f.originalBookingStatus = 'data_masuk';
+            this.form = f;
+            this.drawerOpen = true;
+            this.$nextTick(() => {
+                this.initialSnapshot = this.snapshotForm();
+                this.autoResizeTextarea(this.$refs.notesTextarea);
+            });
+        },
+
+        selectFollowUpClient(clientId) {
+            const cid = String(clientId || '');
+            this.selectedFollowUpClientId = cid;
+            const rc = this.returningClients.find(c => String(c.id) === cid);
+            if (!rc) {
+                const f = emptyForm();
+                f.formTypeLabel = 'Sesi Lanjutan (Tanpa Formulir Ulang)';
+                f.tanggalBookingDibuat = this.todayIso || '';
+                this.form = f;
+                return;
+            }
+
+            const parsed = this.parsePackageString(rc.last_package || '');
+            const f = emptyForm();
+            f.clientId = String(rc.id);
+            f.clientFormId = '';
+            f.followUpOfBookingId = rc.last_booking_id ? String(rc.last_booking_id) : '';
+            f.clientName = rc.name || '-';
+            f.clientPhone = rc.phone || '-';
+            f.clientEmail = rc.email || '-';
+            f.clientGender = rc.gender || '-';
+            f.clientBirthPlace = rc.birth_place || '-';
+            f.clientDobOnly = rc.dob_only || '-';
+            f.clientDob = rc.dob || '-';
+            f.clientEducation = rc.education || '-';
+            f.clientReligion = rc.religion || '-';
+            f.clientCompany = rc.company || '-';
+            f.clientOccupation = rc.occupation || '-';
+            f.clientAddress = rc.address || '-';
+            f.clientProfileUrl = rc.profile_url || '';
+            f.formTypeLabel = rc.last_form_type_label || 'Sesi Lanjutan (Tanpa Formulir Ulang)';
+            f.servicePreferenceLabel = rc.pref_label || '-';
+            f.formSubmittedAtDisplay = rc.last_form_date || '-';
+            f.tanggalBookingDibuat = this.todayIso || '';
+
+            // Auto-prefill paket, media, skema, & psikolog dari sesi sebelumnya (tetap bebas diubah)
+            f.jenis = parsed.jenis || '';
+            f.metode = parsed.metode || (rc.last_session_type === 'online' ? 'Online' : 'Offline');
+            f.klien = parsed.klien || '';
+            f.kategori = parsed.kategori || '';
+            f.sessionType = f.metode === 'Online' ? 'online' : 'tatap_muka';
+            f.counselorId = rc.last_counselor_id || '';
+            f.billingScheme = rc.last_billing_scheme || 'v';
+            f.bookingStatus = 'data_masuk';
+            f.originalBookingStatus = 'data_masuk';
+            this.form = f;
+            this.$nextTick(() => this.autoResizeTextarea(this.$refs.notesTextarea));
+        },
+
         openUnbookedDrawer(uf) {
             if (!this.isAdmin) {
                 window.location = uf.staff_url;
@@ -1709,6 +1778,8 @@ function counselingWorkspace(cfg) {
             }
             const parsed = this.parsePackageString(uf.client_counseling_type || uf.pref_label);
             this.drawerMode = 'create';
+            this.createSource = 'form';
+            this.selectedFollowUpClientId = '';
             this.drawerTab = 'jadwal';
             this.drawerLoading = false;
             this.drawerError = '';
@@ -1831,21 +1902,25 @@ function counselingWorkspace(cfg) {
                 f.rescheduledBy = b.rescheduled_by || 'client';
                 f.billingScheme = b.billing_scheme || 'v';
                 f.originalBillingScheme = f.billingScheme;
-                f.paymentWorkflowStatus = b.payment_workflow_status || 'menunggu_sesi_selesai';
+                const rawPayStatus = b.payment_workflow_status || 'menunggu_sesi_selesai';
+                f.paymentWorkflowStatus = rawPayStatus === 'draft_ke_finance'
+                    ? 'menunggu_bayar'
+                    : (rawPayStatus === 'lunas_overtime' ? 'lunas' : rawPayStatus);
                 f.originalPaymentWorkflowStatus = f.paymentWorkflowStatus;
-                f.finalPrice = (b.final_price !== null && b.final_price !== undefined && b.final_price !== '') ? String(b.final_price) : '';
-                f.originalFinalPrice = f.finalPrice;
-                f.financeInvoiceNumber = b.finance_invoice_number || '';
-                f.vaNumber = b.va_number || '';
-                f.paymentProofNotes = b.payment_proof_notes || '';
+                f.finalPrice = '';
+                f.originalFinalPrice = '';
+                f.financeInvoiceNumber = '';
+                f.vaNumber = '';
+                f.paymentProofNotes = '';
                 f.isOvertime = !!b.is_overtime;
                 f.overtimeMinutes = Number(b.overtime_minutes || 0);
                 f.overtimeUnits = Number(b.overtime_units || 0);
-                f.overtimePaymentStatus = b.overtime_payment_status || 'tidak_ada';
+                const rawOtPayStatus = b.overtime_payment_status || 'tidak_ada';
+                f.overtimePaymentStatus = rawOtPayStatus === 'draft_ke_finance' ? 'menunggu_bayar' : rawOtPayStatus;
                 f.originalOvertimePaymentStatus = f.overtimePaymentStatus;
-                f.overtimeFinalPrice = (b.overtime_final_price !== null && b.overtime_final_price !== undefined && b.overtime_final_price !== '') ? String(b.overtime_final_price) : '';
-                f.overtimeFinanceInvoiceNumber = b.overtime_finance_invoice_number || '';
-                f.overtimeVaNumber = b.overtime_va_number || '';
+                f.overtimeFinalPrice = '';
+                f.overtimeFinanceInvoiceNumber = '';
+                f.overtimeVaNumber = '';
                 f.bookingStatus = b.status || 'data_masuk';
                 f.originalBookingStatus = f.bookingStatus;
                 f.notes = b.notes || '';
@@ -1890,8 +1965,10 @@ function counselingWorkspace(cfg) {
         },
 
         lockedHintVisible: false,
+        lockedHintMessage: '',
         _lockedHintTimer: null,
-        showLockedHint() {
+        showLockedHint(customMessage = '') {
+            this.lockedHintMessage = customMessage || '';
             this.lockedHintVisible = true;
             clearTimeout(this._lockedHintTimer);
             this._lockedHintTimer = setTimeout(() => { this.lockedHintVisible = false; }, 3500);
@@ -2054,24 +2131,7 @@ function counselingWorkspace(cfg) {
         },
 
         needsAuditReason() {
-            if (this.drawerMode !== 'edit' || !this.canEdit) return false;
-            const isCancelling = this.form.bookingStatus === 'batal' && this.form.originalBookingStatus !== 'batal';
-            const isSwitchingFree = this.form.billingScheme === '-' && this.form.originalBillingScheme !== '-';
-            const wasPaid = ['lunas', 'lunas_overtime'].includes(this.form.originalPaymentWorkflowStatus);
-            const resolvedPkgPrice = Number(this.resolvedCounselingPrice() || 0);
-            const rawOrigPrice = Number(this.form.rawPrice || 0);
-            const modifiedPaid = wasPaid && (
-                this.form.paymentWorkflowStatus !== this.form.originalPaymentWorkflowStatus
-                || this.form.billingScheme !== this.form.originalBillingScheme
-                || this.form.finalPrice !== this.form.originalFinalPrice
-                || (resolvedPkgPrice > 0 && resolvedPkgPrice !== rawOrigPrice)
-            );
-            const basePriceForDiscount = this.form.originalFinalPrice !== ''
-                ? Number(this.form.originalFinalPrice)
-                : (resolvedPkgPrice > 0 ? resolvedPkgPrice : rawOrigPrice);
-            const newPrice = this.form.finalPrice !== '' ? Number(this.form.finalPrice) : null;
-            const loweredPrice = newPrice !== null && basePriceForDiscount > 0 && newPrice < basePriceForDiscount;
-            return isCancelling || isSwitchingFree || modifiedPaid || loweredPrice;
+            return false;
         },
     };
 }

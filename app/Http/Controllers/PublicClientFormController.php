@@ -469,7 +469,7 @@ class PublicClientFormController extends Controller
             'tanggal_lahir' => 'required|date',
             'urutan_kelahiran' => 'required|string|max:255',
             'alamat' => 'required|string',
-            'phone' => 'required|string|max:50|regex:/^[0-9]+$/',
+            'phone' => 'required|string|max:50|regex:/^\+?[0-9]+$/',
             'email' => 'required|email|max:150',
             'agama' => 'required|string|max:100',
             'suku_bangsa' => 'required|string|max:100',
@@ -501,7 +501,7 @@ class PublicClientFormController extends Controller
             'agama_ayah' => 'required|string|max:100',
             'urutan_kelahiran_ayah' => 'required|string|max:255',
             'alamat_ayah' => 'required|string',
-            'phone_ayah' => 'required|string|max:50|regex:/^[0-9]+$/',
+            'phone_ayah' => 'required|string|max:50|regex:/^\+?[0-9]+$/',
             'pernikahan_ayah_ke' => 'required|string|max:100',
             'jumlah_anak_ayah' => 'required|string|max:100',
             'status_nikah_ayah' => 'required|string|in:Menikah,Bercerai',
@@ -515,7 +515,7 @@ class PublicClientFormController extends Controller
             'agama_ibu' => 'required|string|max:100',
             'urutan_kelahiran_ibu' => 'required|string|max:255',
             'alamat_ibu' => 'required|string',
-            'phone_ibu' => 'required|string|max:50|regex:/^[0-9]+$/',
+            'phone_ibu' => 'required|string|max:50|regex:/^\+?[0-9]+$/',
             'pernikahan_ibu_ke' => 'required|string|max:100',
             'jumlah_anak_ibu' => 'required|string|max:100',
             'status_nikah_ibu' => 'required|string|in:Menikah,Bercerai',
@@ -595,27 +595,30 @@ class PublicClientFormController extends Controller
                 $sumberInfoNormalized = $this->formatSumberInfo($request);
                 $sourceEnum = $this->resolveSourceEnum($sumberInfoNormalized);
 
-                // 1. Create or Find Client without overwriting a different person sharing the same phone
+                // 1. Create or Find Client without overwriting a different person or existing biodata (fill-empty-only)
                 $client = Client::resolveForFormSubmission(
                     (string) $primaryPhone,
                     (string) $request->nama_lengkap,
-                    'individu'
+                    'individu',
+                    null,
+                    null,
+                    $request->email,
+                    $request->tanggal_lahir
                 );
-                if (!$client->exists || empty($client->name)) {
-                    $client->name = trim($request->nama_lengkap);
-                }
-
-                $client->jenis = 'individu';
-                $client->gender = $gender;
-                $client->birth_place = $request->tempat_lahir;
-                $client->dob = $request->tanggal_lahir;
-                $client->address = $request->alamat;
-                $client->religion = $request->agama;
-                $client->education = $request->pendidikan_terakhir;
-                $client->applyOptionalEmail(strtolower(trim((string) $request->email)));
-                $client->service_type = 'Konseling Anak';
-                $client->counseling_type = $counselingType;
-                $client->source = $sourceEnum;
+                $client->applyFormBiodata([
+                    'name' => trim((string) $request->nama_lengkap),
+                    'jenis' => 'individu',
+                    'gender' => $gender,
+                    'birth_place' => $request->tempat_lahir,
+                    'dob' => $request->tanggal_lahir,
+                    'address' => $request->alamat,
+                    'religion' => $request->agama,
+                    'education' => $request->pendidikan_terakhir,
+                    'email' => $request->email,
+                    'service_type' => 'Konseling Anak',
+                    'counseling_type' => $counselingType,
+                    'source' => $sourceEnum,
+                ]);
                 $client->ensureInitialStatus();
                 $client->save();
 
@@ -630,7 +633,7 @@ class PublicClientFormController extends Controller
                     'form_type' => 'anak',
                     'client_id' => $client->id,
                     'booking_id' => null,
-                    'client_name' => $client->name,
+                    'client_name' => trim((string) $request->nama_lengkap),
                     'client_phone' => $primaryPhone,
                     'consent_agreed' => true,
                     'consent_agreed_at' => now(),
@@ -675,7 +678,7 @@ class PublicClientFormController extends Controller
             'tanggal_lahir' => 'required|date',
             'urutan_kelahiran' => 'required|string|max:255',
             'alamat' => 'required|string',
-            'phone' => 'required|string|max:50|regex:/^[0-9]+$/',
+            'phone' => 'required|string|max:50|regex:/^\+?[0-9]+$/',
             'email' => 'required|email|max:150',
             'agama' => 'required|string|max:100',
             'suku_bangsa' => 'required|string|max:100',
@@ -747,26 +750,31 @@ class PublicClientFormController extends Controller
                 $sumberInfoNormalized = $this->formatSumberInfo($request);
                 $sourceEnum = $this->resolveSourceEnum($sumberInfoNormalized);
 
-                // 1. Create or Find Client
+                // 1. Create or Find Client (fill-empty-only untuk klien lama)
                 $client = Client::resolveForFormSubmission(
                     (string) $request->phone,
                     (string) $request->nama_lengkap,
-                    'individu'
+                    'individu',
+                    null,
+                    null,
+                    $request->email,
+                    $request->tanggal_lahir
                 );
-                $client->name = trim($request->nama_lengkap);
-
-                $client->jenis = 'individu';
-                $client->gender = $gender;
-                $client->birth_place = $request->tempat_lahir;
-                $client->dob = $request->tanggal_lahir;
-                $client->address = $request->alamat;
-                $client->religion = $request->agama;
-                $client->education = $request->pendidikan_terakhir;
-                $client->occupation = $request->pekerjaan;
-                $client->applyOptionalEmail(strtolower(trim((string) $request->email)));
-                $client->service_type = 'Konseling Dewasa';
-                $client->counseling_type = $counselingType;
-                $client->source = $sourceEnum;
+                $client->applyFormBiodata([
+                    'name' => trim((string) $request->nama_lengkap),
+                    'jenis' => 'individu',
+                    'gender' => $gender,
+                    'birth_place' => $request->tempat_lahir,
+                    'dob' => $request->tanggal_lahir,
+                    'address' => $request->alamat,
+                    'religion' => $request->agama,
+                    'education' => $request->pendidikan_terakhir,
+                    'occupation' => $request->pekerjaan,
+                    'email' => $request->email,
+                    'service_type' => 'Konseling Dewasa',
+                    'counseling_type' => $counselingType,
+                    'source' => $sourceEnum,
+                ]);
                 $client->ensureInitialStatus();
                 $client->save();
 
@@ -781,7 +789,7 @@ class PublicClientFormController extends Controller
                     'form_type' => 'dewasa',
                     'client_id' => $client->id,
                     'booking_id' => null,
-                    'client_name' => $client->name,
+                    'client_name' => trim((string) $request->nama_lengkap),
                     'client_phone' => trim($request->phone),
                     'consent_agreed' => true,
                     'consent_agreed_at' => now(),
@@ -826,7 +834,7 @@ class PublicClientFormController extends Controller
             'tanggal_lahir' => 'required|date',
             'urutan_kelahiran' => 'required|string|max:255',
             'alamat' => 'required|string',
-            'phone' => 'required|string|max:50|regex:/^[0-9]+$/',
+            'phone' => 'required|string|max:50|regex:/^\+?[0-9]+$/',
             'email' => 'required|email|max:150',
             'agama' => 'required|string|max:100',
             'suku_bangsa' => 'required|string|max:100',
@@ -843,7 +851,7 @@ class PublicClientFormController extends Controller
             'tanggal_lahir_pasangan' => 'required|date',
             'urutan_kelahiran_pasangan' => 'required|string|max:255',
             'alamat_pasangan' => 'required|string',
-            'phone_pasangan' => 'required|string|max:50|regex:/^[0-9]+$/',
+            'phone_pasangan' => 'required|string|max:50|regex:/^\+?[0-9]+$/',
             'email_pasangan' => 'required|email|max:150',
             'agama_pasangan' => 'required|string|max:100',
             'suku_bangsa_pasangan' => 'required|string|max:100',
@@ -909,24 +917,27 @@ class PublicClientFormController extends Controller
                 $client = Client::resolveForFormSubmission(
                     (string) $request->phone,
                     (string) $request->nama_lengkap,
-                    'individu'
+                    'individu',
+                    null,
+                    null,
+                    $request->email,
+                    $request->tanggal_lahir
                 );
-                if (!$client->exists || empty($client->name)) {
-                    $client->name = trim($request->nama_lengkap);
-                }
-
-                $client->jenis = 'individu';
-                $client->gender = $gender;
-                $client->birth_place = $request->tempat_lahir;
-                $client->dob = $request->tanggal_lahir;
-                $client->address = $request->alamat;
-                $client->religion = $request->agama;
-                $client->education = $request->pendidikan_terakhir;
-                $client->occupation = $request->pekerjaan;
-                $client->applyOptionalEmail(strtolower(trim((string) $request->email)));
-                $client->service_type = 'Konseling Pra-Nikah';
-                $client->counseling_type = $counselingType;
-                $client->source = $sourceEnum;
+                $client->applyFormBiodata([
+                    'name' => trim((string) $request->nama_lengkap),
+                    'jenis' => 'individu',
+                    'gender' => $gender,
+                    'birth_place' => $request->tempat_lahir,
+                    'dob' => $request->tanggal_lahir,
+                    'address' => $request->alamat,
+                    'religion' => $request->agama,
+                    'education' => $request->pendidikan_terakhir,
+                    'occupation' => $request->pekerjaan,
+                    'email' => $request->email,
+                    'service_type' => 'Konseling Pra-Nikah',
+                    'counseling_type' => $counselingType,
+                    'source' => $sourceEnum,
+                ]);
                 $client->ensureInitialStatus();
                 $client->save();
 
@@ -982,7 +993,7 @@ class PublicClientFormController extends Controller
             'tanggal_lahir' => 'required|date',
             'urutan_kelahiran' => 'required|string|max:255',
             'alamat' => 'required|string',
-            'phone' => 'required|string|max:50|regex:/^[0-9]+$/',
+            'phone' => 'required|string|max:50|regex:/^\+?[0-9]+$/',
             'email' => 'required|email|max:150',
             'agama' => 'required|string|max:100',
             'suku_bangsa' => 'required|string|max:100',
@@ -999,7 +1010,7 @@ class PublicClientFormController extends Controller
             'tanggal_lahir_pasangan' => 'required|date',
             'urutan_kelahiran_pasangan' => 'required|string|max:255',
             'alamat_pasangan' => 'required|string',
-            'phone_pasangan' => 'required|string|max:50|regex:/^[0-9]+$/',
+            'phone_pasangan' => 'required|string|max:50|regex:/^\+?[0-9]+$/',
             'email_pasangan' => 'required|email|max:150',
             'agama_pasangan' => 'required|string|max:100',
             'suku_bangsa_pasangan' => 'required|string|max:100',
@@ -1065,24 +1076,27 @@ class PublicClientFormController extends Controller
                 $client = Client::resolveForFormSubmission(
                     (string) $request->phone,
                     (string) $request->nama_lengkap,
-                    'individu'
+                    'individu',
+                    null,
+                    null,
+                    $request->email,
+                    $request->tanggal_lahir
                 );
-                if (!$client->exists || empty($client->name)) {
-                    $client->name = trim($request->nama_lengkap);
-                }
-
-                $client->jenis = 'individu';
-                $client->gender = $gender;
-                $client->birth_place = $request->tempat_lahir;
-                $client->dob = $request->tanggal_lahir;
-                $client->address = $request->alamat;
-                $client->religion = $request->agama;
-                $client->education = $request->pendidikan_terakhir;
-                $client->occupation = $request->pekerjaan;
-                $client->applyOptionalEmail(strtolower(trim((string) $request->email)));
-                $client->service_type = 'Konseling Pernikahan';
-                $client->counseling_type = $counselingType;
-                $client->source = $sourceEnum;
+                $client->applyFormBiodata([
+                    'name' => trim((string) $request->nama_lengkap),
+                    'jenis' => 'individu',
+                    'gender' => $gender,
+                    'birth_place' => $request->tempat_lahir,
+                    'dob' => $request->tanggal_lahir,
+                    'address' => $request->alamat,
+                    'religion' => $request->agama,
+                    'education' => $request->pendidikan_terakhir,
+                    'occupation' => $request->pekerjaan,
+                    'email' => $request->email,
+                    'service_type' => 'Konseling Pernikahan',
+                    'counseling_type' => $counselingType,
+                    'source' => $sourceEnum,
+                ]);
                 $client->ensureInitialStatus();
                 $client->save();
 
@@ -1137,7 +1151,7 @@ class PublicClientFormController extends Controller
             'birth_order' => 'required|string|max:255',
             'current_address' => 'required|string',
             'city_of_origin' => 'required_without:school_history|nullable|string|max:255',
-            'phone' => 'required|string|max:50|regex:/^[0-9]+$/',
+            'phone' => 'required|string|max:50|regex:/^\+?[0-9]+$/',
             'email' => 'required|email|max:150',
             'religion' => 'required|string|max:100',
             'ethnicity' => 'required|string|max:100',
@@ -1206,24 +1220,27 @@ class PublicClientFormController extends Controller
                 $client = Client::resolveForFormSubmission(
                     (string) $request->phone,
                     (string) $request->full_name,
-                    'individu'
+                    'individu',
+                    null,
+                    null,
+                    $request->email,
+                    $request->birth_date
                 );
-                $client->name = trim($request->full_name);
-
-                $client->jenis = 'individu';
-                $client->gender = $gender;
-                $client->birth_place = $request->birth_place ?: $request->birth_place_date;
-                if ($request->filled('birth_date')) {
-                    $client->dob = $request->birth_date;
-                }
-                $client->address = $request->current_address;
-                $client->religion = $request->religion;
-                $client->education = $request->last_education;
-                $client->occupation = $request->filled('occupation') ? trim((string) $request->occupation) : null;
-                $client->applyOptionalEmail(strtolower(trim((string) $request->email)));
-                $client->service_type = 'Biography Form (English)';
-                $client->counseling_type = $counselingType;
-                $client->source = 'other';
+                $client->applyFormBiodata([
+                    'name' => trim((string) $request->full_name),
+                    'jenis' => 'individu',
+                    'gender' => $gender,
+                    'birth_place' => $request->birth_place ?: $request->birth_place_date,
+                    'dob' => $request->filled('birth_date') ? $request->birth_date : null,
+                    'address' => $request->current_address,
+                    'religion' => $request->religion,
+                    'education' => $request->last_education,
+                    'occupation' => $request->filled('occupation') ? trim((string) $request->occupation) : null,
+                    'email' => $request->email,
+                    'service_type' => 'Biography Form (English)',
+                    'counseling_type' => $counselingType,
+                    'source' => 'other',
+                ]);
                 $client->ensureInitialStatus();
                 $client->save();
 
@@ -1242,7 +1259,7 @@ class PublicClientFormController extends Controller
                     'form_type' => 'biography_en',
                     'client_id' => $client->id,
                     'booking_id' => null,
-                    'client_name' => $client->name,
+                    'client_name' => trim((string) $request->full_name),
                     'client_phone' => trim($request->phone),
                     'consent_agreed' => true,
                     'consent_agreed_at' => now(),
@@ -1283,7 +1300,7 @@ class PublicClientFormController extends Controller
             'urutan_kelahiran' => 'required|string|max:255',
             'alamat_sekarang' => 'required|string',
             'asal_kota' => 'required|string|max:255',
-            'phone' => 'required|string|max:50|regex:/^[0-9]+$/',
+            'phone' => 'required|string|max:50|regex:/^\+?[0-9]+$/',
             'email' => 'required|email|max:150',
             'agama' => 'required|string|max:100',
             'suku_bangsa' => 'required|string|max:100',
@@ -1351,24 +1368,27 @@ class PublicClientFormController extends Controller
                 $client = Client::resolveForFormSubmission(
                     (string) $request->phone,
                     (string) $request->nama_lengkap,
-                    'individu'
+                    'individu',
+                    null,
+                    null,
+                    $request->email,
+                    $request->tanggal_lahir
                 );
-                $client->name = trim($request->nama_lengkap);
-
-                $client->jenis = 'individu';
-                $client->gender = $gender;
-                $client->birth_place = $request->tempat_lahir ?? $request->tempat_tanggal_lahir;
-                if ($request->filled('tanggal_lahir')) {
-                    $client->dob = $request->tanggal_lahir;
-                }
-                $client->address = $request->alamat_sekarang;
-                $client->religion = $request->agama;
-                $client->education = $request->pendidikan_terakhir;
-                $client->occupation = 'Peserta Non-Industri';
-                $client->applyOptionalEmail(strtolower(trim((string) $request->email)));
-                $client->service_type = 'Layanan Non-Industri';
-                $client->counseling_type = 'offline';
-                $client->source = 'other';
+                $client->applyFormBiodata([
+                    'name' => trim((string) $request->nama_lengkap),
+                    'jenis' => 'individu',
+                    'gender' => $gender,
+                    'birth_place' => $request->tempat_lahir ?? $request->tempat_tanggal_lahir,
+                    'dob' => $request->filled('tanggal_lahir') ? $request->tanggal_lahir : null,
+                    'address' => $request->alamat_sekarang,
+                    'religion' => $request->agama,
+                    'education' => $request->pendidikan_terakhir,
+                    'occupation' => 'Peserta Non-Industri',
+                    'email' => $request->email,
+                    'service_type' => 'Layanan Non-Industri',
+                    'counseling_type' => 'offline',
+                    'source' => 'other',
+                ]);
                 $client->ensureInitialStatus();
                 $client->save();
 
@@ -1387,7 +1407,7 @@ class PublicClientFormController extends Controller
                     'form_type' => 'non_industri',
                     'client_id' => $client->id,
                     'booking_id' => null,
-                    'client_name' => $client->name,
+                    'client_name' => trim((string) $request->nama_lengkap),
                     'client_phone' => trim($request->phone),
                     'consent_agreed' => true,
                     'consent_agreed_at' => now(),
@@ -1431,7 +1451,7 @@ class PublicClientFormController extends Controller
             'urutan_kelahiran' => 'required|string|max:255',
             'alamat_sekarang' => 'required|string',
             'asal_kota' => 'required|string|max:255',
-            'phone' => 'required|string|max:50|regex:/^[0-9]+$/',
+            'phone' => 'required|string|max:50|regex:/^\+?[0-9]+$/',
             'email' => 'required|email|max:150',
             'agama' => 'required|string|max:100',
             'suku_bangsa' => 'required|string|max:100',
@@ -1516,32 +1536,29 @@ class PublicClientFormController extends Controller
                     (string) $request->nama_lengkap,
                     'industri',
                     null,
-                    $company !== '' ? $company : null
+                    $company !== '' ? $company : null,
+                    $request->email,
+                    $request->tanggal_lahir
                 );
-                $client->name = trim($request->nama_lengkap);
-
-                $client->jenis = 'industri';
-                if (!empty($company)) {
-                    $client->company_name = $company;
-                }
-                $client->occupation = $request->filled('pekerjaan_saat_ini')
-                    ? trim($request->pekerjaan_saat_ini)
-                    : null;
-                $client->pic_name = $request->filled('pic_name')
-                    ? trim($request->pic_name)
-                    : ($request->filled('nama_pic') ? trim($request->nama_pic) : null);
-                $client->gender = $gender;
-                $client->birth_place = $request->tempat_lahir ?? $request->tempat_tanggal_lahir;
-                if ($request->filled('tanggal_lahir')) {
-                    $client->dob = $request->tanggal_lahir;
-                }
-                $client->address = $request->alamat_sekarang;
-                $client->religion = $request->agama;
-                $client->education = $request->pendidikan_terakhir;
-                $client->applyOptionalEmail(strtolower(trim((string) $request->email)));
-                $client->service_type = 'Layanan Industri';
-                $client->counseling_type = 'offline';
-                $client->source = 'other';
+                $client->applyFormBiodata([
+                    'name' => trim((string) $request->nama_lengkap),
+                    'jenis' => 'industri',
+                    'company_name' => $company !== '' ? $company : null,
+                    'occupation' => $request->filled('pekerjaan_saat_ini') ? trim((string) $request->pekerjaan_saat_ini) : null,
+                    'pic_name' => $request->filled('pic_name')
+                        ? trim((string) $request->pic_name)
+                        : ($request->filled('nama_pic') ? trim((string) $request->nama_pic) : null),
+                    'gender' => $gender,
+                    'birth_place' => $request->tempat_lahir ?? $request->tempat_tanggal_lahir,
+                    'dob' => $request->filled('tanggal_lahir') ? $request->tanggal_lahir : null,
+                    'address' => $request->alamat_sekarang,
+                    'religion' => $request->agama,
+                    'education' => $request->pendidikan_terakhir,
+                    'email' => $request->email,
+                    'service_type' => 'Layanan Industri',
+                    'counseling_type' => 'offline',
+                    'source' => 'other',
+                ]);
                 $client->ensureInitialStatus();
                 $client->save();
 
@@ -1552,7 +1569,7 @@ class PublicClientFormController extends Controller
                     'form_type' => 'industri',
                     'client_id' => $client->id,
                     'booking_id' => null,
-                    'client_name' => $client->name,
+                    'client_name' => trim((string) $request->nama_lengkap),
                     'client_phone' => trim($request->phone),
                     'company_name' => $company !== '' ? $company : null,
                     'consent_agreed' => true,
