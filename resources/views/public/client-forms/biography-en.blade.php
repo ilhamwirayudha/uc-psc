@@ -63,8 +63,9 @@
         draftTimer: null,
         lastSavedTime: '',
 
-        // Page 1: Honesty Statement
+        // Page 1: Honesty Statement & Service Choice
         consent_agree: @js(old('consent_agree', '')),
+        service_interest: @js(old('service_interest', '')),
 
         // Page 2: Personal Information
         full_name: @js(old('full_name', '')),
@@ -321,6 +322,9 @@
                 if (!this.consent_agree || this.consent_agree !== 'Agree') {
                     this.errors['consent_agree'] = 'You must select \'Agree\' to proceed.';
                 }
+                if (!this.service_interest || !['Counseling', 'Psychotest'].includes(this.service_interest)) {
+                    this.errors['service_interest'] = 'Please select the service you are registering for.';
+                }
             } else if (this.page === 2) {
                 if (!this.full_name.trim()) this.errors['full_name'] = 'This field is required';
                 if (!this.gender) this.errors['gender'] = 'This field is required';
@@ -432,6 +436,28 @@
                         </div>
                         <template x-if="errors['consent_agree']">
                             <p class="text-xs text-rose-600 font-medium pt-1" x-text="errors['consent_agree']"></p>
+                        </template>
+                    </div>
+
+                    <div id="card_service_interest" class="bg-white rounded-xl border shadow-xs p-6 space-y-4 transition"
+                         :class="errors['service_interest'] ? 'border-rose-400 bg-rose-50/20' : 'border-[#EDE1FA]'">
+                        <label class="block text-sm sm:text-base font-bold text-slate-900 leading-snug">
+                            Which service are you registering for? <span class="text-rose-500">*</span>
+                        </label>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                            <label class="p-3.5 rounded-lg border-2 transition cursor-pointer flex items-center gap-3 font-semibold text-sm"
+                                   :class="service_interest === 'Counseling' ? 'border-2 border-purple-deep bg-[#F3EAFB] text-purple-deep ring-2 ring-purple-deep/15' : 'border-[#EDE1FA] text-slate-700 hover:bg-[#FAF9FD]'">
+                                <input type="radio" name="service_interest" value="Counseling" x-model="service_interest" @change="delete errors['service_interest']" class="w-4 h-4 text-purple-deep focus:ring-purple-deep">
+                                <span>Counseling</span>
+                            </label>
+                            <label class="p-3.5 rounded-lg border-2 transition cursor-pointer flex items-center gap-3 font-semibold text-sm"
+                                   :class="service_interest === 'Psychotest' ? 'border-2 border-purple-deep bg-[#F3EAFB] text-purple-deep ring-2 ring-purple-deep/15' : 'border-[#EDE1FA] text-slate-700 hover:bg-[#FAF9FD]'">
+                                <input type="radio" name="service_interest" value="Psychotest" x-model="service_interest" @change="delete errors['service_interest']" class="w-4 h-4 text-purple-deep focus:ring-purple-deep">
+                                <span>Psychotest</span>
+                            </label>
+                        </div>
+                        <template x-if="errors['service_interest']">
+                            <p class="text-xs text-rose-600 font-medium pt-1" x-text="errors['service_interest']"></p>
                         </template>
                     </div>
 

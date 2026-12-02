@@ -2,22 +2,35 @@
 
 Dokumen ini mencatat seluruh keputusan operasional yang telah dikonfirmasi oleh **Kak Ayu (UC PSC)** pada Gelombang 1 & Gelombang 2 beserta status implementasinya di sistem.
 
-> **Terakhir diperbarui:** 30 November 2026 — **Seluruh pertanyaan Gelombang 1 & Gelombang 2 (100%) telah terjawab dan terimplementasi.**
+> **Terakhir diperbarui:** 2 Desember 2026 — Seluruh pertanyaan **Gelombang 1 (18 poin)**, **Gelombang 2 (4 poin)**, dan **Gelombang 3 (6 poin)** telah **100% dijawab oleh Kak Ayu dan selesai diterapkan di sistem**.
 
 ---
 
-## 1. Rekap Keputusan Final — Gelombang 2 (30 November 2026)
+## 1. Rekap Keputusan Final — Gelombang 3 (2 Desember 2026)
+
+| No. | Topik | Jawaban Kak Ayu / Keputusan Final | Status di Sistem |
+|---:|---|---|---|
+| 1 | Sumber penentuan detail paket & tarif per klien (**Konseling & Psikotes**) | *"Jangan, sebab sebetulnya kita yahg 'membedakan' itu berdasarkan chatnya kita"* → **Jangan** tambah pilihan paket/afiliasi di formulir pendaftaran klien; penentuan paket tetap dilakukan Admin saat booking sesuai chat WA. | **Sudah Sesuai** (formulir publik tetap 100% murni sesuai Google Form resmi) |
+| 2 | Kebutuhan fitur **Daily Psikotes** | *"Tampilan aja, sebab mereka biasanya punya catatan sendiri2"* → Cukup sediakan **tampilan ringkas Daily Psikotes** per tanggal di web (daftar gabungan lintas booking: Perusahaan/Klien, Peserta, Posisi, Psikolog, Kehadiran), **tanpa** ekspor Excel & tanpa kolom catatan asisten. | **Selesai Diterapkan** (tab **Daily Psikotes** dengan pemilih tanggal harian di halaman `Layanan Psikotes`) |
+| 3 | Pengelolaan data **PIC Non-Industri Khusus** (MNA) | *"PIC sih ya, sebab itu terhitung MNA semua"* → Cukup dicatat sebagai field **Nama PIC** (tidak perlu masuk master `Daftar Perusahaan`), dilengkapi saran otomatis (*autocomplete*) dari riwayat nama PIC sebelumnya. | **Selesai Diterapkan** (`Nama PIC` di Booking Psikotes + `<datalist>` saran otomatis dari riwayat PIC) |
+| 4 | Pencatatan **Jam Mulai – Selesai** pada Booking Psikotes | *"Cukup tgl aja, sebab waktunya selalu fix"* → **Hapus input Jam Mulai – Selesai** pada Booking Psikotes (buat & edit jadwal); cukup **Tanggal Pelaksanaan** saja, dan Kalender menampilkan Psikotes sebagai jadwal harian (*all-day*). | **Selesai Diterapkan** (hapus jam di form buat, edit detail, list Psikotes, & *all-day* Google Calendar) |
+| 5 | Alur pendaftaran **Psikotes Non-Industri Khusus** (`UCS-MED/DEM/PPSY` & `Konseling Psikotes`) | *"Untuk yang ini mereka ngga perlu isi FRH dari kita, sebab datanya dari MNA. Untuk konseling psikotes, bener, nda perlu isi lagi"* → (a) Untuk **MNA (`UCS-MED/DEM/PPSY`)**, Admin dapat langsung menginput daftar peserta dari data MNA tanpa FRH & tanpa membuat profil kosong di Daftar Klien; (b) Untuk **`Konseling Psikotes (SSCT - EPPS)`**, peserta dapat dipilih langsung dari **klien konseling yang sudah terdaftar** tanpa isi FRH psikotes lagi. | **Selesai Diterapkan** (tombol **+ Tambah Peserta MNA (Tanpa FRH)** & tab **Klien Konseling** di Card 1 Booking Psikotes + auto-pilih paket terkait) |
+| 6 | Pilihan tujuan layanan di **Biography Form (English)** (WNA) | *"Baik ngga apaa"* → Disetujui menambah **1 pertanyaan pilihan layanan** (*Counseling / Psychotest*) di awal *Biography Form (English)* agar formulir WNA otomatis masuk ke layanan yang sesuai. | **Selesai Diterapkan** (field `service_interest` di Biography Form publik & internal + routing otomatis antrean Formulir Masuk Konseling vs Psikotes) |
+
+---
+
+## 2. Rekap Keputusan Final — Gelombang 2 (30 November 2026)
 
 | No. | Topik | Jawaban Kak Ayu / Keputusan Final | Status di Sistem |
 |---:|---|---|---|
 | 1 | Diskon khusus event / mahasiswa UC *(lanjutan #16)* | *"Ini langsung pake harga kerja sama aja si wkwk pun beda, biasanya karena ada jenis layanan lain (misal webinar)"* → Tidak ada diskon manual; seluruh transaksi mengikuti katalog tarif resmi UC PSC (`Umum` / `Kerja Sama`). | **Selesai Diterapkan** (tarif resmi otomatis terkunci katalog) |
 | 2 | Komponen hitung fee asisten di Psikotes *(lanjutan #3)* | *"Diitungnya per kandidat yak, itu udah cukup sepanjang aku tau itu format long atau short"* → 4 peran (`Tester`, `Skorer Manual`, `Skorer Software`, `Editor`) sudah pas, dihitung **per kandidat hadir** dengan pemisahan format **`Long` vs `Short`** (dan `Khusus`). | **Selesai Diterapkan** (tab **Rekap Fee Bulanan** di `/kelola-penugasan` dengan filter bulan + pintasan `Bulan Ini` / `Bulan Lalu` & rincian klik per staff/psikolog) |
 | 3 | Penyederhanaan pembayaran & alasan audit (**Opsi A**) *(lanjutan #10 & #16)* | *"Bolehkah pakai pilihan simpel saja. Benerr diringkas saja supaya nominalnya terkunci sesuai punya kita"* → Status pembayaran disederhanakan menjadi **3 pilihan** (`Belum Bayar`, `Menunggu Bayar`, `Lunas`); kolom detail Finance (`Nominal Final Manual`, `No. Invoice`, `No. VA`, `Catatan Bukti Transfer`) dihapus; wajib ketik `audit_reason` pada edit/batal/hapus booking dihapus (pencatatan *Before → After* otomatis di *Log Aktivitas* tetap aktif). | **Selesai Diterapkan** (Layanan Konseling, Detail Sesi, Modal Booking, Detail Psikotes, & Rekap Bulanan 1 kolom `Total Biaya`) |
-| 4 | Jadwal batch Psikotes perusahaan sebelum kandidat isi form | *"Kalau jadwal, sudah ditentuin di awal ketika tektokan sama PIC perusahaan, tanpa melihat kandidat sudah isi form atau belum (kalo psikotes perusahaan). Dalam case konseling, kita minta isi Form dulu supaya bisa kita carikan psikolognya"* | **Selesai Diterapkan** (`+ Tambah Manual` pada Buat Booking Psikotes + tombol **`+ Tautkan Formulir Susulan`** di Detail Psikotes yang otomatis mengupdate status form menjadi `Sudah Dibooking` & menyinkronkan perusahaan klien) |
+| 4 | Jadwal batch Psikotes perusahaan sebelum kandidat isi form | *"Kalau jadwal, sudah ditentuin di awal ketika tektokan sama PIC perusahaan, tanpa melihat kandidat sudah isi form atau belum (kalo psikotes perusahaan). Dalam case konseling, kita minta isi Form dulu supaya bisa kita carikan psikolognya"* | **Selesai Diterapkan** (`+ Tambah Kandidat (Belum Isi Form)` khusus mode **Psikotes Industri** tanpa membuat data kosong di Daftar Klien + tombol **`+ Tautkan Formulir Susulan`** di Detail Psikotes yang otomatis menyambungkan profil klien, mengupdate status form menjadi `Sudah Dibooking`, & menyinkronkan perusahaan) |
 
 ---
 
-## 2. Rekap Keputusan Final — Gelombang 1 (30 November 2026)
+## 3. Rekap Keputusan Final — Gelombang 1 (30 November 2026)
 
 | No. | Topik | Jawaban / Keputusan Final | Status di Sistem |
 |---:|---|---|---|
@@ -42,7 +55,7 @@ Dokumen ini mencatat seluruh keputusan operasional yang telah dikonfirmasi oleh 
 
 ---
 
-## 3. Backlog Berikutnya (Di Luar Konfirmasi Operasional Kak Ayu)
+## 4. Backlog Berikutnya (Di Luar Konfirmasi Operasional Kak Ayu)
 
 - **Workspace Khusus Role `Staff` & `Psikolog` *(Backlog #3 PRD, acuan batas akses Poin #17)***: Tampilan kerja khusus yang lebih ringkas sesuai peran (*Staff* fokus pada formulir masuk & tugas Psikotes; *Psikolog* fokus pada jadwal sesi konseling pribadi & progres Psikotes miliknya).
 - **Konfigurasi Produksi Google Calendar OAuth & SMTP Email** saat deployment.

@@ -323,17 +323,20 @@ class BookingController extends Controller
             : 0;
 
         // Daftar Formulir Konseling yang belum dibuatkan booking (khusus Admin & Staf)
+        // Termasuk Biography Form (English) yang secara eksplisit memilih layanan Counseling (konfirmasi Kak Ayu Gelombang 3 #6).
         $unbookedCounselingForms = collect();
         if ($isAdminOrStaff) {
             $unbookedCounselingForms = ClientForm::with('client:id,name,pic_name,company_name,phone,email,counseling_type,notes,occupation,gender,birth_place,dob,education,religion,address')
                 ->whereHas('client')
-                ->whereIn('form_type', ['dewasa', 'anak', 'pra_nikah', 'pernikahan'])
+                ->whereIn('form_type', ['dewasa', 'anak', 'pra_nikah', 'pernikahan', 'biography_en'])
                 ->where(fn ($q) => $q->where('booking_status', 'belum_dibooking')->orWhereNull('booking_id'))
                 ->orderByDesc('created_at')
                 ->orderByDesc('id')
                 ->get([
-                    'id', 'ticket_number', 'client_id', 'form_type', 'client_name', 'service_preference', 'created_at',
-                ]);
+                    'id', 'ticket_number', 'client_id', 'form_type', 'client_name', 'service_preference', 'answers', 'created_at',
+                ])
+                ->filter(fn (ClientForm $f) => $f->isEligibleForCounselingQueue())
+                ->values();
         }
         $unbookedCounselingCount = $unbookedCounselingForms->count();
 
@@ -699,12 +702,14 @@ class BookingController extends Controller
             }
 
             $unbookedForms = $unbookedQuery->get([
-                'id', 'ticket_number', 'client_id', 'form_type', 'client_name', 'company_name', 'created_at',
-            ]);
+                'id', 'ticket_number', 'client_id', 'form_type', 'client_name', 'company_name', 'answers', 'created_at',
+            ])
+                ->filter(fn (ClientForm $f) => $f->isEligibleForPsychotestQueue())
+                ->values();
         }
         $unbookedFormsCount = $unbookedForms->count();
 
-        $allowedTabs = ['menunggu_jadwal', 'terbooking', 'sedang_berjalan', 'kilat', 'terkirim', 'semua', 'berjalan', 'selesai'];
+        $allowedTabs = ['menunggu_jadwal', 'terbooking', 'sedang_berjalan', 'daily_psikotes', 'kilat', 'terkirim', 'semua', 'berjalan', 'selesai'];
         if ($isAdminOrStaff) {
             $allowedTabs[] = 'belum_dibooking';
         }

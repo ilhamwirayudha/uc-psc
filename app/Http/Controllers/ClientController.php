@@ -866,6 +866,7 @@ class ClientController extends Controller
             'liked_unskilled_activity' => 'nullable|string',
             'disliked_skilled_activity' => 'nullable|string',
             'self_description_essay' => 'nullable|string',
+            'service_interest' => 'nullable|string|in:Counseling,Psychotest',
         ], [
             'full_name.required' => 'Full name is required.',
             'gender.required' => 'Please select your gender.',
@@ -895,6 +896,13 @@ class ClientController extends Controller
                 $request->email,
                 $request->birth_date
             );
+            $serviceInterest = trim((string) $request->input('service_interest', ''));
+            $resolvedServiceType = match ($serviceInterest) {
+                'Counseling' => 'Konseling (Biography EN)',
+                'Psychotest' => 'Psikotes (Biography EN)',
+                default => 'Biography Form (English)',
+            };
+
             $client->applyFormBiodata([
                 'name' => trim((string) $request->full_name),
                 'jenis' => 'individu',
@@ -906,7 +914,7 @@ class ClientController extends Controller
                 'education' => $request->last_education,
                 'occupation' => $request->filled('occupation') ? trim((string) $request->occupation) : null,
                 'email' => $request->email,
-                'service_type' => 'Biography Form (English)',
+                'service_type' => $resolvedServiceType,
                 'counseling_type' => $counselingType,
                 'source' => 'other',
             ]);
@@ -932,7 +940,8 @@ class ClientController extends Controller
             ]);
 
             if ($request->filled('existing_client_id')) {
-                return redirect()->route('clients.show', ['client' => $client->id, 'tab' => 'psikotes'])
+                $targetTab = $serviceInterest === 'Counseling' ? 'konseling' : 'psikotes';
+                return redirect()->route('clients.show', ['client' => $client->id, 'tab' => $targetTab])
                     ->with('success', 'Layanan baru ' . $client->name . ' berhasil didaftarkan melalui Biography Form (Tiket: ' . $ticketNumber . ').');
             }
 

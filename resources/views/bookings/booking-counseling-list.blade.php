@@ -215,6 +215,7 @@
         'dewasa' => 'Konseling Dewasa',
         'pra_nikah' => 'Konseling Pra-Nikah',
         'pernikahan' => 'Konseling Pernikahan',
+        'biography_en' => 'Biography Form (English)',
     ];
 
     $rawDateFrom = trim((string) request('date_from', ''));

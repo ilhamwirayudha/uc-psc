@@ -12,6 +12,15 @@
 
         <div class="p-6 space-y-4">
             <div>
+                <label class="block text-xs font-medium text-slate-500 mb-1">Requested Service <span class="text-red-500">*</span></label>
+                <select name="service_interest" required class="w-full px-3.5 py-2.5 bg-white border border-[#D9C2F0] rounded-lg text-sm font-medium text-black min-h-[42px] focus:outline-none focus:ring-2 focus:ring-purple-deep">
+                    <option value="">-- Select Service --</option>
+                    <option value="Counseling" {{ old('service_interest') === 'Counseling' ? 'selected' : '' }}>Counseling</option>
+                    <option value="Psychotest" {{ old('service_interest') === 'Psychotest' ? 'selected' : '' }}>Psychotest</option>
+                </select>
+            </div>
+
+            <div>
                 <label class="block text-xs font-medium text-slate-500 mb-1">Full Name <span class="text-red-500">*</span></label>
                 <input type="text" name="full_name" value="{{ old('full_name') }}" required placeholder="Your complete legal name..."
                     class="w-full px-3.5 py-2.5 bg-white border border-[#D9C2F0] rounded-lg text-sm font-medium text-black min-h-[42px] focus:outline-none focus:ring-2 focus:ring-purple-deep">

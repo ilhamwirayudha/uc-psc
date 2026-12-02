@@ -295,13 +295,10 @@ class GoogleCalendarService
     protected function buildEventPayload(Booking $booking): array
     {
         $date = Carbon::parse($booking->tanggal_dijadwalkan)->format('Y-m-d');
-        $startStr = $booking->session_start ? substr($booking->session_start, 0, 5) : '09:00';
-        $endStr = $booking->session_end ? substr($booking->session_end, 0, 5) : Carbon::createFromFormat('H:i', $startStr)->addHour()->format('H:i');
-
         $clientName = $booking->company?->name ?? $booking->client?->name ?? 'Klien UC PSC';
         $prefix = $booking->kategori === 'psikotes' ? 'Psikotes' : 'Konseling';
 
-        return [
+        $payload = [
             'summary' => "[UC PSC] {$prefix} — {$clientName}",
             'location' => $booking->location ?: ($booking->session_type === 'online' ? 'Online' : 'UC PSC'),
             'description' => trim(implode("\n", array_filter([
@@ -310,14 +307,29 @@ class GoogleCalendarService
                 $booking->pic_name ? 'PIC: ' . $booking->pic_name : null,
                 $booking->notes ? 'Catatan: ' . $booking->notes : null,
             ]))),
-            'start' => [
+        ];
+
+        // Sesuai konfirmasi Kak Ayu (Gelombang 3 #4): Psikotes cukup berbasis tanggal (all-day event),
+        // sedangkan Konseling memakai slot Jam Mulai - Selesai.
+        if ($booking->kategori === 'psikotes' || empty($booking->session_start)) {
+            $payload['start'] = ['date' => $date];
+            $payload['end'] = ['date' => Carbon::parse($date)->addDay()->format('Y-m-d')];
+        } else {
+            $startStr = substr($booking->session_start, 0, 5);
+            $endStr = $booking->session_end
+                ? substr($booking->session_end, 0, 5)
+                : Carbon::createFromFormat('H:i', $startStr)->addHour()->format('H:i');
+
+            $payload['start'] = [
                 'dateTime' => "{$date}T{$startStr}:00+07:00",
                 'timeZone' => 'Asia/Jakarta',
-            ],
-            'end' => [
+            ];
+            $payload['end'] = [
                 'dateTime' => "{$date}T{$endStr}:00+07:00",
                 'timeZone' => 'Asia/Jakarta',
-            ],
-        ];
+            ];
+        }
+
+        return $payload;
     }
 }

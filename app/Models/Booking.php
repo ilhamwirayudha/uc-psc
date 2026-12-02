@@ -166,8 +166,23 @@ class Booking extends Model
             return trim((string) $form->client_name);
         }
 
-        if ($this->kategori === 'psikotes' && $this->company?->name) {
-            return $this->company->name;
+        if ($this->kategori === 'psikotes') {
+            if ($this->company?->name) {
+                return $this->company->name;
+            }
+            if ($this->client?->name) {
+                return $this->client->name;
+            }
+            if ($this->isSpecialNonIndustri()) {
+                $pkgLabel = trim((string) ($this->service_package_name ?: 'MNA'));
+                return $this->pic_name ? "MNA — {$this->pic_name}" : "MNA — {$pkgLabel}";
+            }
+            $firstCand = $this->relationLoaded('candidates')
+                ? $this->candidates->first()?->candidate_name
+                : $this->candidates()->value('candidate_name');
+            if ($firstCand) {
+                return $firstCand;
+            }
         }
 
         return $this->client?->name ?? $this->company?->name ?? '-';

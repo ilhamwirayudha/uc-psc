@@ -432,13 +432,6 @@
                                 <input type="date" name="tanggal_dijadwalkan" value="{{ $booking->tanggal_dijadwalkan ? $booking->tanggal_dijadwalkan->format('Y-m-d') : '' }}" required class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] bg-white text-sm font-medium text-black min-h-[42px]">
                             </div>
                             <div>
-                                <label class="text-xs font-medium text-slate-500 mb-1 block">Jam Mulai - Selesai</label>
-                                <div class="grid grid-cols-2 gap-2">
-                                    <input type="time" name="session_start" value="{{ $booking->session_start ? substr($booking->session_start, 0, 5) : '' }}" class="w-full px-2.5 py-2 rounded-lg border border-[#D9C2F0] bg-white text-xs font-medium text-black min-h-[42px]">
-                                    <input type="time" name="session_end" value="{{ $booking->session_end ? substr($booking->session_end, 0, 5) : '' }}" class="w-full px-2.5 py-2 rounded-lg border border-[#D9C2F0] bg-white text-xs font-medium text-black min-h-[42px]">
-                                </div>
-                            </div>
-                            <div>
                                 <label class="text-xs font-medium text-slate-500 mb-1 block">Metode Pelaksanaan</label>
                                 <select name="session_type" class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] bg-white text-sm font-medium text-black min-h-[42px]">
                                     <option value="online" {{ $booking->session_type === 'online' ? 'selected' : '' }}>Online</option>

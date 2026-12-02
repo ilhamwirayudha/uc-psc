@@ -47,7 +47,35 @@ class PsychotestBookingController extends Controller
                     ->orWhereNull('booking_id');
             })
             ->latest()
-            ->get();
+            ->get()
+            ->filter(fn (ClientForm $f) => $f->isEligibleForPsychotestQueue())
+            ->values();
+
+        // Daftar klien konseling terdaftar untuk layanan Konseling Psikotes (SSCT - EPPS) tanpa isi FRH psikotes ulang
+        $counselingClients = Client::query()
+            ->where(function ($q) {
+                $q->whereHas('bookings', fn ($bq) => $bq->where('kategori', 'konseling'))
+                    ->orWhereHas('clientForms', fn ($fq) => $fq->whereIn('form_type', ['anak', 'dewasa', 'pra_nikah', 'pernikahan']));
+            })
+            ->with(['bookings' => fn ($q) => $q->where('kategori', 'konseling')->latest('tanggal_dijadwalkan')->limit(1)])
+            ->orderBy('name')
+            ->get(['id', 'name', 'phone', 'email', 'created_at']);
+
+        // Saran autocomplete Nama PIC dari riwayat booking psikotes & perusahaan
+        $existingPicNames = Booking::where('kategori', 'psikotes')
+            ->whereNotNull('pic_name')
+            ->where('pic_name', '!=', '')
+            ->pluck('pic_name')
+            ->merge(
+                Company::whereNotNull('pic_name')
+                    ->where('pic_name', '!=', '')
+                    ->pluck('pic_name')
+            )
+            ->map(fn ($name) => trim((string) $name))
+            ->filter()
+            ->unique()
+            ->sort()
+            ->values();
 
         $counselors = Counselor::where('status', 'active')->orderBy('name')->get();
         $staffs = User::where('role', 'staff')->orderBy('name')->get();
@@ -76,6 +104,8 @@ class PsychotestBookingController extends Controller
         return view('bookings.psychotest-create', compact(
             'companies',
             'unbookedForms',
+            'counselingClients',
+            'existingPicNames',
             'counselors',
             'staffs',
             'catalog',
@@ -109,6 +139,7 @@ class PsychotestBookingController extends Controller
             'items.*.service_package_key' => 'required|string',
             'items.*.quantity' => 'required|integer|min:1',
             'candidates' => 'required|array|min:1',
+            'candidates.*.client_id' => 'nullable|exists:clients,id',
             'candidates.*.client_form_id' => 'nullable|exists:client_forms,id',
             'candidates.*.candidate_name' => 'required|string|max:255',
             'candidates.*.target_position' => 'nullable|string|max:255',
@@ -184,15 +215,18 @@ class PsychotestBookingController extends Controller
             $company = !empty($validated['company_id']) ? Company::find($validated['company_id']) : null;
             $picName = trim((string) ($validated['pic_name'] ?? $company?->pic_name ?? ''));
 
-            // Untuk Psikotes Industri, booking terikat langsung ke company_id + booking_candidates
-            // (tanpa membuat record Client bayangan perusahaan agar Daftar Klien murni berisi individu).
+            // Untuk Psikotes Industri & MNA (Non-Industri Khusus tanpa FRH), tidak membuat record Client bayangan
+            // agar Daftar Klien tetap murni berisi individu yang sudah terdaftar / mengisi formulir.
+            $allSpecialSelected = collect($validated['items'])->every(fn ($it) => ($it['service_tier'] ?? '') === 'non_industri_khusus');
             if ($validated['mode'] === 'industri' && $company) {
                 $client = null;
             } else {
                 $firstFormId = collect($validated['candidates'])->pluck('client_form_id')->filter()->first();
                 $firstForm = $firstFormId ? ClientForm::find($firstFormId) : null;
-                $client = $firstForm?->client;
-                if (!$client) {
+                $firstDirectClientId = collect($validated['candidates'])->pluck('client_id')->filter()->first();
+                $client = $firstForm?->client ?: ($firstDirectClientId ? Client::find($firstDirectClientId) : null);
+
+                if (!$client && !$allSpecialSelected) {
                     $firstCandidateName = $validated['candidates'][0]['candidate_name'] ?? 'Klien Psikotes';
                     $client = Client::create([
                         'name' => $firstCandidateName,
@@ -297,9 +331,11 @@ class PsychotestBookingController extends Controller
                     $editorIds->push($assignedEditorId);
                 }
 
+                $candDirectClientId = !empty($cand['client_id']) ? (int) $cand['client_id'] : null;
+
                 BookingCandidate::create([
                     'booking_id' => $booking->id,
-                    'client_id' => $form?->client_id ?? $client?->id,
+                    'client_id' => $form?->client_id ?? $candDirectClientId ?? $client?->id,
                     'client_form_id' => $form?->id,
                     'booking_service_item_id' => $serviceItem?->id,
                     'candidate_name' => trim($cand['candidate_name']),

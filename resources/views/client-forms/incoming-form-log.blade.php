@@ -802,31 +802,34 @@
     </section>
 
     {{-- ======================================================================= --}}
-    {{-- WIDE SLIDE-OVER DRAWER BERKAS FORMULIR 1-TO-1 (PILIHAN 1A: max-w-4xl)   --}}
+    {{-- MODAL POP-UP BERKAS FORMULIR 1-TO-1 (SERAGAM HASIL RESPON & DETAIL)     --}}
     {{-- STRICT: TANPA BACKDROP CLOSE & TANPA BORDER PUTIH                       --}}
     {{-- ======================================================================= --}}
     <template x-teleport="body">
-        <div x-show="showDossierModal" x-cloak
-             class="fixed inset-0 z-[100] bg-[#1E0F3A]/45 backdrop-blur-[2px] flex justify-end"
-             role="dialog" aria-modal="true"
-             x-transition:enter="transition ease-out duration-150"
-             x-transition:enter-start="opacity-0"
-             x-transition:enter-end="opacity-100"
-             x-transition:leave="transition ease-in duration-100"
-             x-transition:leave-start="opacity-100"
-             x-transition:leave-end="opacity-0">
-
+        <div x-show="showDossierModal" x-cloak class="fixed inset-0 z-[100] overflow-y-auto" role="dialog" aria-modal="true">
+            {{-- Backdrop (Strict Rule: tidak menutup saat klik luar) --}}
             <div x-show="showDossierModal"
-                 x-transition:enter="transition ease-out duration-200 transform"
-                 x-transition:enter-start="translate-x-full"
-                 x-transition:enter-end="translate-x-0"
-                 x-transition:leave="transition ease-in duration-150 transform"
-                 x-transition:leave-start="translate-x-0"
-                 x-transition:leave-end="translate-x-full"
-                 class="w-full max-w-4xl h-full bg-white flex flex-col shadow-[0_30px_70px_rgba(74,35,128,0.22)] overflow-hidden">
+                 x-transition:enter="ease-out duration-250"
+                 x-transition:enter-start="opacity-0"
+                 x-transition:enter-end="opacity-100"
+                 x-transition:leave="ease-in duration-200"
+                 x-transition:leave-start="opacity-100"
+                 x-transition:leave-end="opacity-0"
+                 class="fixed inset-0 bg-[#160B29]/70 backdrop-blur-md transition-opacity"></div>
 
-                {{-- Drawer Header (Seragam 1 Baris Stabil: Jadwalkan Booking | Profil Klien | Hubungi Klien | Download PDF | Tutup) --}}
-                <div class="relative z-20 px-6 py-4 bg-purple-deep/95 text-white flex items-center justify-between gap-3 shrink-0">
+            {{-- Dialog Wrapper (Pop-up Tengah Layar) --}}
+            <div class="min-h-full flex items-center justify-center p-3 sm:p-5 lg:p-6 text-left">
+                <div x-show="showDossierModal"
+                     x-transition:enter="ease-out duration-300"
+                     x-transition:enter-start="opacity-0 scale-95"
+                     x-transition:enter-end="opacity-100 scale-100"
+                     x-transition:leave="ease-in duration-200"
+                     x-transition:leave-start="opacity-100 scale-100"
+                     x-transition:leave-end="opacity-0 scale-95"
+                     class="relative bg-white rounded-2xl w-full max-w-4xl max-h-[calc(92vh/0.765)] flex flex-col shadow-[0_30px_70px_rgba(74,35,128,0.2)] overflow-hidden">
+
+                    {{-- Modal Header (Seragam 1 Baris Stabil: Jadwalkan Booking | Profil Klien | Hubungi Klien | Download PDF | Tutup) --}}
+                    <div class="relative z-20 px-6 py-4 bg-purple-deep/95 text-white flex items-center justify-between gap-3 shrink-0">
                         <div class="min-w-0 flex-1">
                             <h3 class="text-lg sm:text-xl font-bold text-white tracking-tight truncate" x-text="getFormTitle(selectedForm)"></h3>
                             <p class="text-xs text-purple-100/90 font-medium mt-0.5 truncate"
@@ -911,9 +914,10 @@
                         </div>
                     </div>
 
-                {{-- Drawer Body (1-to-1 Identik Detail Klien untuk Seluruh 7 Jenis Formulir) --}}
-                <div class="p-6 sm:p-8 overflow-y-auto custom-scrollbar space-y-6 text-black bg-white flex-1">
-                    @include('client-forms.partials.dossier-modal-body')
+                    {{-- Modal Body (1-to-1 Identik Detail Klien untuk Seluruh 7 Jenis Formulir) --}}
+                    <div class="p-6 sm:p-8 overflow-y-auto custom-scrollbar space-y-6 text-black bg-white flex-1">
+                        @include('client-forms.partials.dossier-modal-body')
+                    </div>
                 </div>
             </div>
         </div>

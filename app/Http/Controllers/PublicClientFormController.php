@@ -1143,6 +1143,7 @@ class PublicClientFormController extends Controller
     {
         $validated = $request->validate([
             'consent_agree' => 'required',
+            'service_interest' => 'nullable|string|in:Counseling,Psychotest',
             'full_name' => 'required|string|max:255',
             'gender' => 'required|string|in:Male,Female',
             'birth_place' => 'required_without:birth_place_date|nullable|string|max:150',
@@ -1226,6 +1227,13 @@ class PublicClientFormController extends Controller
                     $request->email,
                     $request->birth_date
                 );
+                $serviceInterest = trim((string) ($request->input('service_interest', '')));
+                $resolvedServiceType = match ($serviceInterest) {
+                    'Counseling' => 'Konseling (Biography EN)',
+                    'Psychotest' => 'Psikotes (Biography EN)',
+                    default => 'Biography Form (English)',
+                };
+
                 $client->applyFormBiodata([
                     'name' => trim((string) $request->full_name),
                     'jenis' => 'individu',
@@ -1237,7 +1245,7 @@ class PublicClientFormController extends Controller
                     'education' => $request->last_education,
                     'occupation' => $request->filled('occupation') ? trim((string) $request->occupation) : null,
                     'email' => $request->email,
-                    'service_type' => 'Biography Form (English)',
+                    'service_type' => $resolvedServiceType,
                     'counseling_type' => $counselingType,
                     'source' => 'other',
                 ]);

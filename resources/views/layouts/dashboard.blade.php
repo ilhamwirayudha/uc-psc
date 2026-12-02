@@ -13,7 +13,7 @@
     <style>[x-cloak] { display: none !important; }</style>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
-<body class="bg-[#F3EBF9] min-h-screen relative overflow-x-clip selection:bg-purple-light selection:text-white" 
+<body class="bg-[#F3EBF9] min-h-screen relative overflow-x-clip lg:h-[calc(100vh/0.765)] lg:overflow-hidden selection:bg-purple-light selection:text-white" 
     x-data="{ 
         sidebarOpen: false, 
         sidebarCollapsed: localStorage.getItem('sidebar_collapsed') === 'true',
@@ -53,7 +53,7 @@
     {{-- ===== HIGH-PERFORMANCE STATIC AURORA MESH BACKGROUND (0% GPU BLUR OVERHEAD) ===== --}}
     <div class="fixed inset-0 pointer-events-none z-0 aurora-canvas" aria-hidden="true"></div>
 
-    <div class="flex min-h-screen relative overflow-x-clip z-10 @hasSection('lock_viewport') lg:h-[calc(100vh/0.765)] lg:overflow-hidden @endif">
+    <div class="flex min-h-screen relative overflow-x-clip z-10 lg:h-[calc(100vh/0.765)] lg:overflow-hidden">
         {{-- Mobile Overlay Backdrop --}}
         <div 
             x-show="sidebarOpen" 
@@ -77,7 +77,7 @@
                  sidebarCollapsed ? 'lg:ml-[92px]' : 'lg:ml-[268px]',
                  sidebarTransitionReady ? 'transition-[margin] duration-150 ease-out' : ''
              ]"
-             class="flex-1 flex flex-col min-w-0 @hasSection('lock_viewport') lg:h-full lg:min-h-0 @endif">
+             class="flex-1 flex flex-col min-w-0 lg:h-full lg:min-h-0 @hasSection('lock_viewport') @else lg:overflow-y-auto custom-scrollbar-floating @endif">
             {{-- Static Page Header (Tetap di Atas Halaman, Tidak Ikut Scroll) --}}
             <header class="relative z-30 flex items-center justify-between gap-4 px-6 lg:px-7 max-lg:h-16 max-lg:glass-topbar lg:pt-5 lg:pb-4">
                 <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">

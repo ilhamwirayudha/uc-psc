@@ -80,6 +80,46 @@ class ClientForm extends Model
         return self::FOLLOWUP_STATUSES[$status] ?? ucfirst(str_replace('_', ' ', $status));
     }
 
+    /**
+     * Kategori layanan yang dipilih pada Biography Form (English) via field `answers.service_interest`.
+     * Mengembalikan 'konseling', 'psikotes', atau null (untuk data lama sebelum pilihan ini ditambahkan).
+     */
+    public function getBiographyServiceCategoryAttribute(): ?string
+    {
+        if ($this->form_type !== 'biography_en') {
+            return null;
+        }
+        $answers = is_array($this->answers) ? $this->answers : [];
+        $raw = strtolower(trim((string) ($answers['service_interest'] ?? '')));
+        if ($raw === 'counseling' || $raw === 'konseling') {
+            return 'konseling';
+        }
+        if ($raw === 'psychotest' || $raw === 'psikotes') {
+            return 'psikotes';
+        }
+
+        return null;
+    }
+
+    public function isEligibleForCounselingQueue(): bool
+    {
+        if (in_array($this->form_type, ['anak', 'dewasa', 'pra_nikah', 'pernikahan'], true)) {
+            return true;
+        }
+
+        return $this->form_type === 'biography_en' && $this->biography_service_category === 'konseling';
+    }
+
+    public function isEligibleForPsychotestQueue(): bool
+    {
+        if (in_array($this->form_type, ['industri', 'non_industri'], true)) {
+            return true;
+        }
+
+        // Untuk Biography Form (English): masuk antrean Psikotes kecuali klien secara eksplisit memilih Counseling.
+        return $this->form_type === 'biography_en' && $this->biography_service_category !== 'konseling';
+    }
+
     public function markFollowupStatus(string $status, ?int $userId = null, array $extraAttributes = []): void
     {
         if (!array_key_exists($status, self::FOLLOWUP_STATUSES)) {

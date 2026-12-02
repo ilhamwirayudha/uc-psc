@@ -90,7 +90,7 @@ class OperationalCalendarController extends Controller
         // --- Agregasi 2: Pelaksanaan Tes Psikotes (Multi-Role Team) ---
         foreach ($psikotesBookings as $booking) {
             $dateStr = $booking->tanggal_dijadwalkan->format('Y-m-d');
-            $clientName = $booking->company?->name ?? $booking->client?->name ?? 'Klien';
+            $clientName = $booking->display_client_name;
 
             $testerNames = $booking->assignees->where('role_type', 'tester')->map(fn ($a) => $a->user?->name)->filter()->implode(', ');
             $psychNames = $booking->formatPsychologistQuotaSummary();
