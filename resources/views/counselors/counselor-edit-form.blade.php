@@ -4,9 +4,9 @@
 @section('page-title', 'Edit Data Psikolog')
 @section('breadcrumbs')
     <x-ui.breadcrumbs :items="[
-        ['label' => 'Klien & Psikolog'],
         ['label' => 'Psikolog', 'url' => route('counselors.index')],
-        ['label' => $counselor->name],
+        ['label' => $counselor->name, 'url' => route('counselors.show', $counselor)],
+        ['label' => 'Edit Data Psikolog'],
     ]" />
 @endsection
 @section('page-subtitle', 'Perbarui data identitas, kualifikasi, atau status psikolog')

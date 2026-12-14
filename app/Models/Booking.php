@@ -447,7 +447,7 @@ class Booking extends Model
     }
 
     /**
-     * Deteksi apakah payload update menurunkan tarif/nominal atau mengubah skema menjadi Gratis (-).
+     * Deteksi apakah payload update menurunkan tarif/nominal.
      *
      * @param  array<string, mixed>  $validated
      */
@@ -487,10 +487,6 @@ class Booking extends Model
             }
         }
 
-        if (isset($validated['billing_scheme']) && $validated['billing_scheme'] === '-' && $this->billing_scheme !== '-') {
-            return true;
-        }
-
         return false;
     }
 
@@ -526,13 +522,14 @@ class Booking extends Model
         return false;
     }
 
+    /**
+     * Konfirmasi Kak Ayu Gelombang 7 #2 (9 Des 2026):
+     * Seluruh metode pengiriman (Softcopy, Hardcopy, maupun Keduanya) pada semua skema (v, I, R, -)
+     * diperbolehkan dikirim sebelum Lunas karena Hardcopy justru dikirim bersamaan dengan Invoice.
+     */
     public function allowsDeliveryBeforePayment(): bool
     {
-        if (in_array($this->billing_scheme, ['I', 'R', '-'], true)) {
-            return true;
-        }
-
-        return $this->delivery_mode === 'softcopy';
+        return true;
     }
 
     public function isSpecialNonIndustri(): bool
@@ -540,12 +537,90 @@ class Booking extends Model
         return $this->service_tier === 'non_industri_khusus';
     }
 
+    /**
+     * Matriks peran baku aktif per paket & metode pelaksanaan (Konfirmasi Kak Ayu Gelombang 4 & 5).
+     *
+     * @return array{psikolog: bool, tester: bool, skorer_manual: bool, skorer_software: bool, editor: bool}
+     */
+    public function activeRoleMatrix(): array
+    {
+        $profiles = [];
+
+        $candidates = $this->relationLoaded('candidates') ? $this->candidates : collect();
+        foreach ($candidates as $cand) {
+            if ($cand->relationLoaded('booking') === false) {
+                $cand->setRelation('booking', $this);
+            }
+            $profiles[] = $cand->workflowProfile();
+        }
+
+        if (empty($profiles)) {
+            $items = $this->relationLoaded('serviceItems') ? $this->serviceItems : $this->serviceItems()->get();
+            foreach ($items as $item) {
+                $profiles[] = self::resolveWorkflowProfileFromMeta(
+                    (string) ($item->service_tier ?? ''),
+                    (string) ($item->service_package_key ?? ''),
+                    (string) ($item->service_package_name ?? ''),
+                    (string) ($this->session_type ?? 'online')
+                );
+            }
+        }
+
+        if (empty($profiles)) {
+            $profiles[] = self::resolveWorkflowProfileFromMeta(
+                (string) ($this->service_tier ?? ''),
+                (string) ($this->service_package_key ?? ''),
+                (string) ($this->service_package_name ?? ''),
+                (string) ($this->session_type ?? 'online')
+            );
+        }
+
+        $hasFull = in_array('full', $profiles, true);
+        $hasEditorNeed = $hasFull || in_array('skorer_editor', $profiles, true);
+        $allSkorerOnly = !empty($profiles) && count(array_unique($profiles)) === 1 && $profiles[0] === 'skorer_only';
+        $isOffline = strtolower((string) ($this->session_type ?? 'online')) === 'tatap_muka';
+
+        return [
+            'psikolog' => $hasFull,
+            'tester' => $hasFull,
+            'skorer_manual' => true,
+            'skorer_software' => $isOffline && !$allSkorerOnly,
+            'editor' => $hasEditorNeed,
+        ];
+    }
+
+    public static function resolveWorkflowProfileFromMeta(string $tier, string $pkgKey, string $pkgName, string $sessionType = 'online'): string
+    {
+        $tierNorm = strtolower(trim($tier));
+        $keyNorm = strtolower(trim($pkgKey));
+        $nameNorm = strtolower(trim($pkgName));
+        $sessionNorm = strtolower(trim($sessionType));
+
+        if ($keyNorm === 'konseling_ssct_epps' || str_contains($nameNorm, 'konseling psikotes') || str_contains($nameNorm, 'ssct')) {
+            return 'skorer_only';
+        }
+
+        if ($tierNorm === 'non_industri_khusus') {
+            return 'skorer_editor';
+        }
+
+        if (
+            $tierNorm === 'non_industri_bakat_minat'
+            && $sessionNorm === 'online'
+            && (str_starts_with($keyNorm, 'short_') || str_contains($nameNorm, 'short'))
+        ) {
+            return 'skorer_editor';
+        }
+
+        return 'full';
+    }
+
     public function getBillingSchemeLabelAttribute(): string
     {
         return match ($this->billing_scheme) {
             'I' => 'Rekap Internal UCS (I)',
             'R' => 'Rekap Perusahaan (R)',
-            '-' => 'Gratis / Deal Khusus (-)',
+            '-' => 'Tanpa Invoice Finance (-)',
             default => 'Reguler / Invoice (v)',
         };
     }
@@ -618,9 +693,13 @@ class Booking extends Model
             return;
         }
 
-        $candidates = $this->candidates()->get();
+        $candidates = $this->candidates()->with('serviceItem')->get();
         if ($candidates->isEmpty()) {
             return;
+        }
+
+        foreach ($candidates as $cand) {
+            $cand->setRelation('booking', $this);
         }
 
         $allDelivered = $candidates->every(fn (BookingCandidate $c) => $c->isCompletedForDelivery());

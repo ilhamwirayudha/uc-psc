@@ -3,6 +3,7 @@
     'active' => false,
     'label',
     'sub' => false,
+    'badge' => null,
 ])
 
 <a
@@ -27,13 +28,24 @@
     @endif
 
     @if(isset($icon))
-        <span class="flex-shrink-0 flex items-center justify-center transition-colors {{ $active ? 'text-orange' : 'text-white/85 group-hover:text-white' }}">
+        <span class="relative flex-shrink-0 flex items-center justify-center transition-colors {{ $active ? 'text-orange' : 'text-white/85 group-hover:text-white' }}">
             {{ $icon }}
+            @if(!is_null($badge) && $badge !== '')
+                <span class="hidden absolute -top-1 -right-1 w-2 h-2 rounded-full bg-orange"
+                      :class="sidebarCollapsed ? 'lg:block' : ''"></span>
+            @endif
         </span>
     @endif
 
-    <span class="truncate transition-transform duration-150 {{ $sub ? 'group-hover:translate-x-0.5' : '' }}"
+    <span class="truncate flex-1 transition-transform duration-150 {{ $sub ? 'group-hover:translate-x-0.5' : '' }}"
           @if(!$sub) :class="sidebarCollapsed ? 'lg:hidden' : 'group-hover:translate-x-0.5'" @endif>
         {{ $label }}
     </span>
+
+    @if(!is_null($badge) && $badge !== '')
+        <span class="ml-auto px-1.5 py-0.5 rounded-full bg-orange text-white text-[10px] font-semibold leading-none shrink-0"
+              @if(!$sub) :class="sidebarCollapsed ? 'lg:hidden' : ''" @endif>
+            {{ $badge }}
+        </span>
+    @endif
 </a>

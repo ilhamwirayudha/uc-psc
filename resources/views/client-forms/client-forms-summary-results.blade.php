@@ -745,6 +745,8 @@
                         <div class="flex items-center gap-1.5 shrink-0">
                             <template x-if="getBookingUrl(selectedForm)">
                                 <a :href="getBookingUrl(selectedForm)"
+                                   target="_blank"
+                                   rel="noopener noreferrer"
                                    class="h-[34px] inline-flex items-center gap-1.5 px-2.5 rounded-lg bg-white/15 hover:bg-white/25 border border-white/25 text-white text-xs font-semibold transition cursor-pointer shadow-xs backdrop-blur-xs select-none whitespace-nowrap"
                                    title="Buka Halaman Detail Booking">
                                     <svg class="w-3.5 h-3.5 text-white shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
@@ -754,6 +756,8 @@
 
                             <template x-if="selectedForm && selectedForm.client_id">
                                 <a :href="`/daftar-klien/${selectedForm.client_id}`"
+                                   target="_blank"
+                                   rel="noopener noreferrer"
                                    class="h-[34px] inline-flex items-center gap-1.5 px-2.5 rounded-lg bg-white/15 hover:bg-white/25 border border-white/25 text-white text-xs font-semibold transition cursor-pointer shadow-xs backdrop-blur-xs select-none whitespace-nowrap"
                                    title="Buka Halaman Detail Klien">
                                     <svg class="w-3.5 h-3.5 text-white shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>

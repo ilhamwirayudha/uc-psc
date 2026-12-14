@@ -15,6 +15,9 @@
 - **Tanpa Outline / Border Putih pada Card Modal Peringatan & Pop-up (Strict Rule)**:
   - Seluruh modal peringatan, konfirmasi (*unsaved changes*, hapus data, keluar akun), maupun dialog pop-up **DILARANG KERAS** memiliki outline/border putih yang mengelilingi card (`border-white`, `border-white/80`, `border-white/90`, `inset_0_1px_2px_rgba(255,255,255,...)`, maupun garis specular putih di tepi atas).
   - Gunakan efek elevasi bayangan saja (seperti `shadow-[0_30px_70px_rgba(74,35,128,0.2)]`) tanpa garis border putih pada kontainer luar modal, berlaku untuk seluruh komponen saat ini maupun pembuatan fitur kedepannya (*current and future creation*).
+- **Standar Target Tab Navigasi Modal vs Halaman Utama (Strict Rule)**:
+  - Seluruh tombol/tautan navigasi (`<a>`) di **dalam modal** (`Jadwalkan Booking`, `Lihat Booking`, `Profil Klien`, `Edit Profil Klien`, `Hubungi Klien`, `Buka Detail Lengkap`, `Buka Profil Lengkap`, `Buka Form Psikotes Batch`, dll.) **WAJIB** dibuka di **tab baru** (`target="_blank" rel="noopener noreferrer"`) agar konteks halaman dan modal asal tetap terjaga (berlaku untuk *current and future creation*). Tombol aksi non-navigasi (`Download PDF`, `Simpan`, `Batal`, `Hapus`, `Tutup`) tetap berjalan di halaman/modal yang sama.
+  - Seluruh tautan navigasi internal portal di **luar modal (halaman utama)** dibuka di **tab yang sama**, kecuali pengecualian wajar: tautan eksternal (`wa.me` / WhatsApp), tautan intip data di tengah form input (`Lihat Formulir` & `Buka Profil Klien` pada form `Booking Psikotes`), serta preview PDF / link formulir publik.
 - Rujukan aturan lengkap tersedia pada [modal-behavior.md](file:///.agents/rules/modal-behavior.md).
 
 ### 2. Card Styling & Presentasi Data Isian (Strict Rule)
@@ -139,10 +142,12 @@
   - Hindari penjelasan teknis panjang atau jargon developer; sebutkan konteks singkat secukupnya lalu langsung tanyakan pilihan/keputusan konkretnya dalam 1–2 kalimat per poin.
   - Format langsung siap *copy-paste* ke WhatsApp dengan penomoran bernada ramah (`Halo Kak Ayu... 🙏`, judul poin singkat cetak tebal, lalu langsung inti pertanyaan).
 
-### 13. Prinsip Viewport-Locked Layout / Larangan Page-Level Scroll (Strict Rule)
-- **Halaman Utama Tidak Boleh Scroll ke Bawah (Desktop):** Seluruh halaman utama di dalam dashboard (berlaku untuk seluruh halaman saat ini maupun pembuatan halaman baru kedepannya — *current and future creation*) **WAJIB** dikunci setinggi viewport sesuai batas tinggi sidebar menggunakan `@section('lock_viewport', '1')`.
+### 13. Prinsip Viewport-Locked Layout / Larangan Page-Level Scroll (Dengan Pengecualian Halaman Layanan Detail/Form)
+- **Halaman Daftar & Dashboard Utama Tidak Scroll ke Bawah (Desktop):** Seluruh halaman utama daftar/direktori/dashboard di dalam dashboard **WAJIB** dikunci setinggi viewport sesuai batas tinggi sidebar menggunakan `@section('lock_viewport', '1')`.
 - **Internal Scroll di Dalam Kontainer Data:** Jika konten tabel, daftar, atau panel melebihi tinggi area yang tersedia, scroll **wajib** terjadi di dalam kontainer card/tabelnya (`flex flex-col lg:flex-1 lg:min-h-0` dengan body `overflow-auto custom-scrollbar flex-1 min-h-0` dan footer/paginasi `shrink-0`), bukan menggeser seluruh halaman keluar dari batas bawah sidebar.
-- **Pengecualian Tunggal — Modal / Pop-up:** Halaman/tampilan yang diperbolehkan untuk di-scroll secara bebas hanyalah **modal / pop-up** (misal modal detail berkas formulir, modal edit data, modal tambah booking), karena isi data di dalam modal bersifat variatif dan panjang.
+- **Pengecualian yang Diperbolehkan Scroll Penuh:**
+  1. **Modal / Pop-up** (misal modal detail berkas formulir, modal edit data, modal tambah booking).
+  2. **Halaman Form & Detail Layanan** (seperti `Booking Psikotes`, `Detail Layanan Psikotes`, `Detail Booking Konseling`, `Kalender`), karena memuat alur stepper dan banyak kartu pengelolaan vertikal agar tidak terpotong di layar desktop.
 - Rujukan aturan lengkap tersedia pada [viewport-lock-layout.md](file:///.agents/rules/viewport-lock-layout.md).
 
 ### 14. Standar KPI Cards Global — Non-Clickable & Hover Tooltip Penjelasan (Dengan Pengecualian Halaman Layanan)

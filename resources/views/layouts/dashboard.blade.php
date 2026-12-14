@@ -788,10 +788,10 @@
         :teleport="false"
     />
 
-    {{-- ===== MODAL BUAT BOOKING (GLOBAL, KECUALI KONSEP A DRAWER DI LAYANAN KONSELING) ===== --}}
-    @unless(request()->routeIs('bookings.counseling'))
+    {{-- ===== MODAL BUAT BOOKING (KHUSUS ADMIN, KECUALI KONSEP A DRAWER DI LAYANAN KONSELING) ===== --}}
+    @if(auth()->user()->isAdmin() && !request()->routeIs('bookings.counseling'))
         <x-booking-modal />
-    @endunless
+    @endif
 
     {{-- ===== MODAL UPLOAD HASIL PSIKOTES (GLOBAL) ===== --}}
     

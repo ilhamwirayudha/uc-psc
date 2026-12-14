@@ -415,6 +415,8 @@
                     <template x-if="selectedEvent?.url">
                         <a 
                             :href="selectedEvent?.url" 
+                            target="_blank"
+                            rel="noopener noreferrer"
                             class="px-5 py-2.5 rounded-lg bg-purple-deep hover:bg-purple-deep/90 text-white text-xs font-semibold transition shadow-xs flex items-center gap-1.5"
                         >
                             <span>Buka Detail Lengkap</span>
@@ -485,7 +487,7 @@
             <div class="px-6 py-4 bg-purple-deep/95 text-white flex items-center justify-between gap-4 shrink-0">
                 <div class="min-w-0">
                     <h3 class="text-base sm:text-lg font-bold text-white truncate">Kelola Hari Libur &amp; Cuti Bersama UC</h3>
-                    <p class="text-xs text-purple-100 font-medium mt-0.5">Tanggal libur &amp; cuti bersama otomatis memundurkan deadline hari kerja Psikotes (5 hari kerja / KILAT 1 hari kerja).</p>
+                    <p class="text-xs text-purple-100 font-medium mt-0.5">Tanggal libur &amp; cuti bersama otomatis memundurkan deadline hari kerja Psikotes (5 hari kerja / Kilat 1 hari kerja).</p>
                 </div>
                 <button type="button"
                         @click="requestCloseHolidayModal()"

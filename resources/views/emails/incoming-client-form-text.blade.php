@@ -15,15 +15,17 @@ Ada formulir pendaftaran baru yang masuk ke sistem UC PSC:
 @if(!empty($clientForm->company_name))
 - Perusahaan         : {{ $clientForm->company_name }}
 @endif
-- Preferensi Layanan : {{ ucfirst((string) ($clientForm->service_preference ?: 'Offline')) }}
+@if(!empty($clientForm->service_preference))
+- Preferensi Layanan : {{ ucfirst((string) $clientForm->service_preference) }}
+@endif
 - Waktu Masuk        : {{ $submittedAtFormatted }}
 
 Tautan Cepat:
-- Buka di Portal UC PSC : {{ $portalDetailUrl }}
+- Buka Formulir di Portal UC PSC : {{ $incomingLogUrl }}
 @if(!empty($clientWhatsappUrl))
-- Hubungi via WhatsApp  : {{ $clientWhatsappUrl }}
+- Hubungi via WhatsApp           : {{ $clientWhatsappUrl }}
 @endif
-- Log Formulir Masuk    : {{ $incomingLogUrl }}
+- Profil Klien / Detail Layanan  : {{ $portalDetailUrl }}
 
 --
 Email notifikasi otomatis dari UC PSC Management System.

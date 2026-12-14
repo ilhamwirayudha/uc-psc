@@ -1476,7 +1476,7 @@ class ClientController extends Controller
      */
     public function storeNote(Request $request, Client $client)
     {
-        $this->authorize('view', $client);
+        $this->authorize('update', $client);
 
         $request->validate([
             'note' => 'required|string',
@@ -1510,7 +1510,7 @@ class ClientController extends Controller
      */
     public function updateNote(Request $request, Client $client, string $noteId)
     {
-        $this->authorize('view', $client);
+        $this->authorize('update', $client);
 
         $request->validate([
             'note' => 'nullable|string',
@@ -1558,7 +1558,7 @@ class ClientController extends Controller
      */
     public function destroyNote(Client $client, string $noteId)
     {
-        $this->authorize('view', $client);
+        $this->authorize('update', $client);
 
         $notes = array_values(array_filter(
             $client->notes_list,

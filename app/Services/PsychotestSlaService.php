@@ -69,7 +69,7 @@ class PsychotestSlaService
             return;
         }
 
-        $candidates = $booking->candidates()->orderBy('id')->get();
+        $candidates = $booking->candidates()->with('serviceItem')->orderBy('id')->get();
         $scheduledDate = $booking->tanggal_dijadwalkan ? Carbon::parse($booking->tanggal_dijadwalkan) : null;
 
         if ($booking->status === 'batal') {
@@ -81,15 +81,16 @@ class PsychotestSlaService
             }
         } else {
             foreach ($candidates as $candidate) {
+                $candidate->setRelation('booking', $booking);
                 $needsClearPsychDeadline = $candidate->isAbsent()
                     || !$scheduledDate
                     || empty($candidate->assigned_psikolog_id)
-                    || $candidate->isSpecialPackage();
+                    || !$candidate->requiresPsychologist();
 
                 if ($needsClearPsychDeadline) {
                     $candidate->update([
                         'psychologist_deadline_date' => null,
-                        'client_deadline_date' => $scheduledDate && !$candidate->isAbsent()
+                        'client_deadline_date' => $scheduledDate && !$candidate->isAbsent() && $candidate->workflowProfile() !== 'skorer_only'
                             ? $this->calculateClientDeadline($scheduledDate, $candidate->is_kilat)->toDateString()
                             : null,
                     ]);

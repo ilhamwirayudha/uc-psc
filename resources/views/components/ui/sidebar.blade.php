@@ -46,26 +46,34 @@
         <div class="w-full h-px bg-white/15 flex-shrink-0"></div>
 
         {{-- Navigation --}}
+        @php
+            $isCounselingActive = request()->routeIs('bookings.counseling', 'bookings.create', 'bookings.show', 'bookings.edit', 'bookings.reschedule*');
+            $isPsychotestActive = request()->routeIs('bookings.psychotest', 'psychotest-bookings.*') && !request()->routeIs('psychotest-bookings.monthly-recap*');
+            $isClientsGroupActive = request()->routeIs('clients.*', 'companies.*', 'client-forms.*', 'incoming-forms.*', 'counselors.*');
+            $isAdminGroupActive = request()->routeIs('assignments.*', 'psychotest-bookings.monthly-recap*', 'staff-management.*', 'activity-logs.*');
+            $incomingUnbookedCount = (auth()->check() && !auth()->user()->isPsikolog())
+                ? \App\Models\ClientForm::whereNull('booking_id')->where('booking_status', 'belum_dibooking')->count()
+                : 0;
+        @endphp
         <nav class="px-3 py-3.5 overflow-y-auto custom-scrollbar flex-1"
              :class="sidebarCollapsed ? 'lg:px-2.5' : ''">
-            {{-- Dashboard (Pinned Standalone Top Item) --}}
-            <x-ui.sidebar-link
-                :href="route('dashboard')"
-                :active="request()->routeIs('dashboard')"
-                label="Dashboard"
-            >
-                <x-slot:icon>
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <rect x="3" y="3" width="7" height="7" rx="1"/>
-                        <rect x="14" y="3" width="7" height="7" rx="1"/>
-                        <rect x="3" y="14" width="7" height="7" rx="1"/>
-                        <rect x="14" y="14" width="7" height="7" rx="1"/>
-                    </svg>
-                </x-slot:icon>
-            </x-ui.sidebar-link>
+            {{-- Akses Utama (Selalu Terbuka 1-Klik) --}}
+            <div class="space-y-1">
+                <x-ui.sidebar-link
+                    :href="route('dashboard')"
+                    :active="request()->routeIs('dashboard')"
+                    label="Dashboard"
+                >
+                    <x-slot:icon>
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="3" y="3" width="7" height="7" rx="1"/>
+                            <rect x="14" y="3" width="7" height="7" rx="1"/>
+                            <rect x="3" y="14" width="7" height="7" rx="1"/>
+                            <rect x="14" y="14" width="7" height="7" rx="1"/>
+                        </svg>
+                    </x-slot:icon>
+                </x-ui.sidebar-link>
 
-            {{-- Layanan & Jadwal --}}
-            <x-ui.sidebar-group label="Layanan & Jadwal">
                 <x-ui.sidebar-link
                     :href="route('calendar.index')"
                     :active="request()->routeIs('calendar.*')"
@@ -89,7 +97,7 @@
 
                 <x-ui.sidebar-link
                     :href="route('bookings.counseling')"
-                    :active="request()->routeIs('bookings.counseling')"
+                    :active="$isCounselingActive"
                     label="Layanan Konseling"
                 >
                     <x-slot:icon>
@@ -104,7 +112,7 @@
 
                 <x-ui.sidebar-link
                     :href="route('bookings.psychotest')"
-                    :active="request()->routeIs('bookings.psychotest')"
+                    :active="$isPsychotestActive"
                     label="Layanan Psikotes"
                 >
                     <x-slot:icon>
@@ -115,10 +123,10 @@
                         </svg>
                     </x-slot:icon>
                 </x-ui.sidebar-link>
-            </x-ui.sidebar-group>
+            </div>
 
-            {{-- Klien & Psikolog --}}
-            <x-ui.sidebar-group label="Klien & Psikolog">
+            {{-- Klien & Psikolog (Collapsible ala GitLab) --}}
+            <x-ui.sidebar-group label="Klien & Psikolog" :collapsible="true" group-key="clients" :has-active="$isClientsGroupActive">
                 <x-ui.sidebar-link
                     :href="route('clients.index')"
                     :active="request()->routeIs('clients.*')"
@@ -158,6 +166,7 @@
                 </x-ui.sidebar-link>
                 @endif
 
+                @if(!auth()->user()->isPsikolog())
                 <x-ui.sidebar-link
                     :href="route('client-forms.index')"
                     :active="request()->routeIs('client-forms.*')"
@@ -174,11 +183,11 @@
                     </x-slot:icon>
                 </x-ui.sidebar-link>
 
-                @if(!auth()->user()->isPsikolog())
                 <x-ui.sidebar-link
                     :href="route('incoming-forms.index')"
                     :active="request()->routeIs('incoming-forms.*')"
                     label="Log Formulir Masuk"
+                    :badge="$incomingUnbookedCount > 0 ? ($incomingUnbookedCount > 99 ? '99+' : $incomingUnbookedCount) : null"
                 >
                     <x-slot:icon>
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -187,7 +196,6 @@
                         </svg>
                     </x-slot:icon>
                 </x-ui.sidebar-link>
-                @endif
 
                 <x-ui.sidebar-link
                     :href="route('counselors.index')"
@@ -201,11 +209,12 @@
                         </svg>
                     </x-slot:icon>
                 </x-ui.sidebar-link>
+                @endif
             </x-ui.sidebar-group>
 
-            {{-- Administrasi (Admin Only) --}}
+            {{-- Administrasi (Admin Only — Collapsible ala GitLab) --}}
             @if(auth()->user()->isAdmin())
-            <x-ui.sidebar-group label="Administrasi">
+            <x-ui.sidebar-group label="Administrasi" :collapsible="true" group-key="admin" :has-active="$isAdminGroupActive">
                 <x-ui.sidebar-link
                     :href="route('assignments.index')"
                     :active="request()->routeIs('assignments.*')"

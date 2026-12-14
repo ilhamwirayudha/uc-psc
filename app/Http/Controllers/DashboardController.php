@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Booking;
 use App\Models\BookingAssignee;
 use App\Models\BookingCandidate;
+use App\Models\BookingServiceItem;
 use App\Models\Client;
 use App\Models\ClientForm;
 use App\Models\Company;
@@ -43,6 +44,7 @@ class DashboardController extends Controller
                 'id', 'client_id', 'company_id', 'counselor_id', 'client_form_id',
                 'staff_penguji_id', 'staff_koreksi_id', 'staff_pelapor_id',
                 'kategori', 'status', 'billing_scheme', 'delivery_mode',
+                'service_tier', 'service_package_key', 'service_package_name', 'session_type',
                 'price', 'final_price', 'overtime_price', 'overtime_units',
                 'overtime_final_price', 'is_overtime', 'payment_workflow_status',
                 'overtime_payment_status', 'gcal_sync_status', 'tanggal_dijadwalkan',
@@ -90,12 +92,13 @@ class DashboardController extends Controller
 
         $allPsikotesCandidates = collect();
         $allPsikotesAssignees = collect();
+        $allPsikotesServiceItems = collect();
         if (!empty($activePsikotesBookingIds)) {
             $candQuery = BookingCandidate::query()
                 ->whereIn('booking_id', $activePsikotesBookingIds)
                 ->where('attendance_status', '!=', 'absen')
                 ->select([
-                    'id', 'booking_id', 'candidate_name', 'assigned_psikolog_id',
+                    'id', 'booking_id', 'booking_service_item_id', 'candidate_name', 'assigned_psikolog_id',
                     'assigned_editor_id', 'is_kilat', 'attendance_status',
                     'client_deadline_date', 'psychologist_deadline_date',
                     'step_psikotes_at', 'step_skoring_at', 'step_draft_hpp_at',
@@ -111,6 +114,10 @@ class DashboardController extends Controller
             $allPsikotesAssignees = BookingAssignee::query()
                 ->whereIn('booking_id', $activePsikotesBookingIds)
                 ->get(['id', 'booking_id', 'role_type', 'user_id', 'counselor_id']);
+
+            $allPsikotesServiceItems = BookingServiceItem::query()
+                ->whereIn('booking_id', $activePsikotesBookingIds)
+                ->get(['id', 'booking_id', 'service_tier', 'service_package_key', 'service_package_name']);
         }
 
         // 4. Kueri #4–#6 (masing-masing 1x saja): Hydrate relasi Clients, Companies, Counselors di memori
@@ -135,17 +142,25 @@ class DashboardController extends Controller
             : collect();
 
         $bookingsById = $allBookings->keyBy('id');
+        $serviceItemsById = $allPsikotesServiceItems->keyBy('id');
+        $serviceItemsByBookingId = $allPsikotesServiceItems->groupBy('booking_id');
+        $candidatesByBookingIdPreload = $allPsikotesCandidates->groupBy('booking_id');
 
         foreach ($allBookings as $b) {
             $b->setRelation('client', $b->client_id ? $clientsById->get($b->client_id) : null);
             $b->setRelation('company', $b->company_id ? $companiesById->get($b->company_id) : null);
             $b->setRelation('counselor', $b->counselor_id ? $counselorsById->get($b->counselor_id) : null);
+            if ($b->kategori === 'psikotes') {
+                $b->setRelation('serviceItems', $serviceItemsByBookingId->get($b->id, collect()));
+                $b->setRelation('candidates', $candidatesByBookingIdPreload->get($b->id, collect()));
+            }
         }
         foreach ($allForms as $f) {
             $f->setRelation('client', $f->client_id ? $clientsById->get($f->client_id) : null);
         }
         foreach ($allPsikotesCandidates as $c) {
             $c->setRelation('booking', $c->booking_id ? $bookingsById->get($c->booking_id) : null);
+            $c->setRelation('serviceItem', $c->booking_service_item_id ? $serviceItemsById->get($c->booking_service_item_id) : null);
             $c->setRelation('assignedPsikolog', $c->assigned_psikolog_id ? $counselorsById->get($c->assigned_psikolog_id) : null);
         }
 
@@ -482,7 +497,7 @@ class DashboardController extends Controller
             $totalPendingBio = $pServiceBreakdown['reguler_v'][2] + $pServiceBreakdown['internal_i'][2] + $pServiceBreakdown['rekap_r'][2];
 
             $onlinePref = $cForms->filter(fn ($f) => stripos((string) $f->service_preference, 'online') !== false)->count();
-            $offlinePref = max(0, $cForms->count() - $onlinePref);
+            $offlinePref = $cForms->filter(fn ($f) => stripos((string) $f->service_preference, 'offline') !== false)->count();
             $modePrefTotal = $onlinePref + $offlinePref;
             $pModePrefItems = [
                 [
@@ -734,7 +749,7 @@ class DashboardController extends Controller
             $scheme = $b->billing_scheme ?: 'v';
             $isBasePaid = in_array($b->payment_workflow_status, ['lunas', 'lunas_overtime'], true);
             $isOtUnpaid = (bool) $b->is_overtime && $b->overtime_payment_status !== 'lunas';
-            $isUnpaidDirect = !in_array($scheme, ['-', 'I', 'R'], true) && ($isOtUnpaid || !$isBasePaid);
+            $isUnpaidDirect = !in_array($scheme, ['I', 'R'], true) && ($isOtUnpaid || !$isBasePaid);
 
             $startTs = null;
             $endTs = null;
@@ -823,7 +838,9 @@ class DashboardController extends Controller
                 || !empty($b->staff_koreksi_id)
                 || !empty($b->staff_pelapor_id)
                 || $bAssignees->contains(fn ($a) => in_array($a->role_type, ['tester', 'skorer_manual', 'skorer_software', 'editor'], true) && !empty($a->user_id));
-            $hasFullPairing = $hasDate && $hasPsikolog && $hasStaff;
+            $roleMatrix = $b->activeRoleMatrix();
+            $requiresPsikolog = (bool) ($roleMatrix['psikolog'] ?? true);
+            $hasFullPairing = $hasDate && $hasStaff && (!$requiresPsikolog || $hasPsikolog);
 
             $startTs = null;
             if ($b->tanggal_dijadwalkan) {
@@ -867,7 +884,7 @@ class DashboardController extends Controller
 
         $completedCurrentYm = now('Asia/Jakarta')->format('Y-m');
         $completedPrevYm = now('Asia/Jakarta')->subMonth()->format('Y-m');
-        $completedCurrentMonthLabel = now('Asia/Jakarta')->locale('id')->isoFormat('MMMM Y');
+        $completedCurrentMonthLabel = now('Asia/Jakarta')->locale('id')->isoFormat('MMM Y');
 
         $isInCompletedMonth = function ($b, string $targetYm): bool {
             $ref = $b->tanggal_dijadwalkan ?? $b->updated_at ?? $b->created_at;
@@ -942,7 +959,7 @@ class DashboardController extends Controller
             'reguler_v' => ['count' => 0, 'paid' => 0.0, 'pending' => 0.0],
             'internal_i' => ['count' => 0, 'total' => 0.0],
             'rekap_r' => ['count' => 0, 'total' => 0.0],
-            'gratis' => ['count' => 0],
+            'tanpa_invoice' => ['count' => 0],
         ];
 
         foreach ($allBookings as $b) {
@@ -965,10 +982,12 @@ class DashboardController extends Controller
             } elseif ($scheme === 'R') {
                 $billingSchemes['rekap_r']['count']++;
                 $billingSchemes['rekap_r']['total'] += $baseAmt + ($b->is_overtime ? $otAmt : 0);
-            } elseif ($scheme === '-') {
-                $billingSchemes['gratis']['count']++;
             } else {
-                $billingSchemes['reguler_v']['count']++;
+                if ($scheme === '-') {
+                    $billingSchemes['tanpa_invoice']['count']++;
+                } else {
+                    $billingSchemes['reguler_v']['count']++;
+                }
                 $hasDirectPending = false;
                 $pendingAmtForRow = 0.0;
                 $pendingReasons = [];
@@ -1080,7 +1099,7 @@ class DashboardController extends Controller
                     'percent' => (int) round(($myDraftHppCount / $maxPersonal) * 100),
                 ],
                 [
-                    'label' => 'Kandidat KILAT Aktif',
+                    'label' => 'Kandidat Kilat Aktif',
                     'total' => $myKilatCount,
                     'unit' => 'kandidat',
                     'percent' => (int) round(($myKilatCount / $maxPersonal) * 100),
@@ -1187,64 +1206,140 @@ class DashboardController extends Controller
             });
         }
 
-        // 6. Log Aktivitas Terpadu — Versi Ringkas 1-to-1 dari Halaman Log Aktivitas Users (15 entri terbaru)
-        $activityQuery = UserActivityLog::with('user:id,name,role')
-            ->orderByDesc('created_at')
-            ->orderByDesc('id')
-            ->limit(15);
-        if (!$isAdminOrStaff) {
-            $activityQuery->where('user_id', $user->id);
+        // 5b. Antrean Tugas Psikotes Khusus Staff (Tester / Skorer Manual / Skorer Software / Editor)
+        $myStaffPsychotestTasks = collect();
+        if ($user->isStaff()) {
+            $roleNameMap = [
+                'tester' => 'Tester',
+                'skorer_manual' => 'Skorer Manual',
+                'skorer_software' => 'Skorer Software',
+                'editor' => 'Editor',
+            ];
+            foreach ($allPsychotestBookings as $b) {
+                $statusKey = (string) ($b->status ?: 'baru');
+                if (in_array($statusKey, ['selesai', 'batal'], true)) {
+                    continue;
+                }
+                $bCandidates = $candidatesByBookingId->get($b->id, collect());
+                $bAssignees = $assigneesByBookingId->get($b->id, collect());
+                $allDelivered = $bCandidates->isNotEmpty() && $bCandidates->every(fn ($c) => $c->isCompletedForDelivery());
+                if ($allDelivered) {
+                    continue;
+                }
+
+                $myRoles = $bAssignees
+                    ->where('user_id', $user->id)
+                    ->whereIn('role_type', ['tester', 'skorer_manual', 'skorer_software'])
+                    ->pluck('role_type')
+                    ->map(fn ($r) => $roleNameMap[$r] ?? ucfirst((string) $r))
+                    ->unique()
+                    ->values();
+
+                $myEditorCount = $bCandidates->where('assigned_editor_id', $user->id)->count();
+                if ($myEditorCount > 0) {
+                    $myRoles->push('Editor (' . $myEditorCount . ')');
+                }
+
+                if ($myRoles->isEmpty()) {
+                    continue;
+                }
+
+                $totalC = $bCandidates->count();
+                $doneC = $bCandidates->filter(fn ($c) => $c->isCompletedForDelivery())->count();
+
+                $myStaffPsychotestTasks->push([
+                    'booking_id' => $b->id,
+                    'url' => route('psychotest-bookings.show', $b),
+                    'date_text' => $b->tanggal_dijadwalkan ? $b->tanggal_dijadwalkan->format('d/m/Y') : '-',
+                    'date_sort' => $b->tanggal_dijadwalkan ? $b->tanggal_dijadwalkan->format('Y-m-d') : '9999-12-31',
+                    'target' => $b->company?->name ?? $b->client?->name ?? ('Booking #' . $b->id),
+                    'roles_label' => $myRoles->implode(', '),
+                    'progress' => $totalC > 0 ? "{$doneC}/{$totalC} selesai" : 'Proses',
+                    'has_kilat' => $bCandidates->contains(fn ($c) => (bool) $c->is_kilat && is_null($c->kilat_sent_at) && is_null($c->step_kirim_at)),
+                ]);
+            }
+            $myStaffPsychotestTasks = $myStaffPsychotestTasks
+                ->sortBy([['has_kilat', 'desc'], ['date_sort', 'asc']])
+                ->values();
         }
-        $systemActivityItems = $activityQuery->get()->map(function (UserActivityLog $entry) use ($user) {
-            $actionLower = strtolower((string) $entry->action);
-            $tone = match (true) {
-                str_contains($actionLower, 'delete') || str_contains($actionLower, 'destroy') || str_contains($actionLower, 'hapus') => 'delete',
-                str_contains($actionLower, 'create') || str_contains($actionLower, 'store') || str_contains($actionLower, 'tambah') => 'create',
-                default => 'update',
-            };
-            $actorName = trim((string) ($entry->user?->name ?? ''));
-            $desc = trim((string) ($entry->description ?: ($entry->meta ?: 'Aktivitas sistem')));
-            $createdAt = $entry->created_at ? Carbon::parse($entry->created_at)->timezone(config('app.timezone', 'Asia/Jakarta')) : null;
+        $stats['my_staff_tasks_count'] = $myStaffPsychotestTasks->count();
+        $stats['my_staff_tasks_kilat'] = $myStaffPsychotestTasks->where('has_kilat', true)->count();
 
-            return [
-                'tone' => $tone,
-                'title' => $entry->title ?: 'Aktivitas Sistem',
-                'subtitle' => $actorName !== '' ? ($actorName . ' · ' . $desc) : $desc,
-                'time_formatted' => $createdAt ? $createdAt->locale('id')->isoFormat('D MMMM Y, HH:mm') : '-',
-                'url' => $user->isAdmin()
-                    ? route('activity-logs.index', ['highlight' => 'act-' . $entry->id])
-                    : route('profile.edit', ['tab' => 'log-aktivitas']),
-                'ts' => $createdAt ? $createdAt->timestamp : 0,
-            ];
-        });
+        // 6. Log Aktivitas Terpadu — Versi Ringkas 1-to-1 dari Halaman Log Aktivitas Users (15 entri terbaru)
+        $recentActivityLogs = collect();
+        if ($isAdminOrStaff) {
+            $activityQuery = UserActivityLog::with('user:id,name,role')
+                ->orderByDesc('created_at')
+                ->orderByDesc('id')
+                ->limit(15);
+            if ($user->isStaff()) {
+                $activityQuery->whereNotIn('category', ['keuangan', 'keamanan']);
+            }
+            $systemActivityItems = $activityQuery->get()->map(function (UserActivityLog $entry) use ($user) {
+                $actionLower = strtolower((string) $entry->action);
+                $tone = match (true) {
+                    str_contains($actionLower, 'delete') || str_contains($actionLower, 'destroy') || str_contains($actionLower, 'hapus') => 'delete',
+                    str_contains($actionLower, 'create') || str_contains($actionLower, 'store') || str_contains($actionLower, 'tambah') => 'create',
+                    default => 'update',
+                };
+                $actorName = trim((string) ($entry->actor_name ?: ($entry->user?->name ?? '')));
+                $desc = trim((string) ($entry->description ?: ($entry->meta ?: 'Aktivitas sistem')));
+                if (!$user->isAdmin()) {
+                    $desc = trim((string) preg_replace('/\s*\((?:Tarif(?:\s+dasar)?|Nominal|Harga|Biaya)[^)]*\)/i', '', $desc));
+                    $desc = trim((string) preg_replace('/\s*\(Rp\s*[0-9.,]+\)/i', '', $desc));
+                }
+                $createdAt = $entry->created_at ? Carbon::parse($entry->created_at)->timezone(config('app.timezone', 'Asia/Jakarta')) : null;
 
-        $formActivityItems = $allForms->take(10)->map(function (ClientForm $form) use ($user) {
-            $clientName = $form->client_name ?: ($form->client?->name ?? '-');
-            $createdAt = $form->created_at ? $form->created_at->copy()->timezone(config('app.timezone', 'Asia/Jakarta')) : null;
+                return [
+                    'tone' => $tone,
+                    'title' => $entry->title ?: 'Aktivitas Sistem',
+                    'subtitle' => $actorName !== '' ? ($actorName . ' · ' . $desc) : $desc,
+                    'time_formatted' => $createdAt ? $createdAt->locale('id')->isoFormat('D MMMM Y, HH:mm') : '-',
+                    'url' => $user->isAdmin()
+                        ? route('activity-logs.index', ['highlight' => 'act-' . $entry->id])
+                        : route('profile.edit', ['tab' => 'log-aktivitas']),
+                    'ts' => $createdAt ? $createdAt->timestamp : 0,
+                ];
+            });
 
-            return [
-                'tone' => 'form',
-                'title' => 'Formulir Masuk · ' . $clientName,
-                'subtitle' => $form->form_type_label . ' · ' . $form->followup_status_label,
-                'time_formatted' => $createdAt ? $createdAt->locale('id')->isoFormat('D MMMM Y, HH:mm') : '-',
-                'url' => $user->isAdmin()
-                    ? route('activity-logs.index', ['highlight' => 'form-' . $form->id])
-                    : route('incoming-forms.index', ['search' => $form->ticket_number, 'open' => $form->id]),
-                'ts' => $createdAt ? $createdAt->timestamp : 0,
-            ];
-        });
+            $formActivityItems = $allForms->take(10)->map(function (ClientForm $form) use ($user) {
+                $clientName = $form->client_name ?: ($form->client?->name ?? '-');
+                $createdAt = $form->created_at ? $form->created_at->copy()->timezone(config('app.timezone', 'Asia/Jakarta')) : null;
 
-        $recentActivityLogs = $systemActivityItems
-            ->concat($formActivityItems)
-            ->sortByDesc('ts')
-            ->take(15)
-            ->values();
+                return [
+                    'tone' => 'form',
+                    'title' => 'Formulir Masuk · ' . $clientName,
+                    'subtitle' => $form->form_type_label . ' · ' . $form->followup_status_label,
+                    'time_formatted' => $createdAt ? $createdAt->locale('id')->isoFormat('D MMMM Y, HH:mm') : '-',
+                    'url' => $user->isAdmin()
+                        ? route('activity-logs.index', ['highlight' => 'form-' . $form->id])
+                        : route('incoming-forms.index', ['search' => $form->ticket_number, 'open' => $form->id]),
+                    'ts' => $createdAt ? $createdAt->timestamp : 0,
+                ];
+            });
 
-        // Tab Default Pusat Rincian Status & Tindak Lanjut (1-to-1 dengan 7 KPI Cards)
-        if ($isAdminOrStaff && ($unbookedForms->isNotEmpty() || $pendingBiographyBookings->isNotEmpty())) {
+            $recentActivityLogs = $systemActivityItems
+                ->concat($formActivityItems)
+                ->sortByDesc('ts')
+                ->take(15)
+                ->values();
+        }
+
+        // Tab Default Pusat Rincian Status & Tindak Lanjut
+        if ($user->isPsikolog()) {
+            if ($bookedBookings->isNotEmpty()) {
+                $defaultQueueTab = 'terbooking';
+            } elseif ($activeServiceBookings->isNotEmpty()) {
+                $defaultQueueTab = 'sedang_berjalan';
+            } elseif ($myPeriodClients->isNotEmpty()) {
+                $defaultQueueTab = 'klien_saya';
+            } else {
+                $defaultQueueTab = 'selesai';
+            }
+        } elseif ($user->isStaff() && $myStaffPsychotestTasks->isNotEmpty() && $unbookedForms->isEmpty() && $pendingBiographyBookings->isEmpty()) {
+            $defaultQueueTab = 'tugas_saya';
+        } elseif ($isAdminOrStaff && ($unbookedForms->isNotEmpty() || $pendingBiographyBookings->isNotEmpty())) {
             $defaultQueueTab = 'antrean';
-        } elseif (!$isAdminOrStaff && $myPeriodClients->isNotEmpty()) {
-            $defaultQueueTab = 'klien_saya';
         } elseif ($waitingScheduleBookings->isNotEmpty()) {
             $defaultQueueTab = 'menunggu_jadwal';
         } elseif ($bookedBookings->isNotEmpty()) {
@@ -1255,12 +1350,12 @@ class DashboardController extends Controller
             $defaultQueueTab = 'kilat_sla';
         } elseif ($user->isAdmin() && $unpaidDirectBookings->isNotEmpty()) {
             $defaultQueueTab = 'belum_bayar';
-        } elseif (!$user->isAdmin() && $gcalPendingBookings->isNotEmpty()) {
-            $defaultQueueTab = 'gcal';
+        } elseif ($user->isStaff() && $myStaffPsychotestTasks->isNotEmpty()) {
+            $defaultQueueTab = 'tugas_saya';
         } elseif ($completedBookings->isNotEmpty()) {
             $defaultQueueTab = 'selesai';
         } else {
-            $defaultQueueTab = $isAdminOrStaff ? 'antrean' : 'klien_saya';
+            $defaultQueueTab = 'antrean';
         }
 
         return view('dashboard.main-overview', compact(
@@ -1277,6 +1372,7 @@ class DashboardController extends Controller
             'unbookedForms',
             'pendingBiographyBookings',
             'myPeriodClients',
+            'myStaffPsychotestTasks',
             'waitingScheduleBookings',
             'bookedBookings',
             'activeServiceBookings',

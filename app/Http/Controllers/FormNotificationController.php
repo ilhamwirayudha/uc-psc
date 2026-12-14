@@ -213,8 +213,8 @@ class FormNotificationController extends Controller
                 }
             } elseif ($user->isAdmin()) {
                 if (in_array($form->form_type, ['industri', 'non_industri', 'biography_en'], true)) {
-                    $bookingUrl = route('psychotest-bookings.create');
-                    $bookingLabel = 'Buat Booking Psikotes';
+                    $bookingUrl = route('bookings.psychotest');
+                    $bookingLabel = 'Buka Layanan Psikotes';
                 } else {
                     $bookingUrl = route('bookings.counseling', array_filter([
                         'open_booking' => 1,
@@ -241,7 +241,7 @@ class FormNotificationController extends Controller
                 'client_phone' => $form->client_phone ?: ($form->client?->phone ?? '-'),
                 'client_email' => trim((string) ($form->answers['email'] ?? $form->client?->email ?? '-')) ?: '-',
                 'company_name' => $form->company_name ?: ($form->client?->company_name ?: '-'),
-                'service_preference' => ucfirst((string) ($form->service_preference ?: 'Offline')),
+                'service_preference' => !empty($form->service_preference) ? ucfirst((string) $form->service_preference) : '-',
                 'submitted_at_full' => $form->created_at ? $form->created_at->locale('id')->isoFormat('D MMMM Y, HH:mm') : '-',
                 'created_at' => $form->created_at ? $form->created_at->toIso8601String() : null,
                 'consent_agreed' => (bool) $form->consent_agreed,
@@ -285,7 +285,7 @@ class FormNotificationController extends Controller
                 'ticket_number' => (string) ($form->ticket_number ?? '-'),
                 'client_name' => $form->client_name ?: ($form->client?->name ?? '-'),
                 'form_type_label' => (string) $form->form_type_label,
-                'service_preference' => ucfirst((string) ($form->service_preference ?: 'Offline')),
+                'service_preference' => !empty($form->service_preference) ? ucfirst((string) $form->service_preference) : '-',
                 'is_read' => $isInboxRead,
                 'inbox_status_label' => $isInboxRead ? 'Sudah Dibaca' : 'Baru',
             ];
@@ -424,12 +424,16 @@ class FormNotificationController extends Controller
     {
         $unreadForms = $user->unreadFormNotificationsCount();
 
-        $recentActivityIds = UserActivityLog::query()
+        $recentActivityQuery = UserActivityLog::query()
             ->whereIn('action', ActivityNotificationService::urgentActions())
             ->where(function ($q) use ($user) {
                 $q->whereNull('user_id')
                     ->orWhere('user_id', '!=', $user->id);
-            })
+            });
+        if (!$user->isAdmin()) {
+            $recentActivityQuery->whereNotIn('category', ['keuangan', 'keamanan']);
+        }
+        $recentActivityIds = $recentActivityQuery
             ->orderByDesc('created_at')
             ->orderByDesc('id')
             ->limit(15)
@@ -504,8 +508,12 @@ class FormNotificationController extends Controller
         });
 
         // 2. Log Aktivitas Penting / Urgent (Jadwal, Keuangan, Penugasan/Psikotes, Keamanan/Hapus Data)
-        $recentActivities = UserActivityLog::with(['user' => fn ($q) => $q->withTrashed()->select('id', 'name', 'role')])
-            ->whereIn('action', ActivityNotificationService::urgentActions())
+        $recentActivityFeedQuery = UserActivityLog::with(['user' => fn ($q) => $q->withTrashed()->select('id', 'name', 'role')])
+            ->whereIn('action', ActivityNotificationService::urgentActions());
+        if (!$user->isAdmin()) {
+            $recentActivityFeedQuery->whereNotIn('category', ['keuangan', 'keamanan']);
+        }
+        $recentActivities = $recentActivityFeedQuery
             ->orderByDesc('created_at')
             ->orderByDesc('id')
             ->limit(15)
@@ -535,6 +543,10 @@ class FormNotificationController extends Controller
         $activityItems = $recentActivities->map(function (UserActivityLog $entry) use ($readActivityMap, $categoryLabels, $tz, $user) {
             $actorName = trim((string) ($entry->actor_name ?: ($entry->user?->name ?? '')));
             $desc = trim((string) ($entry->description ?: ($entry->meta ?: 'Aktivitas tercatat di sistem')));
+            if (!$user->isAdmin()) {
+                $desc = trim((string) preg_replace('/\s*\((?:Tarif(?:\s+dasar)?|Nominal|Harga|Biaya)[^)]*\)/i', '', $desc));
+                $desc = trim((string) preg_replace('/\s*\(Rp\s*[0-9.,]+\)/i', '', $desc));
+            }
             $createdAt = $entry->created_at ? Carbon::parse($entry->created_at)->timezone($tz) : null;
             $catKey = strtolower((string) $entry->category);
             $isSelfAction = $entry->user_id !== null && (int) $entry->user_id === (int) $user->id;

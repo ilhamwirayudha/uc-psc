@@ -791,6 +791,7 @@ aria-labelledby="modal-booking-title" role="dialog" aria-modal="true" x-cloak>
                     <div class="flex items-center gap-2.5 sm:gap-3 shrink-0">
                         <template x-if="editingBookingId && editingClientUrl">
                             <a :href="editingClientUrl"
+                               target="_blank" rel="noopener noreferrer"
                                class="h-10 px-4 rounded-lg bg-white/15 hover:bg-white/25 text-white text-sm font-semibold transition inline-flex items-center gap-2 whitespace-nowrap">
                                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
                                 <span>Profil Klien</span>
@@ -1166,7 +1167,7 @@ aria-labelledby="modal-booking-title" role="dialog" aria-modal="true" x-cloak>
                                                 <p class="text-xs font-medium text-slate-600">
                                                     Untuk batch multi-kandidat, multi-paket, dan penugasan 5 peran lengkap, gunakan halaman Booking Psikotes.
                                                 </p>
-                                                <a href="{{ route('psychotest-bookings.create') }}" class="px-3.5 py-2 rounded-lg bg-purple-deep text-white text-xs font-semibold hover:bg-purple-deep/90 whitespace-nowrap text-center">
+                                                <a href="{{ route('psychotest-bookings.create') }}" target="_blank" rel="noopener noreferrer" class="px-3.5 py-2 rounded-lg bg-purple-deep text-white text-xs font-semibold hover:bg-purple-deep/90 whitespace-nowrap text-center">
                                                     Buka Form Psikotes Batch →
                                                 </a>
                                             </div>
@@ -1214,7 +1215,7 @@ aria-labelledby="modal-booking-title" role="dialog" aria-modal="true" x-cloak>
                                                         <option value="v">Reguler / Invoice (v)</option>
                                                         <option value="I">Rekap Internal UCS (I)</option>
                                                         <option value="R">Rekap Perusahaan (R)</option>
-                                                        <option value="-">Gratis / Deal Khusus (-)</option>
+                                                        <option value="-">Tanpa Invoice Finance (-)</option>
                                                     </select>
                                                 </div>
                                                 <div>
@@ -1234,7 +1235,7 @@ aria-labelledby="modal-booking-title" role="dialog" aria-modal="true" x-cloak>
                                                 </label>
                                                 <label class="bg-slate-50 border border-slate-100 rounded-lg p-3.5 flex items-center gap-2.5 cursor-pointer">
                                                     <input type="checkbox" name="is_kilat" value="1" x-model="isKilat" class="w-4 h-4 rounded border-slate-300 text-purple-deep">
-                                                    <span class="text-sm font-medium text-black">Prioritas KILAT (Maks 1/Psikolog/Hari)</span>
+                                                    <span class="text-sm font-medium text-black">Kilat (Maks 1/Psikolog/Hari)</span>
                                                 </label>
                                             </div>
 
@@ -1442,7 +1443,7 @@ aria-labelledby="modal-booking-title" role="dialog" aria-modal="true" x-cloak>
                                                     class="w-full px-3.5 py-2.5 border border-[#D9C2F0] rounded-lg text-sm font-medium text-black min-h-[42px] focus:outline-none focus:ring-2 focus:ring-purple-deep bg-white">
                                                     <option value="v">Pribadi (Tagihan H-1)</option>
                                                     <option value="I">Internal UC / HCM (Rekap Bulanan — I)</option>
-                                                    <option value="-">Gratis / Deal Khusus (-)</option>
+                                                    <option value="-">Tanpa Invoice Finance (-)</option>
                                                 </select>
                                             </div>
 

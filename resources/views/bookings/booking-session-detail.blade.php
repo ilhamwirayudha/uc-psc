@@ -1,15 +1,20 @@
 @extends('layouts.dashboard')
 
-@section('title', 'Detail Booking #' . $booking->id . ' - UC PSC')
+@php
+    $bookingEntityName = $booking->company?->name
+        ?? $booking->client?->name
+        ?? ('Booking #' . $booking->id);
+@endphp
+
+@section('title', $bookingEntityName . ' — Detail Booking #' . $booking->id . ' — UC PSC')
 @section('page-title', 'Detail Booking #' . $booking->id)
 @section('breadcrumbs')
     <x-ui.breadcrumbs :items="[
-        ['label' => 'Layanan & Jadwal'],
         [
             'label' => $booking->kategori === 'psikotes' ? 'Layanan Psikotes' : ($booking->kategori === 'pending' ? 'Pending Klasifikasi' : 'Layanan Konseling'),
             'url' => $booking->kategori === 'psikotes' ? route('bookings.psychotest') : ($booking->kategori === 'pending' ? route('dashboard') : route('bookings.counseling')),
         ],
-        ['label' => 'Booking #' . $booking->id],
+        ['label' => '#KON-' . str_pad($booking->id, 4, '0', STR_PAD_LEFT) . ' · ' . $bookingEntityName],
     ]" />
 @endsection
 
@@ -62,7 +67,7 @@
 
 <div x-data="{
     // Current Active Tab / Step (1: Klien & Paket, 2: Penjadwalan, 3: Pembayaran & Biaya, 4: Status Sesi & Catatan)
-    activeStep: {{ $initialStep }},
+    activeStep: {{ (!auth()->user()->isAdmin() && (int) $initialStep === 3) ? 2 : $initialStep }},
     stepsCount: 4,
 
     // Edit modes per card / section
@@ -205,6 +210,10 @@
     },
 
     setStep(stepNum) {
+        const isAdminUser = {{ auth()->user()->isAdmin() ? 'true' : 'false' }};
+        if (!isAdminUser && stepNum === 3) {
+            stepNum = this.activeStep < 3 ? 4 : 2;
+        }
         this.activeStep = stepNum;
         const hiddenCardInput = document.getElementById('submitted_card_input');
         if (hiddenCardInput) {
@@ -481,6 +490,7 @@
                             <div class="flex-1 h-1 mx-2 sm:mx-4 -mt-5 rounded-full transition-all duration-300 z-0"
                                  :class="activeStep > 2 ? 'bg-emerald-400' : 'bg-white/20'"></div>
 
+                            @if(auth()->user()->isAdmin())
                             {{-- Step 3 Dot --}}
                             <div class="flex flex-col items-center cursor-pointer group z-10" @click="setStep(3)">
                                 <div class="w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm transition-all duration-200 border-2"
@@ -505,6 +515,7 @@
                             {{-- Segment Connector 3-4 --}}
                             <div class="flex-1 h-1 mx-2 sm:mx-4 -mt-5 rounded-full transition-all duration-300 z-0"
                                  :class="activeStep > 3 ? 'bg-emerald-400' : 'bg-white/20'"></div>
+                            @endif
 
                             {{-- Step 4 Dot --}}
                             <div class="flex flex-col items-center cursor-pointer group z-10" @click="setStep(4)">
@@ -518,7 +529,7 @@
                                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>
                                     </template>
                                     <template x-if="highestCompletedStep < 4 || activeStep === 4">
-                                        <span>4</span>
+                                        <span>{{ auth()->user()->isAdmin() ? '4' : '3' }}</span>
                                     </template>
                                 </div>
                                 <span class="text-xs font-semibold mt-1.5 transition whitespace-nowrap"
@@ -1158,8 +1169,9 @@
                         </div>
 
                         {{-- ========================================================= --}}
-                        {{-- STEP 3: TAGIHAN, OVERTIME & STATUS PEMBAYARAN FINANCE     --}}
+                        {{-- STEP 3: TAGIHAN, OVERTIME & STATUS PEMBAYARAN (ADMIN ONLY) --}}
                         {{-- ========================================================= --}}
+                        @if(auth()->user()->isAdmin())
                         <div x-show="activeStep === 3" x-cloak class="space-y-4">
 
                             <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
@@ -1243,7 +1255,7 @@
                                                 <div class="bg-slate-50 border border-slate-100 rounded-lg p-3.5 space-y-1">
                                                     <span class="text-xs font-medium text-slate-500 block">Sumber Pembayaran / Skema Penagihan:</span>
                                                     <span class="text-sm font-medium text-black block mt-0.5">
-                                                        {{ $booking->billing_scheme === 'I' ? 'Internal UC / HCM (Rekap Bulanan — I)' : ($booking->billing_scheme === '-' ? 'Gratis / Deal Khusus (-)' : 'Pribadi (Tagihan H-1)') }}
+                                                        {{ $booking->billing_scheme === 'I' ? 'Internal UC / HCM (Rekap Bulanan — I)' : ($booking->billing_scheme === '-' ? 'Tanpa Invoice Finance (-)' : 'Pribadi (Tagihan H-1)') }}
                                                     </span>
                                                 </div>
 
@@ -1281,7 +1293,7 @@
                                                         class="w-full px-3 py-2 border border-[#D9C2F0] rounded-lg text-xs bg-white font-medium text-black">
                                                         <option value="v" {{ $booking->billing_scheme !== 'I' && $booking->billing_scheme !== '-' ? 'selected' : '' }}>Pribadi (Tagihan H-1)</option>
                                                         <option value="I" {{ $booking->billing_scheme === 'I' ? 'selected' : '' }}>Internal UC / HCM (Rekap Bulanan — I)</option>
-                                                        <option value="-" {{ $booking->billing_scheme === '-' ? 'selected' : '' }}>Gratis / Deal Khusus (-)</option>
+                                                        <option value="-" {{ $booking->billing_scheme === '-' ? 'selected' : '' }}>Tanpa Invoice Finance (-)</option>
                                                     </select>
                                                 </div>
 
@@ -1311,6 +1323,7 @@
                                 </div>
                             </div>
                         </div>
+                        @endif
 
                         {{-- ========================================================= --}}
                         {{-- STEP 4: STATUS LAYANAN & CATATAN KHUSUS SESI              --}}

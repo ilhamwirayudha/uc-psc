@@ -26,7 +26,48 @@ class PsychotestWorkflowService
     }
 
     /**
+     * Daftar tahapan checklist yang berlaku untuk kandidat sesuai profil workflow-nya:
+     * - skorer_only (Konseling Psikotes SSCT-EPPS): ['skoring']
+     * - skorer_editor (MNA / Non-Industri Short Online): ['skoring', ('surat_keluar'), 'editing', 'approval', ('cetak'), 'kirim']
+     * - full (Industri & Non-Industri Long / Offline): alur lengkap
+     *
+     * @return array<int, string>
+     */
+    public function applicableStepsForCandidate(Booking $booking, BookingCandidate $candidate): array
+    {
+        if (!$candidate->relationLoaded('booking')) {
+            $candidate->setRelation('booking', $booking);
+        }
+
+        $profile = $candidate->workflowProfile();
+        if ($profile === 'skorer_only') {
+            return ['skoring'];
+        }
+
+        $steps = [];
+        if ($profile === 'full') {
+            $steps[] = 'psikotes';
+        }
+        $steps[] = 'skoring';
+        if ($booking->requires_outgoing_letter) {
+            $steps[] = 'surat_keluar';
+        }
+        if ($profile === 'full') {
+            $steps[] = 'draft_hpp';
+        }
+        $steps[] = 'editing';
+        $steps[] = 'approval';
+        if (in_array($booking->delivery_mode, ['hardcopy', 'both'], true)) {
+            $steps[] = 'cetak';
+        }
+        $steps[] = 'kirim';
+
+        return $steps;
+    }
+
+    /**
      * Cek apakah user berhak menandai penyelesaian peran batch (Tester / Skorer Manual / Skorer Software).
+     * Konfirmasi Kak Ayu 7 Des 2026: Psikolog tidak membuka web (opsional read-only).
      */
     public function canUserToggleAssignee(User $user, BookingAssignee $assignee): bool
     {
@@ -38,15 +79,12 @@ class PsychotestWorkflowService
             return true;
         }
 
-        if ($user->isPsikolog() && $user->counselor_id && $assignee->counselor_id && (int) $assignee->counselor_id === (int) $user->counselor_id) {
-            return true;
-        }
-
         return false;
     }
 
     /**
      * Cek apakah user berhak mengubah status kehadiran (Hadir / Absen) kandidat psikotes.
+     * Konfirmasi Kak Ayu 7 Des 2026: Admin & Staff yang bertugas; Psikolog read-only.
      */
     public function canUserManageCandidateAttendance(User $user, Booking $booking, BookingCandidate $candidate): bool
     {
@@ -54,22 +92,28 @@ class PsychotestWorkflowService
             return true;
         }
 
-        if ($booking->status === 'batal') {
+        if ($booking->status === 'batal' || $user->isPsikolog()) {
+            return false;
+        }
+
+        if (!$user->isStaff()) {
             return false;
         }
 
         $assignees = $booking->relationLoaded('assignees') ? $booking->assignees : $booking->assignees()->get();
 
-        if ($candidate->isSpecialPackage()) {
-            return $user->isStaff() && $assignees->where('user_id', $user->id)->isNotEmpty();
+        if ($candidate->workflowProfile() !== 'full') {
+            return $assignees->where('user_id', $user->id)->isNotEmpty();
         }
 
-        return ($user->isPsikolog() && $user->counselor_id && (int) $candidate->assigned_psikolog_id === (int) $user->counselor_id)
-            || ($user->isStaff() && $assignees->where('role_type', 'tester')->where('user_id', $user->id)->isNotEmpty());
+        return $assignees->whereIn('role_type', ['tester', 'skorer_manual', 'skorer_software'])->where('user_id', $user->id)->isNotEmpty();
     }
 
     /**
      * Cek apakah user berhak mencentang step kandidat tertentu sesuai role & penugasan.
+     * Konfirmasi Kak Ayu 7 Des 2026:
+     * - Staff/Asisten berhak mencentang progres tugasnya sendiri + membantu centang Draft HPP saat draf diterima dari Psikolog.
+     * - Psikolog bersifat read-only (tidak membuka web untuk mencentang).
      */
     public function canUserToggleCandidateStep(User $user, Booking $booking, BookingCandidate $candidate, string $step): bool
     {
@@ -77,42 +121,40 @@ class PsychotestWorkflowService
             return true;
         }
 
+        if ($user->isPsikolog()) {
+            return false;
+        }
+
         // Kolom administratif & approval hanya boleh dicentang Admin
         if (in_array($step, ['surat_keluar', 'cetak', 'approval', 'kirim'], true)) {
+            return false;
+        }
+
+        if (!$user->isStaff()) {
             return false;
         }
 
         $assignees = $booking->relationLoaded('assignees') ? $booking->assignees : $booking->assignees()->get();
 
         if ($step === 'psikotes') {
-            if ($candidate->isSpecialPackage()) {
-                return $user->isStaff() && $assignees->where('user_id', $user->id)->isNotEmpty();
+            if ($candidate->workflowProfile() !== 'full') {
+                return $assignees->where('user_id', $user->id)->isNotEmpty();
             }
 
-            if ($user->isPsikolog() && $user->counselor_id && (int) $candidate->assigned_psikolog_id === (int) $user->counselor_id) {
-                return true;
-            }
-
-            return $user->isStaff() && $assignees->where('role_type', 'tester')->where('user_id', $user->id)->isNotEmpty();
+            return $assignees->where('role_type', 'tester')->where('user_id', $user->id)->isNotEmpty();
         }
 
         if ($step === 'skoring') {
-            return $user->isStaff()
-                && $assignees->whereIn('role_type', ['skorer_manual', 'skorer_software'])->where('user_id', $user->id)->isNotEmpty();
+            return $assignees->whereIn('role_type', ['skorer_manual', 'skorer_software'])->where('user_id', $user->id)->isNotEmpty();
         }
 
         if ($step === 'draft_hpp') {
-            if ($candidate->isSpecialPackage()) {
-                return false; // Khusus paket Non-Industri Khusus: Admin saja
-            }
-
-            return $user->isPsikolog()
-                && $user->counselor_id
-                && (int) $candidate->assigned_psikolog_id === (int) $user->counselor_id;
+            // Psikolog tidak membuka web; Admin dan Staff dapat mencentang Draft HPP setelah draf diterima dari Psikolog
+            return true;
         }
 
         if ($step === 'editing') {
-            return $user->isStaff() && (int) $candidate->assigned_editor_id === (int) $user->id;
+            return (int) $candidate->assigned_editor_id === (int) $user->id;
         }
 
         return false;
@@ -133,6 +175,12 @@ class PsychotestWorkflowService
             return [false, 'Peserta berstatus tidak hadir (absen) sehingga tidak memerlukan tahapan laporan lanjutan.'];
         }
 
+        $applicableSteps = $this->applicableStepsForCandidate($booking, $candidate);
+        if (!in_array($step, $applicableSteps, true)) {
+            return [false, 'Tahapan ' . strtoupper(str_replace('_', ' ', $step)) . ' tidak berlaku untuk paket layanan kandidat ini.'];
+        }
+
+        $profile = $candidate->workflowProfile();
         $assignees = $booking->relationLoaded('assignees') ? $booking->assignees : $booking->assignees()->get();
 
         switch ($step) {
@@ -140,7 +188,7 @@ class PsychotestWorkflowService
                 return [true, null];
 
             case 'skoring':
-                if (!$candidate->step_psikotes_at) {
+                if ($profile === 'full' && !$candidate->step_psikotes_at) {
                     return [false, 'Tahap Psikotes wajib diselesaikan terlebih dahulu sebelum Skoring.'];
                 }
 
@@ -170,6 +218,15 @@ class PsychotestWorkflowService
                 return [true, null];
 
             case 'editing':
+                if ($profile === 'skorer_editor') {
+                    if (!$candidate->step_skoring_at) {
+                        return [false, 'Tahap Skoring wajib diselesaikan terlebih dahulu sebelum Editing.'];
+                    }
+                    if ($booking->requires_outgoing_letter && !$candidate->step_surat_keluar_at) {
+                        return [false, 'Tahap Surat Keluar wajib diselesaikan terlebih dahulu sebelum Editing.'];
+                    }
+                    return [true, null];
+                }
                 if (!$candidate->step_draft_hpp_at) {
                     return [false, 'Tahap Draft HPP wajib diselesaikan terlebih dahulu sebelum Editing.'];
                 }
@@ -197,14 +254,10 @@ class PsychotestWorkflowService
                 if (in_array($booking->delivery_mode, ['hardcopy', 'both'], true) && !$candidate->step_cetak_at) {
                     return [false, 'Tahap Cetak wajib diselesaikan terlebih dahulu sebelum Kirim pada pengiriman Hardcopy.'];
                 }
-                if (!$booking->allowsDeliveryBeforePayment() && !$booking->isPaid()) {
-                    return [false, 'Pengiriman Hardcopy pada skema Reguler (v) mewajibkan pembayaran lunas sebelum laporan dikirim.'];
-                }
                 if (in_array($booking->delivery_mode, ['hardcopy', 'both'], true)) {
                     $resiDate = $extraData['resi_date'] ?? $candidate->resi_date;
-                    $resiNumber = trim((string) ($extraData['resi_number'] ?? $candidate->resi_number ?? ''));
-                    if (empty($resiDate) || $resiNumber === '') {
-                        return [false, 'Pengiriman Hardcopy mewajibkan pengisian Tanggal Resi dan No. Resi sebelum menandai Kirim.'];
+                    if (empty($resiDate)) {
+                        return [false, 'Pengiriman Hardcopy mewajibkan pengisian Tanggal Kirim / Ambil sebelum menandai Kirim.'];
                     }
                 }
                 return [true, null];
@@ -261,6 +314,7 @@ class PsychotestWorkflowService
                         'step_skoring_at' => null,
                         'step_skoring_by' => null,
                     ]);
+                $booking->syncOverallCompletionStatus();
             }
 
             return [true, "Status pengerjaan {$assignee->role_label} ({$assignee->assignee_name}) dibatalkan."];
@@ -271,21 +325,9 @@ class PsychotestWorkflowService
             'completed_by_user_id' => $actor->id,
         ]);
 
-        // Jika Skorer Manual & Skorer Software seluruhnya sudah selesai, otomatis tandai Skoring untuk kandidat yang sudah Psikotes
+        // Jika Skorer Manual & Skorer Software seluruhnya sudah selesai, otomatis tandai Skoring untuk kandidat yang memenuhi syarat
         if (in_array($assignee->role_type, ['skorer_manual', 'skorer_software'], true)) {
-            $scorers = $booking->assignees()->whereIn('role_type', ['skorer_manual', 'skorer_software'])->get();
-            $allDone = $scorers->isNotEmpty() && $scorers->every(fn ($s) => !is_null($s->batch_completed_at));
-
-            if ($allDone) {
-                $booking->candidates()
-                    ->where('attendance_status', '!=', 'absen')
-                    ->whereNotNull('step_psikotes_at')
-                    ->whereNull('step_skoring_at')
-                    ->update([
-                        'step_skoring_at' => now(),
-                        'step_skoring_by' => $actor->id,
-                    ]);
-            }
+            $this->syncScorerCompletionState($booking, $actor);
         }
 
         return [true, "Status pengerjaan {$assignee->role_label} ({$assignee->assignee_name}) diperbarui."];
@@ -307,14 +349,24 @@ class PsychotestWorkflowService
         $allDone = $scorers->every(fn ($s) => !is_null($s->batch_completed_at));
 
         if ($allDone) {
-            $booking->candidates()
-                ->where('attendance_status', '!=', 'absen')
-                ->whereNotNull('step_psikotes_at')
-                ->whereNull('step_skoring_at')
-                ->update([
-                    'step_skoring_at' => now(),
+            $now = now();
+            $candidates = $booking->candidates()->with('serviceItem')->where('attendance_status', '!=', 'absen')->whereNull('step_skoring_at')->get();
+            foreach ($candidates as $cand) {
+                $cand->setRelation('booking', $booking);
+                $profile = $cand->workflowProfile();
+                if ($profile === 'full' && is_null($cand->step_psikotes_at)) {
+                    continue;
+                }
+                $updates = [
+                    'step_skoring_at' => $now,
                     'step_skoring_by' => $actor?->id,
-                ]);
+                ];
+                if ($profile !== 'full' && $cand->attendance_status === 'pending') {
+                    $updates['attendance_status'] = 'hadir';
+                }
+                $cand->update($updates);
+            }
+            $booking->syncOverallCompletionStatus();
             return;
         }
 
@@ -330,6 +382,7 @@ class PsychotestWorkflowService
                 'step_skoring_at' => null,
                 'step_skoring_by' => null,
             ]);
+        $booking->syncOverallCompletionStatus();
     }
 
     /**
@@ -351,16 +404,11 @@ class PsychotestWorkflowService
 
         // Uncheck hanya diizinkan oleh Admin atau petugas terkait jika belum dilanjutkan tahap berikutnya
         if (!is_null($candidate->{$atField})) {
-            $stepIndex = array_search($step, self::ORDERED_STEPS, true);
+            $applicableSteps = $this->applicableStepsForCandidate($booking, $candidate);
+            $stepIndex = array_search($step, $applicableSteps, true);
             if ($stepIndex !== false) {
-                for ($i = $stepIndex + 1; $i < count(self::ORDERED_STEPS); $i++) {
-                    $nextStep = self::ORDERED_STEPS[$i];
-                    if ($nextStep === 'surat_keluar' && !$booking->requires_outgoing_letter) {
-                        continue;
-                    }
-                    if ($nextStep === 'cetak' && !in_array($booking->delivery_mode, ['hardcopy', 'both'], true)) {
-                        continue;
-                    }
+                for ($i = $stepIndex + 1; $i < count($applicableSteps); $i++) {
+                    $nextStep = $applicableSteps[$i];
                     $nextAtField = 'step_' . $nextStep . '_at';
                     if (!is_null($candidate->{$nextAtField})) {
                         $currLabel = strtoupper(str_replace('_', ' ', $step));
@@ -372,6 +420,10 @@ class PsychotestWorkflowService
 
             if ($step === 'approval' && $booking->delivery_mode === 'both' && !is_null($candidate->softcopy_sent_at)) {
                 return [false, 'Tahap APPROVAL tidak dapat dibatalkan karena Softcopy sudah ditandai terkirim. Batalkan centang Softcopy terlebih dahulu.'];
+            }
+
+            if ($step === 'approval' && !is_null($candidate->kilat_sent_at)) {
+                return [false, 'Tahap APPROVAL tidak dapat dibatalkan karena laporan Kilat sudah ditandai terkirim. Batalkan status Kilat terkirim terlebih dahulu.'];
             }
 
             $candidate->update([
@@ -392,13 +444,15 @@ class PsychotestWorkflowService
             $byField => $actor->id,
         ];
 
-        if ($step === 'psikotes' && $candidate->attendance_status === 'pending') {
+        if (($step === 'psikotes' || ($step === 'skoring' && $candidate->workflowProfile() !== 'full')) && $candidate->attendance_status === 'pending') {
             $updates['attendance_status'] = 'hadir';
         }
 
         if ($step === 'kirim' && in_array($booking->delivery_mode, ['hardcopy', 'both'], true)) {
             $updates['resi_date'] = $extraData['resi_date'] ?? $candidate->resi_date;
-            $updates['resi_number'] = trim((string) ($extraData['resi_number'] ?? $candidate->resi_number));
+            $rawResi = array_key_exists('resi_number', $extraData) ? $extraData['resi_number'] : $candidate->resi_number;
+            $trimmedResi = trim((string) ($rawResi ?? ''));
+            $updates['resi_number'] = $trimmedResi !== '' ? $trimmedResi : null;
         }
 
         $candidate->update($updates);
@@ -417,7 +471,7 @@ class PsychotestWorkflowService
         }
 
         if (!$candidate->is_kilat) {
-            return [false, 'Hanya kandidat berstatus KILAT yang dapat menggunakan tombol kirim cepat.'];
+            return [false, 'Hanya kandidat berstatus Kilat yang dapat menggunakan tombol kirim cepat.'];
         }
 
         if ($candidate->isAbsent()) {
@@ -425,13 +479,18 @@ class PsychotestWorkflowService
         }
 
         if (!$actor->isAdmin()) {
-            return [false, 'Hanya Admin yang dapat menandai laporan KILAT sudah terkirim.'];
+            return [false, 'Hanya Admin yang dapat menandai laporan Kilat sudah terkirim.'];
         }
 
         if ($candidate->kilat_sent_at) {
             $candidate->update(['kilat_sent_at' => null, 'kilat_sent_by' => null]);
             $booking->syncOverallCompletionStatus();
-            return [true, 'Status pengiriman KILAT dibatalkan.'];
+            return [true, 'Status pengiriman Kilat dibatalkan.'];
+        }
+
+        // Konfirmasi Kak Ayu Gelombang 7 #7: Laporan Kilat tetap wajib Approval Kepala Editor dulu sebelum dikirim
+        if (!$candidate->step_approval_at) {
+            return [false, 'Tahap Approval Admin (Kepala Editor) wajib diselesaikan terlebih dahulu sebelum menandai laporan Kilat terkirim.'];
         }
 
         $candidate->update([
@@ -442,7 +501,7 @@ class PsychotestWorkflowService
 
         $booking->syncOverallCompletionStatus();
 
-        return [true, "Laporan KILAT untuk {$candidate->candidate_name} berhasil ditandai terkirim."];
+        return [true, "Laporan Kilat untuk {$candidate->candidate_name} berhasil ditandai terkirim."];
     }
 
     /**
@@ -486,11 +545,11 @@ class PsychotestWorkflowService
     }
 
     /**
-     * Kirim laporan Hardcopy (+ Invoice) sekaligus untuk seluruh kandidat siap kirim dalam 1 batch dengan 1 No. Resi.
+     * Kirim laporan Hardcopy (+ Invoice) sekaligus untuk seluruh kandidat siap kirim dalam 1 batch (No. Resi opsional bila diambil langsung di UC PSC).
      *
      * @return array{0: bool, 1: string}
      */
-    public function deliverBatchWithResi(Booking $booking, User $actor, string $resiDate, string $resiNumber): array
+    public function deliverBatchWithResi(Booking $booking, User $actor, string $resiDate, ?string $resiNumber = null): array
     {
         if (!$actor->isAdmin()) {
             return [false, 'Hanya Admin yang dapat menandai pengiriman batch.'];
@@ -504,13 +563,9 @@ class PsychotestWorkflowService
             return [false, 'Kirim Batch + Resi hanya berlaku untuk metode pengiriman Hardcopy atau Softcopy & Hardcopy.'];
         }
 
-        if (!$booking->allowsDeliveryBeforePayment() && !$booking->isPaid()) {
-            return [false, 'Skema penagihan Reguler (v) mewajibkan pembayaran lunas sebelum laporan dikirim.'];
-        }
-
-        $trimmedResi = trim($resiNumber);
-        if ($resiDate === '' || $trimmedResi === '') {
-            return [false, 'Tanggal Resi dan Nomor Resi wajib diisi.'];
+        $trimmedResi = trim((string) ($resiNumber ?? ''));
+        if ($resiDate === '') {
+            return [false, 'Tanggal Kirim / Ambil wajib diisi.'];
         }
 
         $readyCandidates = $booking->candidates()
@@ -530,14 +585,15 @@ class PsychotestWorkflowService
                 'step_kirim_at' => $now,
                 'step_kirim_by' => $actor->id,
                 'resi_date' => $resiDate,
-                'resi_number' => $trimmedResi,
+                'resi_number' => $trimmedResi !== '' ? $trimmedResi : null,
             ]);
         }
 
         $booking->syncOverallCompletionStatus();
 
         $count = $readyCandidates->count();
-        return [true, "Berhasil menandai {$count} kandidat terkirim sekaligus (Resi: {$trimmedResi})."];
+        $resiSuffix = $trimmedResi !== '' ? " (Resi: {$trimmedResi})" : ' (tanpa No. Resi / diambil langsung)';
+        return [true, "Berhasil menandai {$count} kandidat terkirim sekaligus{$resiSuffix}."];
     }
 
     /**

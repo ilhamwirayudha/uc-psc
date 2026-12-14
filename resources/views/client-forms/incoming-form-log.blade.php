@@ -376,7 +376,7 @@
 
              this.markFormAsRead(item);
              if (item.booking_url) {
-                 window.location.href = item.booking_url;
+                 window.open(item.booking_url, '_blank', 'noopener,noreferrer');
              }
          },
 
@@ -837,9 +837,11 @@
                         </div>
 
                         <div class="flex items-center gap-1.5 shrink-0">
-                            {{-- 1A. Tombol Jadwalkan Booking Aktif (anchor <a> agar mendukung klik kanan Open link in new tab) --}}
+                            {{-- 1A. Tombol Jadwalkan Booking Aktif (buka di tab baru agar konteks modal tetap terjaga) --}}
                             <template x-if="selectedForm?.can_create_booking && selectedForm?.booking_url">
                                 <a :href="selectedForm.booking_url"
+                                   target="_blank"
+                                   rel="noopener noreferrer"
                                    @click="markFormAsRead(selectedForm)"
                                    class="h-[34px] inline-flex items-center gap-1.5 px-2.5 rounded-lg bg-orange hover:bg-orange/90 text-white text-xs font-semibold transition cursor-pointer shadow-xs select-none whitespace-nowrap"
                                    title="Jadwalkan Booking Layanan">
@@ -848,9 +850,11 @@
                                 </a>
                             </template>
 
-                            {{-- 1B. Tombol Lihat Booking (jika formulir sudah terbooking — buka halaman detail booking terkait) --}}
+                            {{-- 1B. Tombol Lihat Booking (jika formulir sudah terbooking — buka halaman detail booking di tab baru) --}}
                             <template x-if="selectedForm?.has_booking && selectedForm?.booking_url">
                                 <a :href="selectedForm.booking_url"
+                                   target="_blank"
+                                   rel="noopener noreferrer"
                                    @click="markFormAsRead(selectedForm)"
                                    class="h-[34px] inline-flex items-center gap-1.5 px-2.5 rounded-lg bg-white/15 hover:bg-white/25 border border-white/25 text-white text-xs font-semibold transition cursor-pointer shadow-xs backdrop-blur-xs select-none whitespace-nowrap"
                                    :title="selectedForm.booking_label || 'Buka Halaman Detail Booking'">
@@ -862,6 +866,8 @@
                             {{-- 2. Tombol Buka Profil Klien --}}
                             <template x-if="selectedForm?.client_url">
                                 <a :href="selectedForm.client_url"
+                                   target="_blank"
+                                   rel="noopener noreferrer"
                                    @click="markFormAsRead(selectedForm)"
                                    class="h-[34px] inline-flex items-center gap-1.5 px-2.5 rounded-lg bg-white/15 hover:bg-white/25 border border-white/25 text-white text-xs font-semibold transition cursor-pointer shadow-xs backdrop-blur-xs select-none whitespace-nowrap"
                                    title="Buka Halaman Detail Klien">

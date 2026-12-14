@@ -1,10 +1,9 @@
 @extends('layouts.dashboard')
 
-@section('title', 'Detail Akun — ' . $staff->name . ' — UC PSC')
+@section('title', $staff->name . ' — Detail Akun Tim — UC PSC')
 @section('page-title', 'Detail Beban Tugas Tim')
 @section('breadcrumbs')
     <x-ui.breadcrumbs :items="[
-        ['label' => 'Administrasi'],
         ['label' => 'Kelola Akun Tim', 'url' => route('staff-management.index')],
         ['label' => $staff->name],
     ]" />
@@ -68,7 +67,7 @@
                                 <td class="p-0 text-center"><a href="{{ $candBkUrl }}" class="block w-full h-full px-6 py-3.5 text-center text-black text-[13px] font-medium whitespace-nowrap">{{ $cand->booking?->tanggal_dijadwalkan ? $cand->booking->tanggal_dijadwalkan->format('d/m/Y') : '-' }}</a></td>
                                 <td class="p-0"><a href="{{ $candBkUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-[13px] font-medium whitespace-nowrap">{{ $cand->booking?->company?->name ?? $cand->booking?->client?->name ?? '-' }}</a></td>
                                 <td class="p-0"><a href="{{ $candBkUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-[13px] font-medium whitespace-nowrap">{{ $cand->candidate_name }}</a></td>
-                                <td class="p-0"><a href="{{ $candBkUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-[13px] font-medium whitespace-nowrap">{{ $cand->is_kilat ? 'KILAT' : 'Reguler' }}</a></td>
+                                <td class="p-0"><a href="{{ $candBkUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-[13px] font-medium whitespace-nowrap">{{ $cand->is_kilat ? 'Kilat' : 'Reguler' }}</a></td>
                                 <td class="p-0 text-center"><a href="{{ $candBkUrl }}" class="block w-full h-full px-6 py-3.5 text-center text-black text-[13px] font-medium whitespace-nowrap">{{ $cand->psychologist_deadline_date ? $cand->psychologist_deadline_date->format('d/m/Y') : '-' }}</a></td>
                                 <td class="p-0"><a href="{{ $candBkUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-[13px] font-medium whitespace-nowrap">{{ $cand->step_draft_hpp_at ? 'Selesai' : ($cand->isAbsent() ? 'Absen' : 'Menunggu') }}</a></td>
                             </tr>

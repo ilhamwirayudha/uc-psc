@@ -1,6 +1,6 @@
 @extends('layouts.dashboard')
 
-@section('title', 'Detail Psikolog — ' . $counselor->name . ' — UC PSC')
+@section('title', $counselor->name . ' — Detail Psikolog — UC PSC')
 @section('page-title', 'Detail Psikolog')
 @section('page-subtitle', 'Profil psikolog, status praktik, lisensi, riwayat layanan, dan log aktivitas')
 @section('lock_viewport', '1')
@@ -69,14 +69,20 @@
     <nav aria-label="Breadcrumb"
          x-data="{ activeTabLabel: @js($initialTabLabel) }"
          @counselor-tab-changed.window="activeTabLabel = $event.detail.label"
-         class="hidden sm:flex items-center gap-1.5 text-[13px] font-medium text-purple-deep/55 mb-1.5 flex-wrap">
-        <span class="text-purple-deep/55 truncate max-w-[160px] md:max-w-[220px]">Klien &amp; Psikolog</span>
+         class="hidden sm:flex items-center gap-1.5 text-[13px] font-medium text-purple-deep/65 mb-1.5 flex-wrap">
+        <a href="{{ route('dashboard') }}" class="inline-flex items-center gap-1.5 hover:text-orange transition-colors truncate max-w-[180px] md:max-w-[240px]">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" class="shrink-0">
+                <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+                <polyline points="9 22 9 12 15 12 15 22"/>
+            </svg>
+            <span>Dashboard</span>
+        </a>
         <span class="text-purple-deep/30 select-none" aria-hidden="true">/</span>
         <a href="{{ route('counselors.index') }}" class="hover:text-orange transition-colors truncate max-w-[160px] md:max-w-[220px]">Psikolog</a>
         <span class="text-purple-deep/30 select-none" aria-hidden="true">/</span>
         <a href="{{ route('counselors.show', $counselor) }}" class="hover:text-orange transition-colors truncate max-w-[180px] md:max-w-[240px]">{{ $counselor->name }}</a>
         <span class="text-purple-deep/30 select-none" aria-hidden="true">/</span>
-        <span aria-current="page" x-text="activeTabLabel" class="text-purple-deep/85 font-semibold truncate max-w-[200px] md:max-w-[280px]">
+        <span aria-current="page" x-text="activeTabLabel" class="text-purple-deep font-semibold truncate max-w-[200px] md:max-w-[280px]">
             {{ $initialTabLabel }}
         </span>
     </nav>
@@ -93,7 +99,7 @@
     pendingTarget: null,
     isSubmitting: false,
 
-    hasSavedPhoto: @js((bool) $counselor->photo),
+    hasSavedPhoto: @js((bool) $counselor->photo_url),
     previewPhotoUrl: null,
     removePhoto: @js(old('remove_photo') === '1'),
     hasSelectedPhotoFile: false,

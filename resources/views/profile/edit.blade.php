@@ -46,8 +46,8 @@ function userProfileHero() {
         passwordEditMode: @js($hasPasswordError),
         showProfileUnsavedModal: false,
 
-        hasSavedAvatar: @js((bool) $user->avatar),
-        hasSavedBanner: @js((bool) $user->hero_banner),
+        hasSavedAvatar: @js((bool) $user->avatar_url),
+        hasSavedBanner: @js((bool) $user->hero_banner_url),
         removeAvatar: @js(old('remove_avatar') === '1'),
         removeHeroBanner: @js(old('remove_hero_banner') === '1'),
 

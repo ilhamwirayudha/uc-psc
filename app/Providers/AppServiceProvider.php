@@ -15,6 +15,7 @@ use App\Policies\BookingPolicy;
 use App\Policies\ClientPolicy;
 use App\Services\ActivityLogger;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Foundation\Console\ServeCommand;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
@@ -30,6 +31,13 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        if ($this->app->runningInConsole() && class_exists(ServeCommand::class)) {
+            ServeCommand::$passthroughVariables = array_values(array_unique(array_merge(
+                ServeCommand::$passthroughVariables,
+                ['TEMP', 'TMP', 'USERPROFILE']
+            )));
+        }
+
         Gate::policy(Client::class, ClientPolicy::class);
         Gate::policy(Booking::class, BookingPolicy::class);
 
@@ -480,7 +488,7 @@ class AppServiceProvider extends ServiceProvider
                 'step_cetak_at' => 'Cetak Laporan',
                 'step_kirim_at' => 'Kirim Laporan',
                 'softcopy_sent_at' => 'Kirim Softcopy',
-                'kilat_sent_at' => 'Kirim Laporan KILAT',
+                'kilat_sent_at' => 'Kirim Laporan Kilat',
             ];
 
             foreach ($stepLabels as $col => $stepLabel) {
@@ -520,7 +528,7 @@ class AppServiceProvider extends ServiceProvider
                 'attendance_status' => 'Status Kehadiran',
                 'assigned_psikolog_id' => 'Psikolog Penanggung Jawab',
                 'assigned_editor_id' => 'Editor Penanggung Jawab',
-                'is_kilat' => 'Prioritas KILAT',
+                'is_kilat' => 'Kilat',
                 'resi_number' => 'No. Resi',
             ], [
                 'step_psikotes_at', 'step_psikotes_by',

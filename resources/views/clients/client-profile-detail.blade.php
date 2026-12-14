@@ -1,6 +1,6 @@
 @extends('layouts.dashboard')
 
-@section('title', 'Detail Klien — ' . $client->name . ' — UC PSC')
+@section('title', $client->name . ' — Detail Klien — UC PSC')
 @section('page-title', 'Detail Klien')
 @section('lock_viewport', '1')
 @section('breadcrumbs')
@@ -19,14 +19,20 @@
     <nav aria-label="Breadcrumb"
          x-data="{ activeTabLabel: @js($initialTabLabel) }"
          @client-tab-changed.window="activeTabLabel = $event.detail.label"
-         class="hidden sm:flex items-center gap-1.5 text-[13px] font-medium text-purple-deep/55 mb-1.5 flex-wrap">
-        <span class="text-purple-deep/55 truncate max-w-[160px] md:max-w-[220px]">Klien & Psikolog</span>
+         class="hidden sm:flex items-center gap-1.5 text-[13px] font-medium text-purple-deep/65 mb-1.5 flex-wrap">
+        <a href="{{ route('dashboard') }}" class="inline-flex items-center gap-1.5 hover:text-orange transition-colors truncate max-w-[180px] md:max-w-[240px]">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" class="shrink-0">
+                <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+                <polyline points="9 22 9 12 15 12 15 22"/>
+            </svg>
+            <span>Dashboard</span>
+        </a>
         <span class="text-purple-deep/30 select-none" aria-hidden="true">/</span>
         <a href="{{ route('clients.index') }}" class="hover:text-orange transition-colors truncate max-w-[160px] md:max-w-[220px]">Daftar Klien</a>
         <span class="text-purple-deep/30 select-none" aria-hidden="true">/</span>
         <a href="{{ route('clients.show', $client) }}" class="hover:text-orange transition-colors truncate max-w-[160px] md:max-w-[220px]">{{ $client->name }}</a>
         <span class="text-purple-deep/30 select-none" aria-hidden="true">/</span>
-        <span aria-current="page" x-text="activeTabLabel" class="text-purple-deep/85 font-semibold truncate max-w-[200px] md:max-w-[280px]">
+        <span aria-current="page" x-text="activeTabLabel" class="text-purple-deep font-semibold truncate max-w-[200px] md:max-w-[280px]">
             {{ $initialTabLabel }}
         </span>
     </nav>
@@ -2078,11 +2084,13 @@ function clientProfileDetail() {
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
                     </button>
                 </div>
+                @if(!auth()->user()->isPsikolog())
                 <button type="button" @click="openAddModal()"
                         class="h-[42px] px-4 rounded-lg bg-orange hover:bg-orange/90 text-white font-semibold text-sm transition inline-flex items-center justify-center gap-2 shadow-xs cursor-pointer shrink-0 whitespace-nowrap">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
                     <span>Tambah Catatan</span>
                 </button>
+                @endif
             </div>
 
             <div class="rounded-xl border border-[#EDE1FA] overflow-hidden lg:flex-1 lg:min-h-0 lg:flex lg:flex-col">
@@ -2129,7 +2137,9 @@ function clientProfileDetail() {
                                     </span>
                                 </button>
                             </th>
+                            @if(!auth()->user()->isPsikolog())
                             <th class="py-3.5 px-6 text-center font-semibold w-24 shrink-0 whitespace-nowrap">Aksi</th>
+                            @endif
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-[#F3EAFB] text-black font-medium text-xs">
@@ -2143,6 +2153,7 @@ function clientProfileDetail() {
                                 <td class="py-3.5 px-6 text-black align-top text-[13px] leading-relaxed whitespace-pre-line font-medium break-words" x-text="item.note"></td>
 
                                 {{-- Kolom Aksi --}}
+                                @if(!auth()->user()->isPsikolog())
                                 <td class="py-3.5 px-6 text-center align-top whitespace-nowrap w-24 shrink-0">
                                     <div class="flex items-center justify-center gap-1">
                                         {{-- Tombol Edit --}}
@@ -2162,6 +2173,7 @@ function clientProfileDetail() {
                                         </button>
                                     </div>
                                 </td>
+                                @endif
                             </tr>
                         </template>
                         <template x-if="sortedNotes.length === 0">
@@ -2180,14 +2192,17 @@ function clientProfileDetail() {
         <div class="py-12 text-center text-slate-400 space-y-3">
             <svg class="w-12 h-12 mx-auto text-slate-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
             <p class="text-sm font-medium text-black">Belum ada catatan hasil inputan formulir untuk klien ini.</p>
+            @if(!auth()->user()->isPsikolog())
             <button type="button" @click="openAddModal()"
                     class="h-[42px] px-4 rounded-lg bg-orange hover:bg-orange/90 text-white text-sm font-semibold transition inline-flex items-center justify-center gap-2 shadow-xs cursor-pointer whitespace-nowrap">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
                 <span>Tambah Catatan Pertama</span>
             </button>
+            @endif
         </div>
         @endif
 
+        @if(!auth()->user()->isPsikolog())
         {{-- ============================================================== --}}
 
         {{-- MODAL KONFIRMASI HAPUS CATATAN                                 --}}
@@ -2399,6 +2414,7 @@ function clientProfileDetail() {
             message="Anda memiliki perubahan catatan yang belum disimpan. Jika melanjutkan, perubahan pada formulir akan dibatalkan."
             z-index="z-[120]"
         />
+        @endif
     </div>
 
     {{-- ========================================================================= --}}
@@ -3348,7 +3364,8 @@ function clientProfileDetail() {
                                         </button>
                                     </th>
 
-                                    {{-- Kolom Biaya / Tarif --}}
+                                    @if(auth()->user()->isAdmin())
+                                    {{-- Kolom Biaya / Tarif (Khusus Admin) --}}
                                     <th class="py-3 px-4 font-semibold">
                                         <button type="button" @click="toggleHistorySort('price')"
                                                 class="inline-flex items-center gap-1.5 hover:text-purple-deep group transition cursor-pointer select-none">
@@ -3367,6 +3384,7 @@ function clientProfileDetail() {
                                             </span>
                                         </button>
                                     </th>
+                                    @endif
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-[#F3EAFB] text-black font-medium text-xs">
@@ -3379,11 +3397,13 @@ function clientProfileDetail() {
                                         <td class="py-3 px-4 text-center font-medium text-black text-[13px] whitespace-nowrap" x-text="item.booking_date"></td>
                                         <td class="py-3 px-4 text-center font-medium text-black text-[13px] whitespace-nowrap" x-text="item.scheduled_date"></td>
                                         <td class="py-3 px-4 font-medium text-black text-[13px] whitespace-nowrap" x-text="item.status_label"></td>
+                                        @if(auth()->user()->isAdmin())
                                         <td class="py-3 px-4 font-medium text-black text-[13px] whitespace-nowrap" x-text="item.price_formatted"></td>
+                                        @endif
                                     </tr>
                                 </template>
                                 <tr x-show="sortedHistory.length === 0">
-                                    <td colspan="8" class="py-8 text-center text-[13px] font-medium text-slate-400">
+                                    <td colspan="{{ auth()->user()->isAdmin() ? 8 : 7 }}" class="py-8 text-center text-[13px] font-medium text-slate-400">
                                         Belum ada riwayat layanan terdaftar untuk kategori ini.
                                     </td>
                                 </tr>
@@ -3421,7 +3441,7 @@ function clientProfileDetail() {
                         </svg>
                         <span>Hubungi WhatsApp</span>
                     </a>
-                @else
+                @elseif(!auth()->user()->isPsikolog())
                     <button type="button" @click="editMode = true"
                             class="px-4 py-2 rounded-lg border border-[#D9C2F0] bg-white hover:bg-purple-50 text-purple-deep font-semibold text-xs transition shadow-xs cursor-pointer">
                         Lengkapi Nomor HP

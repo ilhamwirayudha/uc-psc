@@ -265,6 +265,41 @@ h6 {
     background: transparent;
 }
 
+/* Ultra-subtle neutral gray scrollbar for locked split-pane panels */
+@supports not selector(::-webkit-scrollbar) {
+    .custom-scrollbar-subtle {
+        scrollbar-width: thin;
+        scrollbar-color: rgba(148, 163, 184, 0.16) transparent;
+    }
+}
+
+.custom-scrollbar-subtle::-webkit-scrollbar {
+    width: 4px;
+    height: 4px;
+}
+
+.custom-scrollbar-subtle::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.custom-scrollbar-subtle::-webkit-scrollbar-thumb {
+    background-color: rgba(148, 163, 184, 0.16);
+    border-radius: 9999px;
+    transition: background-color 0.15s ease;
+}
+
+.custom-scrollbar-subtle:hover::-webkit-scrollbar-thumb {
+    background-color: rgba(148, 163, 184, 0.34);
+}
+
+.custom-scrollbar-subtle::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(148, 163, 184, 0.55);
+}
+
+.custom-scrollbar-subtle::-webkit-scrollbar-corner {
+    background: transparent;
+}
+
 /* ==========================================================================
    INNER FLOATING TABLE SCROLLBAR (Never Clips Table Header / Right Edge)
    ========================================================================== */

@@ -103,17 +103,62 @@ class BookingCandidate extends Model
 
     public function isSpecialPackage(): bool
     {
-        if ($this->relationLoaded('serviceItem') ? $this->serviceItem : $this->serviceItem()->first()) {
-            $item = $this->relationLoaded('serviceItem') ? $this->serviceItem : $this->serviceItem()->first();
+        $item = $this->relationLoaded('serviceItem') ? $this->serviceItem : $this->serviceItem()->first();
+        if ($item) {
             return $item->service_tier === 'non_industri_khusus';
         }
 
         return $this->booking?->isSpecialNonIndustri() ?? false;
     }
 
+    /**
+     * Profil alur kerja baku sesuai konfirmasi final Kak Ayu (Gelombang 4 & 5, 7 Des 2026):
+     * - 'skorer_only': Konseling Psikotes (SSCT-EPPS) -> hanya Skorer Manual, checklist 1 tahap (Skoring).
+     * - 'skorer_editor': MNA (MMPI/FCAT-FEAST) & Non-Industri Short Online -> Skorer Manual + Editor, checklist 4 tahap (Skoring -> Editing -> Approval -> Kirim).
+     * - 'full': Industri & Non-Industri Long / Offline -> alur lengkap.
+     */
+    public function workflowProfile(): string
+    {
+        $item = $this->relationLoaded('serviceItem') ? $this->serviceItem : $this->serviceItem()->first();
+        $booking = $this->relationLoaded('booking') ? $this->booking : $this->booking()->first();
+
+        $tier = strtolower(trim((string) ($item?->service_tier ?? $booking?->service_tier ?? '')));
+        $pkgKey = strtolower(trim((string) ($item?->service_package_key ?? $booking?->service_package_key ?? '')));
+        $pkgName = strtolower(trim((string) ($item?->service_package_name ?? $booking?->service_package_name ?? '')));
+        $sessionType = strtolower(trim((string) ($booking?->session_type ?? 'online')));
+
+        if ($pkgKey === 'konseling_ssct_epps' || str_contains($pkgName, 'konseling psikotes') || str_contains($pkgName, 'ssct')) {
+            return 'skorer_only';
+        }
+
+        if ($tier === 'non_industri_khusus') {
+            return 'skorer_editor';
+        }
+
+        if (
+            $tier === 'non_industri_bakat_minat'
+            && $sessionType === 'online'
+            && (str_starts_with($pkgKey, 'short_') || str_contains($pkgName, 'short'))
+        ) {
+            return 'skorer_editor';
+        }
+
+        return 'full';
+    }
+
+    public function requiresPsychologist(): bool
+    {
+        return $this->workflowProfile() === 'full';
+    }
+
+    public function requiresEditor(): bool
+    {
+        return in_array($this->workflowProfile(), ['full', 'skorer_editor'], true);
+    }
+
     public function isPsychologistReportOverdue(): bool
     {
-        if ($this->isAbsent() || !$this->psychologist_deadline_date || $this->step_draft_hpp_at || ($this->is_kilat && $this->kilat_sent_at)) {
+        if ($this->isAbsent() || !$this->requiresPsychologist() || !$this->psychologist_deadline_date || $this->step_draft_hpp_at || ($this->is_kilat && $this->kilat_sent_at)) {
             return false;
         }
 
@@ -124,6 +169,10 @@ class BookingCandidate extends Model
     {
         if ($this->isAbsent()) {
             return true;
+        }
+
+        if ($this->workflowProfile() === 'skorer_only') {
+            return !is_null($this->step_skoring_at);
         }
 
         if ($this->is_kilat && $this->kilat_sent_at) {

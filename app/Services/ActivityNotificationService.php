@@ -36,7 +36,7 @@ class ActivityNotificationService
         ],
         'assignment_psychotest' => [
             'label' => 'Penugasan & Progres Psikotes',
-            'description' => 'Penugasan/pengalihan psikolog, staff, editor, kandidat KILAT, dan checklist selesai.',
+            'description' => 'Penugasan/pengalihan psikolog, staff, editor, kandidat Kilat, dan checklist selesai.',
             'default' => false,
         ],
         'security_sensitive' => [

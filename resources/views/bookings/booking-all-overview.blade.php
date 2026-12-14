@@ -372,7 +372,7 @@
                             <span class="text-xs font-medium text-slate-500 mb-1 block">No. Telepon</span>
                             <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center">
                                 <template x-if="selectedBooking?.client?.phone && selectedBooking.client.phone !== '-'">
-                                    <a :href="'https://wa.me/' + selectedBooking.client.phone.replace(/[^0-9]/g, '')" target="_blank" class="text-sm font-medium text-black hover:text-purple-deep hover:underline flex items-center gap-1">
+                                    <a :href="'https://wa.me/' + selectedBooking.client.phone.replace(/[^0-9]/g, '')" target="_blank" rel="noopener noreferrer" class="text-sm font-medium text-black hover:text-purple-deep hover:underline flex items-center gap-1">
                                         <span x-text="selectedBooking.client.phone"></span>
                                         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
                                     </a>
@@ -554,6 +554,8 @@
                     <template x-if="selectedBooking?.client?.edit_url">
                         <a 
                             :href="selectedBooking.client.edit_url" 
+                            target="_blank"
+                            rel="noopener noreferrer"
                             class="px-3.5 py-2 border border-[#D9C2F0] bg-white text-purple-deep text-xs font-semibold rounded-lg hover:bg-purple-50 transition cursor-pointer flex items-center gap-1.5 shadow-xs"
                         >
                             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
@@ -565,6 +567,8 @@
                     <template x-if="selectedBooking?.client?.show_url">
                         <a 
                             :href="selectedBooking.client.show_url" 
+                            target="_blank"
+                            rel="noopener noreferrer"
                             class="px-3 py-2 text-xs font-semibold text-purple-deep hover:underline flex items-center gap-1"
                         >
                             <span>Buka Halaman Lengkap</span>

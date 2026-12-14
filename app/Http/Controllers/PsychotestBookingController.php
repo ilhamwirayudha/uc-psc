@@ -154,6 +154,7 @@ class PsychotestBookingController extends Controller
             'skorer_manual_ids.*' => 'exists:users,id',
             'skorer_software_ids' => 'nullable|array',
             'skorer_software_ids.*' => 'exists:users,id',
+            'allow_custom_roles' => 'nullable|boolean',
         ], [
             'items.required' => 'Minimal pilih 1 paket layanan psikotes.',
             'candidates.required' => 'Minimal pilih atau tambahkan 1 kandidat peserta.',
@@ -300,8 +301,8 @@ class PsychotestBookingController extends Controller
                 'session_type' => $validated['session_type'],
                 'location' => ($validated['location'] ?? null) ?: ($validated['session_type'] === 'online' ? 'Online' : 'UC PSC'),
                 'status' => 'baru',
-                'payment_workflow_status' => $billingScheme === '-' ? 'lunas' : 'menunggu_sesi_selesai',
-                'paid_at' => $billingScheme === '-' ? now() : null,
+                'payment_workflow_status' => 'menunggu_sesi_selesai',
+                'paid_at' => null,
                 'notes' => $validated['notes'] ?? null,
             ]);
 
@@ -312,6 +313,7 @@ class PsychotestBookingController extends Controller
                 ]));
             }
 
+            $allowCustomRoles = (bool) ($validated['allow_custom_roles'] ?? false);
             $psikologIds = collect();
             $editorIds = collect();
 
@@ -319,10 +321,20 @@ class PsychotestBookingController extends Controller
                 $itemIdx = (int) ($cand['service_item_index'] ?? 0);
                 $serviceItem = $createdItems[$itemIdx] ?? reset($createdItems);
                 $isCandSpecial = ($serviceItem?->service_tier === 'non_industri_khusus') || $allSpecial;
+                $candProfile = Booking::resolveWorkflowProfileFromMeta(
+                    (string) ($serviceItem?->service_tier ?? $booking->service_tier ?? ''),
+                    (string) ($serviceItem?->service_package_key ?? $booking->service_package_key ?? ''),
+                    (string) ($serviceItem?->service_package_name ?? $booking->service_package_name ?? ''),
+                    (string) $validated['session_type']
+                );
                 $form = !empty($cand['client_form_id']) ? ClientForm::find($cand['client_form_id']) : null;
 
-                $assignedPsikologId = $isCandSpecial ? null : (!empty($cand['assigned_psikolog_id']) ? (int) $cand['assigned_psikolog_id'] : null);
-                $assignedEditorId = !empty($cand['assigned_editor_id']) ? (int) $cand['assigned_editor_id'] : null;
+                $assignedPsikologId = ($allowCustomRoles || $candProfile === 'full')
+                    ? (!empty($cand['assigned_psikolog_id']) ? (int) $cand['assigned_psikolog_id'] : null)
+                    : null;
+                $assignedEditorId = ($allowCustomRoles || $candProfile !== 'skorer_only')
+                    ? (!empty($cand['assigned_editor_id']) ? (int) $cand['assigned_editor_id'] : null)
+                    : null;
 
                 if ($assignedPsikologId) {
                     $psikologIds->push($assignedPsikologId);
@@ -332,10 +344,30 @@ class PsychotestBookingController extends Controller
                 }
 
                 $candDirectClientId = !empty($cand['client_id']) ? (int) $cand['client_id'] : null;
+                $resolvedCandidateClientId = $form?->client_id ?? $candDirectClientId;
+
+                // Untuk peserta MNA (Non-Industri Khusus tanpa FRH), catat setiap peserta ke Daftar Klien
+                // agar staf dapat melacak seluruh klien pengguna layanan per bulan untuk laporan bulanan.
+                if (!$resolvedCandidateClientId && $validated['mode'] === 'non_industri' && $isCandSpecial) {
+                    $mnaName = trim((string) $cand['candidate_name']);
+                    $mnaProdi = trim((string) ($cand['target_position'] ?? ''));
+                    $mnaClient = Client::create([
+                        'name' => $mnaName,
+                        'jenis' => 'individu',
+                        'pic_name' => $picName ?: null,
+                        'company_name' => 'MNA (Universitas Ciputra)',
+                        'service_type' => $serviceItem?->service_package_name ?: 'Psikotes Non-Industri Khusus (MNA)',
+                        'source' => 'other',
+                        'status' => 'assigned',
+                        'notes' => $mnaProdi !== '' ? ('Prodi / Keterangan: ' . $mnaProdi) : null,
+                        'created_by' => auth()->id(),
+                    ]);
+                    $resolvedCandidateClientId = $mnaClient->id;
+                }
 
                 BookingCandidate::create([
                     'booking_id' => $booking->id,
-                    'client_id' => $form?->client_id ?? $candDirectClientId ?? $client?->id,
+                    'client_id' => $resolvedCandidateClientId ?? $client?->id,
                     'client_form_id' => $form?->id,
                     'booking_service_item_id' => $serviceItem?->id,
                     'candidate_name' => trim($cand['candidate_name']),
@@ -390,7 +422,10 @@ class PsychotestBookingController extends Controller
                     'user_id' => $uId,
                 ]);
             }
-            if (!$allSpecial) {
+            $booking->load('candidates.serviceItem');
+            $roleMatrix = $booking->activeRoleMatrix();
+
+            if ($allowCustomRoles || $roleMatrix['tester']) {
                 foreach (collect($validated['tester_ids'] ?? [])->unique() as $uId) {
                     BookingAssignee::create([
                         'booking_id' => $booking->id,
@@ -406,12 +441,14 @@ class PsychotestBookingController extends Controller
                     'user_id' => (int) $uId,
                 ]);
             }
-            foreach (collect($validated['skorer_software_ids'] ?? [])->unique() as $uId) {
-                BookingAssignee::create([
-                    'booking_id' => $booking->id,
-                    'role_type' => 'skorer_software',
-                    'user_id' => (int) $uId,
-                ]);
+            if ($allowCustomRoles || $roleMatrix['skorer_software']) {
+                foreach (collect($validated['skorer_software_ids'] ?? [])->unique() as $uId) {
+                    BookingAssignee::create([
+                        'booking_id' => $booking->id,
+                        'role_type' => 'skorer_software',
+                        'user_id' => (int) $uId,
+                    ]);
+                }
             }
 
             return $booking;
@@ -566,6 +603,9 @@ class PsychotestBookingController extends Controller
             $validated = $request->validate([
                 'billing_scheme' => 'required|in:v,I,R,-',
                 'payment_workflow_status' => 'required|string|max:60',
+                'delivery_mode' => 'nullable|in:softcopy,hardcopy,both',
+                'requires_outgoing_letter' => 'nullable|boolean',
+                'notes' => 'nullable|string',
                 'audit_reason' => 'nullable|string|max:500',
             ]);
 
@@ -576,14 +616,69 @@ class PsychotestBookingController extends Controller
 
             unset($validated['audit_reason']);
 
+            $hasDeliveryFields = $request->has('delivery_mode') || $request->has('requires_outgoing_letter_present');
+            if ($hasDeliveryFields) {
+                $validated['delivery_mode'] = $validated['delivery_mode'] ?? $booking->delivery_mode;
+                $validated['requires_outgoing_letter'] = $request->boolean('requires_outgoing_letter');
+
+                $booking->loadMissing('candidates');
+                if ($validated['requires_outgoing_letter'] && !$booking->requires_outgoing_letter) {
+                    $blockedByDraft = $booking->candidates
+                        ->where('attendance_status', '!=', 'absen')
+                        ->first(fn ($c) => is_null($c->step_surat_keluar_at) && (!is_null($c->step_draft_hpp_at) || !is_null($c->step_editing_at) || !is_null($c->step_cetak_at) || !is_null($c->step_approval_at) || !is_null($c->step_kirim_at)));
+                    if ($blockedByDraft) {
+                        return back()->with('error', 'Tidak dapat mengaktifkan wajib Surat Keluar karena ada kandidat yang sudah melewati tahap Draft HPP ke atas. Batalkan tahap tersebut terlebih dahulu.')->with('active_tab', 'jadwal');
+                    }
+                }
+
+                if (in_array($validated['delivery_mode'], ['hardcopy', 'both'], true) && $booking->delivery_mode === 'softcopy') {
+                    $blockedByKirim = $booking->candidates
+                        ->where('attendance_status', '!=', 'absen')
+                        ->first(fn ($c) => is_null($c->step_cetak_at) && !is_null($c->step_kirim_at));
+                    if ($blockedByKirim) {
+                        return back()->with('error', 'Tidak dapat mengubah metode pengiriman ke Hardcopy/Keduanya karena sudah ada kandidat yang melewati tahap Kirim tanpa Cetak. Batalkan tahap Kirim terlebih dahulu.')->with('active_tab', 'jadwal');
+                    }
+                }
+            } else {
+                unset($validated['delivery_mode'], $validated['requires_outgoing_letter']);
+            }
+
+            if (!$request->has('notes_present') && !$request->has('notes')) {
+                unset($validated['notes']);
+            }
+
             if (in_array($validated['payment_workflow_status'], ['lunas', 'lunas_overtime'], true) && !$booking->paid_at) {
                 $validated['paid_at'] = now();
             } elseif (!in_array($validated['payment_workflow_status'], ['lunas', 'lunas_overtime'], true)) {
                 $validated['paid_at'] = null;
             }
 
-            $booking->update($validated);
-            return back()->with('success', 'Skema penagihan dan status pembayaran berhasil diperbarui.');
+            DB::transaction(function () use ($booking, $validated, $hasDeliveryFields) {
+                $booking->update($validated);
+
+                if ($hasDeliveryFields && !$validated['requires_outgoing_letter']) {
+                    $booking->candidates()->whereNotNull('step_surat_keluar_at')->update([
+                        'step_surat_keluar_at' => null,
+                        'step_surat_keluar_by' => null,
+                    ]);
+                }
+
+                if ($hasDeliveryFields && $validated['delivery_mode'] === 'softcopy') {
+                    $booking->candidates()->whereNotNull('step_cetak_at')->update([
+                        'step_cetak_at' => null,
+                        'step_cetak_by' => null,
+                    ]);
+                }
+            });
+
+            if ($hasDeliveryFields) {
+                $booking->refresh();
+                if ($booking->status !== 'batal') {
+                    $booking->syncOverallCompletionStatus();
+                }
+            }
+
+            return back()->with('success', 'Penagihan & pengiriman hasil berhasil diperbarui.')->with('active_tab', 'jadwal');
         }
 
         if ($section === 'schedule') {
@@ -594,14 +689,21 @@ class PsychotestBookingController extends Controller
                 'session_type' => 'required|in:tatap_muka,online',
                 'location' => 'nullable|string|max:255',
                 'requires_outgoing_letter' => 'nullable|boolean',
-                'delivery_mode' => 'required|in:softcopy,hardcopy,both',
+                'delivery_mode' => 'nullable|in:softcopy,hardcopy,both',
                 'status' => 'nullable|in:baru,selesai,batal',
                 'notes' => 'nullable|string',
                 'audit_reason' => 'nullable|string|max:500',
             ]);
 
             unset($validated['audit_reason']);
-            $validated['requires_outgoing_letter'] = $request->boolean('requires_outgoing_letter');
+            $hasDeliveryInSchedule = $request->has('delivery_mode') || $request->has('requires_outgoing_letter_present');
+            if ($hasDeliveryInSchedule) {
+                $validated['delivery_mode'] = $validated['delivery_mode'] ?? $booking->delivery_mode;
+                $validated['requires_outgoing_letter'] = $request->boolean('requires_outgoing_letter');
+            } else {
+                $validated['delivery_mode'] = $booking->delivery_mode;
+                $validated['requires_outgoing_letter'] = (bool) $booking->requires_outgoing_letter;
+            }
 
             $booking->loadMissing('candidates');
             if ($validated['requires_outgoing_letter'] && !$booking->requires_outgoing_letter) {
@@ -609,7 +711,7 @@ class PsychotestBookingController extends Controller
                     ->where('attendance_status', '!=', 'absen')
                     ->first(fn ($c) => is_null($c->step_surat_keluar_at) && (!is_null($c->step_draft_hpp_at) || !is_null($c->step_editing_at) || !is_null($c->step_cetak_at) || !is_null($c->step_approval_at) || !is_null($c->step_kirim_at)));
                 if ($blockedByDraft) {
-                    return back()->with('error', 'Tidak dapat mengaktifkan wajib Surat Keluar karena ada kandidat yang sudah melewati tahap Draft HPP ke atas. Batalkan tahap tersebut terlebih dahulu.');
+                    return back()->with('error', 'Tidak dapat mengaktifkan wajib Surat Keluar karena ada kandidat yang sudah melewati tahap Draft HPP ke atas. Batalkan tahap tersebut terlebih dahulu.')->with('active_tab', 'jadwal');
                 }
             }
 
@@ -618,7 +720,7 @@ class PsychotestBookingController extends Controller
                     ->where('attendance_status', '!=', 'absen')
                     ->first(fn ($c) => is_null($c->step_cetak_at) && !is_null($c->step_kirim_at));
                 if ($blockedByKirim) {
-                    return back()->with('error', 'Tidak dapat mengubah metode pengiriman ke Hardcopy/Keduanya karena sudah ada kandidat yang melewati tahap Kirim tanpa Cetak. Batalkan tahap Kirim terlebih dahulu.');
+                    return back()->with('error', 'Tidak dapat mengubah metode pengiriman ke Hardcopy/Keduanya karena sudah ada kandidat yang melewati tahap Kirim tanpa Cetak. Batalkan tahap Kirim terlebih dahulu.')->with('active_tab', 'jadwal');
                 }
             }
 
@@ -667,7 +769,30 @@ class PsychotestBookingController extends Controller
                 ? 'Booking psikotes berhasil dibatalkan; antrean SLA dan Google Calendar telah diperbarui.'
                 : 'Jadwal & konfigurasi pengiriman psikotes diperbarui.';
 
-            return back()->with('success', $msg);
+            return back()->with('success', $msg)->with('active_tab', 'jadwal');
+        }
+
+        if ($section === 'clients') {
+            $validated = $request->validate([
+                'candidate_kilat' => 'nullable|array',
+            ]);
+
+            $booking->loadMissing('candidates');
+            $oldPsychIds = $booking->candidates->pluck('assigned_psikolog_id')->filter()->unique()->values()->all();
+            $oldDate = $booking->tanggal_dijadwalkan ? Carbon::parse($booking->tanggal_dijadwalkan) : null;
+
+            DB::transaction(function () use ($booking, $validated) {
+                foreach ($booking->candidates as $cand) {
+                    $cand->update([
+                        'is_kilat' => isset($validated['candidate_kilat'][$cand->id]),
+                    ]);
+                }
+            });
+
+            $booking->refresh();
+            $this->slaService->recalculateForBooking($booking, $oldPsychIds, $oldDate);
+
+            return back()->with('success', 'Prioritas layanan peserta berhasil diperbarui.')->with('active_tab', 'klien');
         }
 
         if ($section === 'assignees') {
@@ -683,25 +808,40 @@ class PsychotestBookingController extends Controller
                 'candidate_editor' => 'nullable|array',
                 'candidate_editor.*' => 'nullable|exists:users,id',
                 'candidate_kilat' => 'nullable|array',
+                'allow_custom_roles' => 'nullable|boolean',
             ]);
 
+            $allowCustomRoles = (bool) ($validated['allow_custom_roles'] ?? false);
             $booking->loadMissing('candidates.serviceItem');
+            $roleMatrix = $booking->activeRoleMatrix();
             $oldPsychIds = $booking->candidates->pluck('assigned_psikolog_id')->filter()->unique()->values()->all();
 
-            DB::transaction(function () use ($booking, $validated) {
+            DB::transaction(function () use ($booking, $validated, $allowCustomRoles, $roleMatrix) {
                 $psikologIds = collect();
                 $editorIds = collect();
 
-                foreach ($booking->candidates as $cand) {
-                    $pId = $cand->isSpecialPackage() ? null : ($validated['candidate_psikolog'][$cand->id] ?? null);
-                    $eId = $validated['candidate_editor'][$cand->id] ?? null;
-                    $isKilat = isset($validated['candidate_kilat'][$cand->id]);
+                $hasKilatPayload = $request->has('candidate_kilat');
 
-                    $cand->update([
+                foreach ($booking->candidates as $cand) {
+                    $cand->setRelation('booking', $booking);
+                    $candProfile = $cand->workflowProfile();
+                    $pId = ($allowCustomRoles || $candProfile === 'full')
+                        ? ($validated['candidate_psikolog'][$cand->id] ?? null)
+                        : null;
+                    $eId = ($allowCustomRoles || $candProfile !== 'skorer_only')
+                        ? ($validated['candidate_editor'][$cand->id] ?? null)
+                        : null;
+
+                    $updateData = [
                         'assigned_psikolog_id' => $pId ?: null,
                         'assigned_editor_id' => $eId ?: null,
-                        'is_kilat' => $isKilat,
-                    ]);
+                    ];
+
+                    if ($hasKilatPayload) {
+                        $updateData['is_kilat'] = isset($validated['candidate_kilat'][$cand->id]);
+                    }
+
+                    $cand->update($updateData);
 
                     if ($pId) {
                         $psikologIds->push((int) $pId);
@@ -735,9 +875,9 @@ class PsychotestBookingController extends Controller
                 }
 
                 $batchRoleMap = [
-                    'tester' => $booking->isSpecialNonIndustri() ? [] : ($validated['tester_ids'] ?? []),
+                    'tester' => ($allowCustomRoles || $roleMatrix['tester']) ? ($validated['tester_ids'] ?? []) : [],
                     'skorer_manual' => $validated['skorer_manual_ids'] ?? [],
-                    'skorer_software' => $validated['skorer_software_ids'] ?? [],
+                    'skorer_software' => ($allowCustomRoles || $roleMatrix['skorer_software']) ? ($validated['skorer_software_ids'] ?? []) : [],
                 ];
 
                 foreach ($batchRoleMap as $roleType => $userIds) {
@@ -759,7 +899,7 @@ class PsychotestBookingController extends Controller
             $this->slaService->recalculateForBooking($booking, $oldPsychIds);
             $this->gcalService->syncBooking($booking);
 
-            return back()->with('success', 'Penugasan Psikolog dan Staff berhasil diperbarui dan tersinkron ke Kelola Penugasan.');
+            return back()->with('success', 'Penugasan Psikolog dan Staff berhasil diperbarui dan tersinkron ke Kelola Penugasan.')->with('active_tab', 'tim');
         }
 
         return back();
@@ -851,7 +991,7 @@ class PsychotestBookingController extends Controller
         }
 
         if (!auth()->user()->isAdmin()) {
-            abort(403, 'Hanya Admin yang dapat menandai laporan KILAT terkirim.');
+            abort(403, 'Hanya Admin yang dapat menandai laporan Kilat terkirim.');
         }
 
         [$ok, $message] = $this->workflowService->markKilatSent($booking, $candidate, auth()->user());
@@ -867,17 +1007,16 @@ class PsychotestBookingController extends Controller
 
         $validated = $request->validate([
             'resi_date' => 'required|date',
-            'resi_number' => 'required|string|max:100',
+            'resi_number' => 'nullable|string|max:100',
         ], [
-            'resi_date.required' => 'Tanggal Resi wajib diisi.',
-            'resi_number.required' => 'Nomor Resi wajib diisi.',
+            'resi_date.required' => 'Tanggal Kirim / Ambil wajib diisi.',
         ]);
 
         [$ok, $message] = $this->workflowService->deliverBatchWithResi(
             $booking,
             auth()->user(),
             $validated['resi_date'],
-            $validated['resi_number']
+            $validated['resi_number'] ?? null
         );
 
         return back()->with($ok ? 'success' : 'error', $message);
@@ -913,19 +1052,19 @@ class PsychotestBookingController extends Controller
         $rows = [];
         $rowNo = 1;
         foreach ($recapBookings as $b) {
-            // Opsi A (konfirmasi Kak Ayu): nominal terkunci pada tarif resmi katalog UC PSC (Rp 0 jika skema Gratis '-').
-            $orderFinalAmount = $b->billing_scheme === '-' ? 0.0 : (float) ($b->price ?? 0);
+            // Opsi A + Konfirmasi Gelombang 7 #1: nominal selalu terkunci tarif resmi katalog UC PSC (skema '-' tetap berbayar tanpa invoice Finance).
+            $orderFinalAmount = (float) ($b->price ?? 0);
 
             if ($b->kategori === 'psikotes' && $b->candidates->isNotEmpty()) {
                 $billableCount = $b->candidates->where('attendance_status', '!=', 'absen')->count();
                 foreach ($b->candidates as $cand) {
-                    $unitPrice = ($cand->isAbsent() || $b->billing_scheme === '-')
+                    $unitPrice = $cand->isAbsent()
                         ? 0.0
                         : (float) ($cand->serviceItem?->unit_price ?? ($billableCount > 0 ? ((float) ($b->price ?? 0) / $billableCount) : 0));
 
                     $nameDisplay = $cand->candidate_name
                         . ($b->company?->name ? ' (' . $b->company->name . ')' : '')
-                        . ($cand->is_kilat ? ' [KILAT]' : '')
+                        . ($cand->is_kilat ? ' [Kilat]' : '')
                         . ($cand->isAbsent() ? ' [Absen]' : '');
 
                     $rows[] = [
@@ -990,7 +1129,7 @@ class PsychotestBookingController extends Controller
             'I' => '_I',
             'R' => '_R',
             'v' => '_reguler',
-            '-' => '_gratis',
+            '-' => '_tanpa_invoice',
             default => '_semua',
         };
         $filename = "rekap_bulanan_ucpsc_{$month}{$serviceSuffix}{$schemeSuffix}.xlsx";

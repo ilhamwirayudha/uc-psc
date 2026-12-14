@@ -164,10 +164,12 @@
                         <span class="text-sm font-medium text-black text-right break-all">{{ $clientForm->answers['email'] }}</span>
                     </div>
                     @endif
+                    @if(!empty($clientForm->service_preference))
                     <div class="flex items-center justify-between gap-3">
                         <span class="text-xs font-medium text-slate-500">{{ $isEnglish ? 'Service Preference' : 'Preferensi Layanan' }}</span>
-                        <span class="text-sm font-medium text-black capitalize text-right">{{ $clientForm->service_preference ?? 'Offline di UC PSC' }}</span>
+                        <span class="text-sm font-medium text-black capitalize text-right">{{ $clientForm->service_preference }}</span>
                     </div>
+                    @endif
                 </div>
             </div>
 

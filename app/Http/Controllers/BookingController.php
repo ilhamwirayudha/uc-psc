@@ -363,7 +363,7 @@ class BookingController extends Controller
                 if ($b->status === 'batal') {
                     return false;
                 }
-                if (in_array($b->billing_scheme, ['I', 'R', '-'], true)) {
+                if (in_array($b->billing_scheme, ['I', 'R'], true)) {
                     return false;
                 }
                 $isBasePaid = in_array($b->payment_workflow_status, ['lunas', 'lunas_overtime'], true);
@@ -571,8 +571,10 @@ class BookingController extends Controller
         $query = $this->buildScopedBookingQuery($request, 'psikotes', [
             'company:id,name',
             'client:id,name,pic_name,notes',
-            'candidates:id,booking_id,candidate_name,assigned_psikolog_id,is_kilat,kilat_sent_at,step_psikotes_at,step_skoring_at,step_draft_hpp_at,step_editing_at,step_approval_at,step_cetak_at,step_kirim_at,attendance_status,client_deadline_date,psychologist_deadline_date',
+            'candidates:id,booking_id,booking_service_item_id,candidate_name,assigned_psikolog_id,assigned_editor_id,is_kilat,kilat_sent_at,step_psikotes_at,step_skoring_at,step_draft_hpp_at,step_editing_at,step_approval_at,step_cetak_at,step_kirim_at,attendance_status,client_deadline_date,psychologist_deadline_date',
             'candidates.assignedPsikolog:id,name',
+            'candidates.serviceItem:id,service_tier,service_package_key,service_package_name',
+            'serviceItems:id,booking_id,service_tier,service_package_key,service_package_name',
             'assignees:id,booking_id,user_id,counselor_id,role_type',
             'assignees.counselor:id,name',
         ]);
@@ -589,21 +591,19 @@ class BookingController extends Controller
             $billingFilter = null;
         }
 
-        // Filter Status Bayar (khusus Admin/Staf — Opsi A 3 status + Rekap Bulanan)
+        // Filter Status Bayar (khusus Admin/Staf — Opsi A 3 status + Rekap Bulanan; skema '-' Tanpa Invoice Finance tetap dipantau sampai Lunas)
         $paymentFilter = $request->input('payment');
         if ($isAdminOrStaff && in_array($paymentFilter, ['belum', 'belum_bayar', 'menunggu_bayar', 'lunas', 'rekap'], true)) {
             if ($paymentFilter === 'lunas') {
-                $query->where(fn ($q) => $q
-                    ->whereIn('bookings.payment_workflow_status', ['lunas', 'lunas_overtime'])
-                    ->orWhere('bookings.billing_scheme', '-'));
+                $query->whereIn('bookings.payment_workflow_status', ['lunas', 'lunas_overtime']);
             } elseif ($paymentFilter === 'rekap') {
                 $query->whereIn('bookings.billing_scheme', ['I', 'R']);
             } elseif ($paymentFilter === 'menunggu_bayar') {
-                $query->where(fn ($q) => $q->whereNull('bookings.billing_scheme')->orWhere('bookings.billing_scheme', 'v'))
+                $query->where(fn ($q) => $q->whereNull('bookings.billing_scheme')->orWhereIn('bookings.billing_scheme', ['v', '-']))
                     ->whereIn('bookings.payment_workflow_status', ['menunggu_bayar', 'draft_ke_finance']);
             } else {
                 // 'belum' atau 'belum_bayar'
-                $query->where(fn ($q) => $q->whereNull('bookings.billing_scheme')->orWhere('bookings.billing_scheme', 'v'))
+                $query->where(fn ($q) => $q->whereNull('bookings.billing_scheme')->orWhereIn('bookings.billing_scheme', ['v', '-']))
                     ->where(fn ($q) => $q->whereNull('bookings.payment_workflow_status')->orWhereNotIn('bookings.payment_workflow_status', ['menunggu_bayar', 'draft_ke_finance', 'lunas', 'lunas_overtime']));
             }
         } else {
@@ -625,7 +625,7 @@ class BookingController extends Controller
             $query->orderByRaw("COALESCE(bookings.billing_scheme, 'v') {$pDir}")
                   ->orderBy('bookings.id', 'desc');
         } elseif ($pSort === 'bayar') {
-            $query->orderByRaw("CASE WHEN bookings.billing_scheme = '-' OR bookings.payment_workflow_status IN ('lunas', 'lunas_overtime') THEN 2 WHEN bookings.billing_scheme IN ('I', 'R') THEN 1 ELSE 0 END {$pDir}")
+            $query->orderByRaw("CASE WHEN bookings.payment_workflow_status IN ('lunas', 'lunas_overtime') THEN 2 WHEN bookings.billing_scheme IN ('I', 'R') THEN 1 ELSE 0 END {$pDir}")
                   ->orderBy('bookings.id', 'desc');
         } else {
             // Default: tanggal
@@ -654,14 +654,14 @@ class BookingController extends Controller
                 }
                 if ($isAdminOrStaff && $paymentFilter) {
                     if ($paymentFilter === 'lunas') {
-                        $q->where(fn ($pq) => $pq->whereIn('payment_workflow_status', ['lunas', 'lunas_overtime'])->orWhere('billing_scheme', '-'));
+                        $q->whereIn('payment_workflow_status', ['lunas', 'lunas_overtime']);
                     } elseif ($paymentFilter === 'rekap') {
                         $q->whereIn('billing_scheme', ['I', 'R']);
                     } elseif ($paymentFilter === 'menunggu_bayar') {
-                        $q->where(fn ($pq) => $pq->whereNull('billing_scheme')->orWhere('billing_scheme', 'v'))
+                        $q->where(fn ($pq) => $pq->whereNull('billing_scheme')->orWhereIn('billing_scheme', ['v', '-']))
                           ->whereIn('payment_workflow_status', ['menunggu_bayar', 'draft_ke_finance']);
                     } else {
-                        $q->where(fn ($pq) => $pq->whereNull('billing_scheme')->orWhere('billing_scheme', 'v'))
+                        $q->where(fn ($pq) => $pq->whereNull('billing_scheme')->orWhereIn('billing_scheme', ['v', '-']))
                           ->where(fn ($pq) => $pq->whereNull('payment_workflow_status')->orWhereNotIn('payment_workflow_status', ['menunggu_bayar', 'draft_ke_finance', 'lunas', 'lunas_overtime']));
                     }
                 }
@@ -709,7 +709,7 @@ class BookingController extends Controller
         }
         $unbookedFormsCount = $unbookedForms->count();
 
-        $allowedTabs = ['menunggu_jadwal', 'terbooking', 'sedang_berjalan', 'daily_psikotes', 'kilat', 'terkirim', 'semua', 'berjalan', 'selesai'];
+        $allowedTabs = ['menunggu_jadwal', 'terbooking', 'sedang_berjalan', 'kilat', 'terkirim', 'semua', 'berjalan', 'selesai'];
         if ($isAdminOrStaff) {
             $allowedTabs[] = 'belum_dibooking';
         }
@@ -943,11 +943,6 @@ class BookingController extends Controller
             }
         }
 
-        if ($validated['billing_scheme'] === '-') {
-            $validated['payment_workflow_status'] = 'lunas';
-            $validated['paid_at'] = now();
-        }
-
         // Kalkulasi otomatis overtime konseling bila Jam Mulai & Jam Selesai diisi > 90 menit
         if ($validated['kategori'] === 'konseling' && !empty($validated['session_start']) && !empty($validated['session_end'])) {
             $sh = (int) substr((string) $validated['session_start'], 0, 2);
@@ -966,9 +961,7 @@ class BookingController extends Controller
                     $validated['is_overtime'] = true;
                     $validated['overtime_minutes'] = $totalMins - $standard;
                     $validated['overtime_units'] = $otUnits;
-                    if (($validated['billing_scheme'] ?? 'v') === '-') {
-                        $validated['overtime_payment_status'] = 'lunas';
-                    } elseif (empty($validated['overtime_payment_status']) || $validated['overtime_payment_status'] === 'tidak_ada') {
+                    if (empty($validated['overtime_payment_status']) || $validated['overtime_payment_status'] === 'tidak_ada') {
                         $validated['overtime_payment_status'] = 'menunggu_nota';
                     }
                 } else {

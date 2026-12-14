@@ -7,7 +7,7 @@
 
 @section('content')
 @php
-    $totalOfficialAmount = $recapBookings->sum(fn ($b) => ($b->billing_scheme === '-' ? 0.0 : (float) ($b->price ?? 0)) + $b->overtime_recap_base_amount + $b->reschedule_penalty_recap_amount);
+    $totalOfficialAmount = $recapBookings->sum(fn ($b) => (float) ($b->price ?? 0) + $b->overtime_recap_base_amount + $b->reschedule_penalty_recap_amount);
     $konselingCount = $recapBookings->where('kategori', 'konseling')->count();
     $psikotesCount = $recapBookings->where('kategori', 'psikotes')->count();
     $thisMonthKey = now('Asia/Jakarta')->format('Y-m');
@@ -46,7 +46,7 @@
                     <option value="v" {{ $scheme === 'v' ? 'selected' : '' }}>Reguler (v)</option>
                     <option value="I" {{ $scheme === 'I' ? 'selected' : '' }}>Internal UC / HCM (I)</option>
                     <option value="R" {{ $scheme === 'R' ? 'selected' : '' }}>Rekap Perusahaan (R)</option>
-                    <option value="-" {{ $scheme === '-' ? 'selected' : '' }}>Gratis / Deal Khusus (-)</option>
+                    <option value="-" {{ $scheme === '-' ? 'selected' : '' }}>Tanpa Invoice Finance (-)</option>
                 </select>
             </div>
             @if($hasExtraFilter)
@@ -137,7 +137,7 @@
                             $otUnits = max(1, (int) ($b->overtime_units ?: 1));
                             $reschPenalty = $b->reschedule_penalty_recap_amount;
                             $effectiveCode = $b->billing_scheme ?: 'v';
-                            $rowOfficialTotal = ($effectiveCode === '-' ? 0.0 : (float) ($b->price ?? 0)) + $otBase + $reschPenalty;
+                            $rowOfficialTotal = (float) ($b->price ?? 0) + $otBase + $reschPenalty;
                             $orgLabel = $b->company?->name
                                 ?? ($b->kategori === 'konseling'
                                     ? ($effectiveCode === 'I' ? 'Internal UC / HCM' : 'Pribadi')
@@ -156,7 +156,7 @@
                                     @if($b->kategori === 'psikotes' && $b->candidates->isNotEmpty())
                                         <div class="space-y-0.5">
                                             @foreach($b->candidates as $cand)
-                                                <span class="block whitespace-nowrap">{{ $cand->candidate_name }}{{ $cand->is_kilat ? ' [KILAT]' : '' }}{{ $cand->isAbsent() ? ' (Absen)' : '' }}</span>
+                                                <span class="block whitespace-nowrap">{{ $cand->candidate_name }}{{ $cand->is_kilat ? ' [Kilat]' : '' }}{{ $cand->isAbsent() ? ' (Absen)' : '' }}</span>
                                             @endforeach
                                         </div>
                                     @else
@@ -168,7 +168,13 @@
                             <td class="p-0">
                                 <a href="{{ $detailUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-[13px] font-medium whitespace-nowrap">
                                     @if($b->kategori === 'psikotes')
-                                        {{ $b->service_package_name ?: '-' }} ({{ $billableCand }}/{{ $totalCand }} hadir{{ $absentCand > 0 ? ', ' . $absentCand . ' absen' : '' }})
+                                        @php
+                                            $rawPkgLabel = trim((string) ($b->service_package_name ?: '-'));
+                                            $cleanPkgLabel = preg_match_all('/\(\d+\)/', $rawPkgLabel) === 1
+                                                ? trim((string) preg_replace('/\s*\(\d+\)\s*$/', '', $rawPkgLabel))
+                                                : $rawPkgLabel;
+                                        @endphp
+                                        {{ $cleanPkgLabel }} · {{ $billableCand }}/{{ $totalCand }} hadir{{ $absentCand > 0 ? ', ' . $absentCand . ' absen' : '' }}
                                     @else
                                         {{ $counselingPkgLabel }}
                                     @endif
@@ -177,7 +183,7 @@
                             <td class="p-0"><a href="{{ $detailUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-[13px] font-medium whitespace-nowrap">Rp {{ number_format($rowOfficialTotal, 0, ',', '.') }}</a></td>
                             <td class="p-0">
                                 <a href="{{ $detailUrl }}" class="block w-full h-full px-6 py-3.5 text-black text-[13px] font-medium whitespace-nowrap">
-                                    {{ $effectiveCode === '-' ? 'Gratis / Deal Khusus' : match($b->payment_workflow_status) {
+                                    {{ match($b->payment_workflow_status) {
                                         'lunas', 'lunas_overtime' => 'Lunas',
                                         'draft_ke_finance', 'menunggu_bayar' => 'Menunggu Bayar',
                                         default => ($b->isPaid() ? 'Lunas' : (in_array($effectiveCode, ['I', 'R'], true) ? 'Rekap Bulanan' : 'Belum Bayar')),

@@ -4,7 +4,6 @@
 @section('page-title', 'Edit Booking #' . $booking->id)
 @section('breadcrumbs')
     <x-ui.breadcrumbs :items="[
-        ['label' => 'Layanan & Jadwal'],
         [
             'label' => $booking->kategori === 'psikotes' ? 'Layanan Psikotes' : 'Layanan Konseling',
             'url' => $booking->kategori === 'psikotes' ? route('bookings.psychotest') : route('bookings.counseling'),

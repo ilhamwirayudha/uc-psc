@@ -89,5 +89,7 @@ class PublicMediaStorageTest extends TestCase
 
         PublicMediaStorage::delete($path);
         Storage::disk('public')->assertMissing($path);
+        $this->assertNull(PublicMediaStorage::url($path));
+        $this->assertNull(PublicMediaStorage::url('avatars/non-existent-local-file.webp'));
     }
 }

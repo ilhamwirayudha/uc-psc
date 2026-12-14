@@ -156,6 +156,7 @@
     testerIds: @js(array_map('strval', (array) old('tester_ids', []))),
     skorerManualIds: @js(array_map('strval', (array) old('skorer_manual_ids', []))),
     skorerSoftwareIds: @js(array_map('strval', (array) old('skorer_software_ids', []))),
+    showAllRolesCustom: {{ old('allow_custom_roles') ? 'true' : 'false' }},
 
     // State modal unsaved, Biodata Klien, & Quick-Add Perusahaan Baru
     showBiodataModal: false,
@@ -201,6 +202,9 @@
         }
         if (this.isEditingClients) {
             this.hydrateClientDrafts();
+            if (this.clientSourceKind === 'mna' && this.draftManualCandidates.length === 0) {
+                this.addDraftManualCandidate();
+            }
         }
     },
 
@@ -556,16 +560,82 @@
         }
     },
 
+    get clientSourceKind() {
+        const first = this.items[0];
+        if (!first) return 'industri';
+        if (first.service_tier === 'industri') return 'industri';
+        if (first.service_tier === 'non_industri_bakat_minat') return 'bakat_minat';
+        if (first.service_tier === 'non_industri_khusus') {
+            return this.isItemUcsMnaOnlineOnly(first) ? 'mna' : 'konseling_psikotes';
+        }
+        return 'bakat_minat';
+    },
+
+    onClientSourceSelect(nextKind) {
+        const prevKind = this.clientSourceKind;
+        if (prevKind === nextKind) return;
+        if (nextKind === 'industri') {
+            this.items = [{ service_tier: 'industri', service_package_key: this.defaultPackageForTier('industri'), quantity: 1 }];
+        } else if (nextKind === 'bakat_minat') {
+            this.items = [{ service_tier: 'non_industri_bakat_minat', service_package_key: this.defaultPackageForTier('non_industri_bakat_minat'), quantity: 1 }];
+        } else if (nextKind === 'mna') {
+            this.items = [{ service_tier: 'non_industri_khusus', service_package_key: 'ucs_med_mmpi', quantity: 1 }];
+        } else if (nextKind === 'konseling_psikotes') {
+            this.items = [{ service_tier: 'non_industri_khusus', service_package_key: 'konseling_ssct_epps', quantity: 1 }];
+        }
+        this.syncSessionTypeForPackages();
+        this.syncModeAndSourceFromPrimaryPackage(prevKind);
+    },
+
+    syncModeAndSourceFromPrimaryPackage(prevKind) {
+        const nextKind = this.clientSourceKind;
+        this.mode = nextKind === 'industri' ? 'industri' : 'non_industri';
+        if (prevKind === nextKind) return;
+
+        this.selectedFormIds = [];
+        this.selectedCounselingClientIds = [];
+        this.draftSelectedFormIds = [];
+        this.draftKilatFormIds = [];
+        this.draftSelectedCounselingClientIds = [];
+        this.draftKilatCounselingClientIds = [];
+        this.draftManualCandidates = [];
+        this.pinnedFormIdsAtEditStart = [];
+        this.candidateRows = [];
+        this.draftClientError = '';
+        this.resetClientFilters();
+        this.items = [this.items[0]];
+        this.items[0].quantity = 1;
+        this.isEditingClients = true;
+
+        if (nextKind === 'mna') {
+            this.addDraftManualCandidate();
+        }
+    },
+
     get draftTotalCount() {
-        return this.draftSelectedFormIds.length
-            + (this.mode === 'non_industri' ? this.draftSelectedCounselingClientIds.length : 0)
-            + this.draftManualCandidates.length;
+        if (this.clientSourceKind === 'mna') {
+            return this.draftManualCandidates.length;
+        }
+        if (this.clientSourceKind === 'konseling_psikotes') {
+            return this.draftSelectedCounselingClientIds.length;
+        }
+        if (this.clientSourceKind === 'bakat_minat') {
+            return this.draftSelectedFormIds.length;
+        }
+        return this.draftSelectedFormIds.length + this.draftManualCandidates.length;
     },
 
     get draftKilatCount() {
-        const counselingKilat = this.mode === 'non_industri' ? this.draftKilatCounselingClientIds.length : 0;
-        const manualKilat = this.draftManualCandidates.filter(m => Boolean(m.is_kilat)).length;
-        return this.draftKilatFormIds.length + counselingKilat + manualKilat;
+        if (this.clientSourceKind === 'mna') {
+            return this.draftManualCandidates.filter(m => Boolean(m.is_kilat)).length;
+        }
+        if (this.clientSourceKind === 'konseling_psikotes') {
+            return this.draftKilatCounselingClientIds.length;
+        }
+        if (this.clientSourceKind === 'bakat_minat') {
+            return this.draftKilatFormIds.length;
+        }
+        return this.draftKilatFormIds.length + this.draftManualCandidates.filter(m => Boolean(m.is_kilat)).length;
     },
 
     get committedKilatCount() {
@@ -680,17 +750,26 @@
     },
 
     saveClientSelection() {
-        const activeCounselingIds = this.mode === 'non_industri' ? this.draftSelectedCounselingClientIds : [];
-        const activeManuals = this.draftManualCandidates;
-        if (this.draftSelectedFormIds.length === 0 && activeCounselingIds.length === 0 && activeManuals.length === 0) {
-            this.draftClientError = this.mode === 'industri'
-                ? 'Pilih minimal 1 peserta dari formulir atau tambahkan slot kandidat perusahaan terlebih dahulu.'
-                : 'Pilih minimal 1 peserta (dari formulir, klien konseling, atau peserta MNA) sebelum menyimpan.';
+        const kind = this.clientSourceKind;
+        const activeFormIds = (kind === 'industri' || kind === 'bakat_minat') ? this.draftSelectedFormIds : [];
+        const activeCounselingIds = kind === 'konseling_psikotes' ? this.draftSelectedCounselingClientIds : [];
+        const activeManuals = (kind === 'industri' || kind === 'mna') ? this.draftManualCandidates : [];
+
+        if (activeFormIds.length === 0 && activeCounselingIds.length === 0 && activeManuals.length === 0) {
+            if (kind === 'mna') {
+                this.draftClientError = 'Tambahkan minimal 1 peserta MNA sebelum menyimpan.';
+            } else if (kind === 'konseling_psikotes') {
+                this.draftClientError = 'Pilih minimal 1 klien konseling terdaftar sebelum menyimpan.';
+            } else if (kind === 'industri') {
+                this.draftClientError = 'Pilih minimal 1 peserta dari formulir atau tambahkan slot kandidat perusahaan terlebih dahulu.';
+            } else {
+                this.draftClientError = 'Pilih minimal 1 peserta dari daftar formulir terlebih dahulu sebelum menyimpan.';
+            }
             return;
         }
 
         if (activeManuals.some(m => !String(m.candidate_name || '').trim())) {
-            this.draftClientError = this.mode === 'industri'
+            this.draftClientError = kind === 'industri'
                 ? 'Isi nama lengkap pada seluruh slot kandidat perusahaan sebelum menyimpan.'
                 : 'Isi nama lengkap pada seluruh peserta MNA sebelum menyimpan.';
             return;
@@ -709,7 +788,7 @@
             }
         });
 
-        this.selectedFormIds = [...this.draftSelectedFormIds];
+        this.selectedFormIds = [...activeFormIds];
         this.selectedCounselingClientIds = [...activeCounselingIds];
         const kilatSet = new Set(this.draftKilatFormIds.map(id => Number(id)));
         const counselingKilatSet = new Set(this.draftKilatCounselingClientIds.map(id => Number(id)));
@@ -793,20 +872,6 @@
         });
 
         this.candidateRows = nextRows;
-
-        // Auto-pilih paket Non-Industri Khusus sesuai sumber peserta bila masih pada paket default
-        if (this.mode === 'non_industri' && this.items.length === 1 && this.items[0].service_tier === 'non_industri_bakat_minat') {
-            if (this.selectedFormIds.length === 0 && activeCounselingIds.length > 0 && activeManuals.length === 0) {
-                this.items[0].service_tier = 'non_industri_khusus';
-                this.items[0].service_package_key = 'konseling_ssct_epps';
-                this.syncSessionTypeForPackages();
-            } else if (this.selectedFormIds.length === 0 && activeCounselingIds.length === 0 && activeManuals.length > 0) {
-                this.items[0].service_tier = 'non_industri_khusus';
-                this.items[0].service_package_key = 'ucs_med_mmpi';
-                this.syncSessionTypeForPackages();
-            }
-        }
-
         this.syncItemQuantities();
         this.draftClientError = '';
         this.resetClientFilters();
@@ -827,17 +892,18 @@
     },
 
     get tierOptionsForMode() {
-        if (this.mode === 'non_industri') {
-            return [
-                { value: 'non_industri_bakat_minat', label: 'Psikotes Non-Industri Bakat Minat Biasa' },
-                { value: 'non_industri_khusus', label: 'Psikotes Non-Industri Khusus' },
-            ];
-        }
+        @if($isDirectNonIndustriOrWna)
         return [
-            { value: 'industri', label: 'Psikotes Industri' },
-            { value: 'non_industri_bakat_minat', label: 'Psikotes Non-Industri Bakat Minat Biasa' },
-            { value: 'non_industri_khusus', label: 'Psikotes Non-Industri Khusus' },
+            { value: 'non_industri_bakat_minat', label: 'Non-Industri Bakat Minat Biasa' },
+            { value: 'non_industri_khusus', label: 'Non-Industri Khusus' },
         ];
+        @else
+        return [
+            { value: 'industri', label: 'Industri' },
+            { value: 'non_industri_bakat_minat', label: 'Non-Industri Bakat Minat Biasa' },
+            { value: 'non_industri_khusus', label: 'Non-Industri Khusus' },
+        ];
+        @endif
     },
 
     defaultPackageForTier(tier) {
@@ -925,6 +991,7 @@
     },
 
     onItemMethodChange(item, newMethod) {
+        const prevKind = this.clientSourceKind;
         if (item.service_tier === 'non_industri_khusus') {
             if (newMethod === 'ucs_mna_online') {
                 this.sessionType = 'online';
@@ -934,6 +1001,9 @@
             } else {
                 this.sessionType = newMethod === 'konseling_offline' ? 'tatap_muka' : 'online';
                 item.service_package_key = 'konseling_ssct_epps';
+            }
+            if (item === this.items[0]) {
+                this.syncModeAndSourceFromPrimaryPackage(prevKind);
             }
             return;
         }
@@ -985,14 +1055,22 @@
     },
 
     onItemTierChange(item) {
+        const prevKind = this.clientSourceKind;
         item.service_package_key = this.defaultPackageForTier(item.service_tier);
         this.syncSessionTypeForPackages();
+        if (item === this.items[0]) {
+            this.syncModeAndSourceFromPrimaryPackage(prevKind);
+        }
     },
 
     onItemFormatChange(item, newFormat) {
+        const prevKind = this.clientSourceKind;
         const cur = this.packageMeta(item) || {};
         item.service_package_key = this.resolvePackageKey(item.service_tier, newFormat, cur.level || '', cur.kategori || '');
         this.syncSessionTypeForPackages();
+        if (item === this.items[0]) {
+            this.syncModeAndSourceFromPrimaryPackage(prevKind);
+        }
     },
 
     onItemLevelChange(item, newLevel) {
@@ -1055,6 +1133,116 @@
         return this.items.some(it => it.service_tier === 'non_industri_khusus');
     },
 
+    itemWorkflowProfile(it) {
+        const tier = String(it?.service_tier || '').toLowerCase();
+        const key = String(it?.service_package_key || '').toLowerCase();
+        const session = String(this.sessionType || 'online').toLowerCase();
+        if (key === 'konseling_ssct_epps') {
+            return 'skorer_only';
+        }
+        if (tier === 'non_industri_khusus') {
+            return 'skorer_editor';
+        }
+        if (tier === 'non_industri_bakat_minat' && session === 'online' && key.startsWith('short_')) {
+            return 'skorer_editor';
+        }
+        return 'full';
+    },
+
+    get activeRoleMatrix() {
+        const profiles = this.items.length > 0
+            ? this.items.map(it => this.itemWorkflowProfile(it))
+            : ['full'];
+        const hasFull = profiles.includes('full');
+        const hasEditorNeed = hasFull || profiles.includes('skorer_editor');
+        const allSkorerOnly = profiles.every(p => p === 'skorer_only');
+        const isOffline = String(this.sessionType || 'online') === 'tatap_muka';
+
+        return {
+            psikolog: hasFull,
+            tester: hasFull,
+            skorer_manual: true,
+            skorer_software: isOffline && !allSkorerOnly,
+            editor: hasEditorNeed,
+            all_skorer_only: allSkorerOnly,
+        };
+    },
+
+    get showTesterRole() {
+        return this.showAllRolesCustom || this.activeRoleMatrix.tester;
+    },
+
+    get showSkorerSoftwareRole() {
+        return this.showAllRolesCustom || this.activeRoleMatrix.skorer_software;
+    },
+
+    get showPsikologRole() {
+        return this.showAllRolesCustom || this.activeRoleMatrix.psikolog;
+    },
+
+    get showEditorRole() {
+        return this.showAllRolesCustom || this.activeRoleMatrix.editor;
+    },
+
+    get isSingleClientInlineMode() {
+        return this.candidateRows.length === 1 && this.items.length <= 1;
+    },
+
+    get singleCandidateLabel() {
+        const c = this.candidateRows[0];
+        if (!c) return '';
+        return c.candidate_name + (c.is_kilat ? ' · Kilat' : '');
+    },
+
+    get singleCandidatePsikologId() {
+        return this.candidateRows[0]?.assigned_psikolog_id ?? '';
+    },
+
+    set singleCandidatePsikologId(val) {
+        if (this.candidateRows[0]) {
+            this.candidateRows[0].assigned_psikolog_id = val;
+        }
+    },
+
+    get singleCandidateEditorId() {
+        return this.candidateRows[0]?.assigned_editor_id ?? '';
+    },
+
+    set singleCandidateEditorId(val) {
+        if (this.candidateRows[0]) {
+            this.candidateRows[0].assigned_editor_id = val;
+        }
+    },
+
+    get singleCandidateTargetPosition() {
+        return this.candidateRows[0]?.target_position ?? '';
+    },
+
+    set singleCandidateTargetPosition(val) {
+        if (this.candidateRows[0]) {
+            this.candidateRows[0].target_position = val;
+        }
+    },
+
+    get showCandidateAssignmentTable() {
+        if (this.isSingleClientInlineMode) {
+            return false;
+        }
+        return this.mode === 'industri' || this.items.length > 1 || this.showPsikologRole || this.showEditorRole;
+    },
+
+    get visibleBatchRoleGridClass() {
+        let count = 1 + (this.showTesterRole ? 1 : 0) + (this.showSkorerSoftwareRole ? 1 : 0);
+        if (this.isSingleClientInlineMode) {
+            count += (this.showPsikologRole ? 1 : 0) + (this.showEditorRole ? 1 : 0);
+        }
+        if (count >= 5) return 'md:grid-cols-2 lg:grid-cols-3';
+        if (count === 4) return 'md:grid-cols-2';
+        if (count === 3) return 'md:grid-cols-3';
+        if (count === 2) return 'md:grid-cols-2';
+        return 'md:grid-cols-1';
+    },
+
     get psychologistQuotaSummary() {
         const counts = {};
         this.candidateRows.forEach(c => {
@@ -1083,6 +1271,23 @@
         return parts.join(', ') || '-';
     },
 
+    staffNamesSummary(ids) {
+        const names = (ids || [])
+            .map(id => this.staffs.find(x => String(x.id) === String(id))?.name)
+            .filter(Boolean);
+        return names.length > 0 ? names.join(', ') : '-';
+    },
+
+    get singleCandidatePsikologName() {
+        if (!this.singleCandidatePsikologId) return '-';
+        return this.counselors.find(x => String(x.id) === String(this.singleCandidatePsikologId))?.name || '-';
+    },
+
+    get singleCandidateEditorName() {
+        if (!this.singleCandidateEditorId) return '-';
+        return this.staffs.find(x => String(x.id) === String(this.singleCandidateEditorId))?.name || '-';
+    },
+
     get kilatPriorityInfo() {
         const kilatCounts = {};
         for (const c of this.candidateRows) {
@@ -1094,9 +1299,9 @@
         if (multi.length > 0) {
             const parts = multi.map(([id, cnt]) => {
                 const p = this.counselors.find(x => String(x.id) === String(id));
-                return `${p ? p.name : 'Psikolog'} (${cnt} KILAT)`;
+                return `${p ? p.name : 'Psikolog'} (${cnt} Kilat)`;
             });
-            return `Catatan Prioritas: ${parts.join(', ')} — seluruh kandidat KILAT akan didahulukan di urutan SLA terdepan.`;
+            return `Catatan Kilat: ${parts.join(', ')} — seluruh kandidat Kilat akan didahulukan di urutan SLA terdepan.`;
         }
         return '';
     },
@@ -1138,6 +1343,13 @@
 
     <form method="POST" action="{{ route('psychotest-bookings.store') }}" class="space-y-6">
         @csrf
+        <input type="hidden" name="mode" :value="mode">
+
+        <datalist id="pic-name-suggestions">
+            @foreach(($existingPicNames ?? collect()) as $picOption)
+                <option value="{{ $picOption }}"></option>
+            @endforeach
+        </datalist>
 
         {{-- Card 1: Pilih Daftar Klien --}}
         <div class="glass-card rounded-2xl">
@@ -1145,25 +1357,26 @@
                 <h3 class="text-base font-bold text-white truncate">Pilih Daftar Klien</h3>
                 <span class="text-xs text-purple-100 font-medium whitespace-nowrap"
                       x-text="isEditingClients
-                        ? (draftTotalCount + ' Peserta Dipilih' + (draftKilatCount > 0 ? ' · ' + draftKilatCount + ' KILAT' : '') + ' (Mode Edit)')
-                        : (candidateRows.length + ' Peserta Terpilih' + (committedKilatCount > 0 ? ' · ' + committedKilatCount + ' KILAT' : ''))"></span>
+                        ? (draftTotalCount + ' Peserta Dipilih' + (draftKilatCount > 0 ? ' · ' + draftKilatCount + ' Kilat' : '') + ' (Mode Edit)')
+                        : (candidateRows.length + ' Peserta Terpilih' + (committedKilatCount > 0 ? ' · ' + committedKilatCount + ' Kilat' : ''))"></span>
             </div>
 
             <div class="p-6 space-y-5">
-                @if($isDirectNonIndustriOrWna)
-                    <input type="hidden" name="mode" :value="mode">
-                @else
-                    <div class="grid grid-cols-1 gap-4" :class="mode === 'industri' ? 'md:grid-cols-3' : 'md:grid-cols-2'">
+                @if(!$isDirectNonIndustriOrWna)
+                    <div class="grid grid-cols-1 gap-4"
+                         :class="clientSourceKind === 'industri' ? 'md:grid-cols-3' : (clientSourceKind === 'mna' ? 'md:grid-cols-2' : 'md:grid-cols-1')">
                         <div>
                             <label class="text-xs font-medium text-slate-500 mb-1 block">Jenis Layanan Psikotes *</label>
-                            <select name="mode" x-model="mode" @change="onModeChange()"
-                                class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] bg-white text-sm font-medium text-black min-h-[42px]">
+                            <select :value="clientSourceKind" @change="onClientSourceSelect($event.target.value)"
+                                class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] bg-white text-sm font-medium text-black min-h-[42px] cursor-pointer">
                                 <option value="industri">Psikotes Industri (Perusahaan)</option>
-                                <option value="non_industri">Psikotes Non-Industri (Individu / Khusus)</option>
+                                <option value="bakat_minat">Psikotes Non-Industri — Bakat Minat Biasa</option>
+                                <option value="mna">Psikotes Non-Industri Khusus — MNA (Tanpa FRH)</option>
+                                <option value="konseling_psikotes">Psikotes Non-Industri Khusus — Konseling Psikotes (SSCT - EPPS)</option>
                             </select>
                         </div>
 
-                        <div x-show="mode === 'industri'">
+                        <div x-show="clientSourceKind === 'industri'" x-cloak>
                             <div class="flex items-center justify-between mb-1">
                                 <label class="text-xs font-medium text-slate-500 block">Perusahaan *</label>
                                 <button type="button" @click="openQuickCompanyModal()"
@@ -1171,7 +1384,8 @@
                                     + Perusahaan Baru
                                 </button>
                             </div>
-                            <select name="company_id" x-model="companyId" @change="onCompanyChange()" :required="mode === 'industri'"
+                            <select name="company_id" x-model="companyId" @change="onCompanyChange()"
+                                :disabled="clientSourceKind !== 'industri'" :required="clientSourceKind === 'industri'"
                                 class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] bg-white text-sm font-medium text-black min-h-[42px]">
                                 <option value="">-- Pilih Perusahaan --</option>
                                 <template x-for="comp in companies" :key="comp.id">
@@ -1180,72 +1394,94 @@
                             </select>
                         </div>
 
-                        <div>
-                            <label class="text-xs font-medium text-slate-500 mb-1 block">Nama PIC (Jika Perusahaan / MNA)</label>
-                            <input type="text" name="pic_name" x-model="picName" list="pic-name-suggestions" placeholder="Contoh: Ibu Nana (PIC MNA / HRD)"
+                        <div x-show="clientSourceKind === 'industri' || clientSourceKind === 'mna'" x-cloak>
+                            <label class="text-xs font-medium text-slate-500 mb-1 block"
+                                   x-text="clientSourceKind === 'mna' ? 'Nama PIC (MNA / Prodi / Koordinator)' : 'Nama PIC (Perusahaan)'"></label>
+                            <input type="text" name="pic_name" x-model="picName" list="pic-name-suggestions"
+                                :disabled="clientSourceKind !== 'industri' && clientSourceKind !== 'mna'"
+                                :placeholder="clientSourceKind === 'mna' ? 'Contoh: Ibu Nana (PIC MNA)' : 'Contoh: Ibu Nini (HRD)'"
                                 class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] bg-white text-sm font-medium text-black min-h-[42px]">
                         </div>
                     </div>
+                @else
+                    <div x-show="clientSourceKind === 'mna'" x-cloak>
+                        <label class="text-xs font-medium text-slate-500 mb-1 block">Nama PIC (MNA / Prodi / Koordinator)</label>
+                        <input type="text" name="pic_name" x-model="picName" list="pic-name-suggestions"
+                            :disabled="clientSourceKind !== 'mna'"
+                            placeholder="Contoh: Ibu Nana (PIC MNA)"
+                            class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] bg-white text-sm font-medium text-black min-h-[42px]">
+                    </div>
                 @endif
 
-                {{-- Unified Section: Daftar Peserta (Struktur Kolom 100% Sama antara Mode View & Mode Tambah Peserta) --}}
+                {{-- Unified Section: Daftar Peserta (Kontekstual per Jalur Layanan, Struktur 3 Kolom Identik) --}}
                 <div class="space-y-3">
-                    {{-- Toolbar Pencarian, Filter Jenis Formulir, Tanggal Masuk, Terpilih, & Pilih Semua (Mode Edit) --}}
+                    {{-- Toolbar Kontekstual Mode Edit --}}
                     <div x-show="isEditingClients" x-cloak class="flex flex-wrap items-center justify-between gap-3 pb-1">
+                        {{-- Sisi Kiri Toolbar: Filter Formulir / Pencarian Klien Konseling / Keterangan MNA --}}
                         <div class="flex flex-wrap items-center gap-2.5 flex-1 min-w-0">
-                            <div class="relative w-full sm:w-64">
-                                <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-                                <input type="text" x-model="formSearch" placeholder="Cari nama klien..."
-                                    class="w-full h-[42px] pl-10 pr-9 rounded-lg border border-[#D9C2F0] bg-white text-sm font-medium text-black placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-purple-deep">
-                                <button type="button" x-show="formSearch.length > 0" x-cloak @click="formSearch = ''"
-                                        class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-purple-deep transition cursor-pointer" title="Hapus pencarian">
-                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-                                </button>
-                            </div>
+                            <template x-if="clientSourceKind === 'mna'">
+                                <p class="text-xs font-medium text-slate-500">
+                                    Input daftar nama peserta langsung dari data MNA (tanpa FRH) — setiap peserta otomatis tercatat ke Daftar Klien untuk rekap bulanan.
+                                </p>
+                            </template>
 
-                            <select x-model="formTypeFilter" aria-label="Filter Jenis Formulir"
-                                    class="h-[42px] px-3.5 rounded-lg border border-[#D9C2F0] bg-white text-sm font-medium text-black focus:outline-none focus:ring-2 focus:ring-purple-deep cursor-pointer">
-                                <option value="">Semua Jenis Formulir</option>
-                                <template x-for="opt in formTypeFilterOptions" :key="opt.value">
-                                    <option :value="opt.value" x-text="opt.label"></option>
-                                </template>
-                            </select>
+                            <template x-if="clientSourceKind !== 'mna'">
+                                <div class="flex flex-wrap items-center gap-2.5 flex-1 min-w-0">
+                                    <div class="relative w-full sm:w-64">
+                                        <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                                        <input type="text" x-model="formSearch"
+                                            :placeholder="clientSourceKind === 'konseling_psikotes' ? 'Cari nama klien konseling...' : 'Cari nama klien...'"
+                                            class="w-full h-[42px] pl-10 pr-9 rounded-lg border border-[#D9C2F0] bg-white text-sm font-medium text-black placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-purple-deep">
+                                        <button type="button" x-show="formSearch.length > 0" x-cloak @click="formSearch = ''"
+                                                class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-purple-deep transition cursor-pointer" title="Hapus pencarian">
+                                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                                        </button>
+                                    </div>
 
-                            <div @date-range-changed="formDateFrom = $event.detail.from; formDateTo = $event.detail.to">
-                                <x-ui.date-range-picker
-                                    mode="alpine"
-                                    placeholder="Semua Tanggal"
-                                />
-                            </div>
+                                    <select x-show="clientSourceKind === 'industri' || clientSourceKind === 'bakat_minat'"
+                                            x-model="formTypeFilter" aria-label="Filter Jenis Formulir"
+                                            class="h-[42px] px-3.5 rounded-lg border border-[#D9C2F0] bg-white text-sm font-medium text-black focus:outline-none focus:ring-2 focus:ring-purple-deep cursor-pointer">
+                                        <option value="">Semua Jenis Formulir</option>
+                                        <template x-for="opt in formTypeFilterOptions" :key="opt.value">
+                                            <option :value="opt.value" x-text="opt.label"></option>
+                                        </template>
+                                    </select>
 
-                            <div class="inline-flex items-center p-1 rounded-lg bg-slate-50 border border-slate-200 h-[42px]">
-                                <button type="button" @click="clientListFilter = 'all'"
-                                        class="h-[32px] px-3 rounded-md text-xs font-semibold transition cursor-pointer whitespace-nowrap"
-                                        :class="clientListFilter === 'all' ? 'bg-purple-deep text-white shadow-xs' : 'text-black hover:text-purple-deep'"
-                                        x-text="(mode === 'non_industri' ? 'Formulir (' : 'Semua (') + availableFormsForMode.length + ')'"></button>
-                                <button type="button" x-show="mode === 'non_industri'" x-cloak @click="clientListFilter = 'counseling'"
-                                        class="h-[32px] px-3 rounded-md text-xs font-semibold transition cursor-pointer whitespace-nowrap"
-                                        :class="clientListFilter === 'counseling' ? 'bg-purple-deep text-white shadow-xs' : 'text-black hover:text-purple-deep'"
-                                        x-text="'Klien Konseling (' + counselingClients.length + ')'"></button>
-                                <button type="button" @click="clientListFilter = 'selected'"
-                                        class="h-[32px] px-3 rounded-md text-xs font-semibold transition cursor-pointer whitespace-nowrap"
-                                        :class="clientListFilter === 'selected' ? 'bg-purple-deep text-white shadow-xs' : 'text-black hover:text-purple-deep'"
-                                        x-text="'Terpilih (' + draftTotalCount + ')'"></button>
-                            </div>
+                                    <div x-show="clientSourceKind === 'industri' || clientSourceKind === 'bakat_minat'"
+                                         @date-range-changed="formDateFrom = $event.detail.from; formDateTo = $event.detail.to">
+                                        <x-ui.date-range-picker
+                                            mode="alpine"
+                                            placeholder="Semua Tanggal"
+                                        />
+                                    </div>
 
-                            <button type="button" x-show="hasActiveClientFilters" x-cloak @click="resetClientFilters()"
-                                    class="h-[42px] px-3.5 rounded-lg bg-white hover:bg-purple-50 border border-[#D9C2F0] text-purple-deep text-xs font-semibold shadow-xs transition cursor-pointer whitespace-nowrap">
-                                Reset
-                            </button>
+                                    <div class="inline-flex items-center p-1 rounded-lg bg-slate-50 border border-slate-200 h-[42px]">
+                                        <button type="button" @click="clientListFilter = 'all'"
+                                                class="h-[32px] px-3 rounded-md text-xs font-semibold transition cursor-pointer whitespace-nowrap"
+                                                :class="clientListFilter === 'all' ? 'bg-purple-deep text-white shadow-xs' : 'text-black hover:text-purple-deep'"
+                                                x-text="'Semua (' + (clientSourceKind === 'konseling_psikotes' ? counselingClients.length : availableFormsForMode.length) + ')'"></button>
+                                        <button type="button" @click="clientListFilter = 'selected'"
+                                                class="h-[32px] px-3 rounded-md text-xs font-semibold transition cursor-pointer whitespace-nowrap"
+                                                :class="clientListFilter === 'selected' ? 'bg-purple-deep text-white shadow-xs' : 'text-black hover:text-purple-deep'"
+                                                x-text="'Terpilih (' + draftTotalCount + ')'"></button>
+                                    </div>
+
+                                    <button type="button" x-show="hasActiveClientFilters" x-cloak @click="resetClientFilters()"
+                                            class="h-[42px] px-3.5 rounded-lg bg-white hover:bg-purple-50 border border-[#D9C2F0] text-purple-deep text-xs font-semibold shadow-xs transition cursor-pointer whitespace-nowrap">
+                                        Reset
+                                    </button>
+                                </div>
+                            </template>
                         </div>
 
+                        {{-- Sisi Kanan Toolbar: Aksi Tambah Slot (Hanya Industri & MNA) / Pilih Semua --}}
                         <div class="flex flex-wrap items-center gap-2 shrink-0">
-                            <button type="button" @click="addDraftManualCandidate()"
+                            <button type="button" x-show="clientSourceKind === 'industri' || clientSourceKind === 'mna'" x-cloak @click="addDraftManualCandidate()"
                                     class="h-[42px] px-3.5 rounded-lg bg-white hover:bg-purple-50 border border-[#D9C2F0] text-purple-deep text-xs font-semibold shadow-xs transition inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap">
                                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-                                <span x-text="mode === 'industri' ? 'Tambah Kandidat (Belum Isi Form)' : 'Tambah Peserta MNA (Tanpa FRH)'"></span>
+                                <span x-text="clientSourceKind === 'industri' ? 'Tambah Kandidat (Belum Isi Form)' : 'Tambah Peserta MNA'"></span>
                             </button>
-                            <button type="button" x-show="clientListFilter !== 'counseling' && filteredForms.length > 1" @click="toggleSelectAllVisibleForms()"
+                            <button type="button" x-show="(clientSourceKind === 'industri' || clientSourceKind === 'bakat_minat') && filteredForms.length > 1" @click="toggleSelectAllVisibleForms()"
                                     class="h-[42px] px-3.5 rounded-lg bg-white hover:bg-purple-50 border border-[#D9C2F0] text-black hover:text-purple-deep text-xs font-semibold shadow-xs transition cursor-pointer whitespace-nowrap"
                                     x-text="areAllVisibleFormsSelected ? 'Batal Pilih Semua' : 'Pilih Semua'"></button>
                         </div>
@@ -1256,11 +1492,13 @@
                          :class="isEditingClients ? 'max-h-80' : 'max-h-64'">
                         {{-- Header Label Kolom Sticky (Identik & Selalu Sejajar Saat Scrollbar Muncul) --}}
                         <div x-show="isEditingClients || committedClientDisplayRows.length > 0"
-                             class="hidden lg:grid lg:grid-cols-[minmax(0,1fr)_128px_268px] gap-3 sticky top-0 z-10 bg-white pb-2">
+                             class="hidden lg:grid lg:grid-cols-[minmax(0,1fr)_96px_268px] gap-3 sticky top-0 z-10 bg-white pb-2">
                             <div class="px-3.5 grid grid-cols-[minmax(0,1.35fr)_minmax(0,1.2fr)_minmax(0,0.95fr)] gap-4">
                                 <span class="text-xs font-medium text-slate-500">Nama Klien</span>
-                                <span class="text-xs font-medium text-slate-500" x-text="mode === 'industri' ? 'Posisi / Formulir' : (clientListFilter === 'counseling' ? 'Keterangan Layanan' : 'Jenis Formulir / Sumber')"></span>
-                                <span class="text-xs font-medium text-slate-500" x-text="clientListFilter === 'counseling' ? 'Sesi / Terdaftar' : 'Waktu Masuk Formulir'"></span>
+                                <span class="text-xs font-medium text-slate-500"
+                                      x-text="clientSourceKind === 'industri' ? 'Posisi / Formulir' : (clientSourceKind === 'mna' ? 'Prodi / Keterangan' : (clientSourceKind === 'konseling_psikotes' ? 'Keterangan Layanan' : 'Jenis Formulir'))"></span>
+                                <span class="text-xs font-medium text-slate-500"
+                                      x-text="clientSourceKind === 'mna' ? 'Sumber Data' : (clientSourceKind === 'konseling_psikotes' ? 'Sesi / Terdaftar' : 'Waktu Masuk Formulir')"></span>
                             </div>
                             <span class="text-xs font-medium text-slate-500">Prioritas</span>
                             <span class="text-xs font-medium text-slate-500">Aksi</span>
@@ -1269,18 +1507,20 @@
                         {{-- MODE VIEW (Read-Only): Kotak Data Klien + Field Prioritas Terpisah + Aksi --}}
                         <div x-show="!isEditingClients" class="space-y-2.5">
                             <template x-for="row in committedClientDisplayRows" :key="row.key">
-                                <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_128px_268px] gap-3 items-center">
+                                <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_96px_268px] gap-3 items-center">
                                     <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1.2fr)_minmax(0,0.95fr)] gap-2 sm:gap-4 items-center">
                                         <div class="min-w-0">
                                             <span class="lg:hidden text-[11px] font-medium text-slate-500 block">Nama Klien</span>
                                             <span class="text-sm font-medium text-black truncate block" x-text="row.name"></span>
                                         </div>
                                         <div class="min-w-0">
-                                            <span class="lg:hidden text-[11px] font-medium text-slate-500 block" x-text="mode === 'industri' ? 'Posisi / Formulir' : 'Jenis Formulir / Sumber'"></span>
+                                            <span class="lg:hidden text-[11px] font-medium text-slate-500 block"
+                                                  x-text="clientSourceKind === 'industri' ? 'Posisi / Formulir' : (clientSourceKind === 'mna' ? 'Prodi / Keterangan' : (clientSourceKind === 'konseling_psikotes' ? 'Keterangan Layanan' : 'Jenis Formulir'))"></span>
                                             <span class="text-sm font-medium text-black truncate block" x-text="row.typeLabel"></span>
                                         </div>
                                         <div class="min-w-0">
-                                            <span class="lg:hidden text-[11px] font-medium text-slate-500 block">Waktu Masuk Formulir</span>
+                                            <span class="lg:hidden text-[11px] font-medium text-slate-500 block"
+                                                  x-text="clientSourceKind === 'mna' ? 'Sumber Data' : (clientSourceKind === 'konseling_psikotes' ? 'Sesi / Terdaftar' : 'Waktu Masuk Formulir')"></span>
                                             <span class="text-sm font-medium text-black truncate block" x-text="row.createdAt"></span>
                                         </div>
                                     </div>
@@ -1289,7 +1529,7 @@
                                         <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center">
                                             <span x-show="row.isKilat" x-cloak class="inline-flex items-center gap-1.5 text-sm font-medium text-orange whitespace-nowrap">
                                                 <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-                                                <span>KILAT</span>
+                                                <span>Kilat</span>
                                             </span>
                                             <span x-show="!row.isKilat" class="text-sm font-medium text-black whitespace-nowrap">Reguler</span>
                                         </div>
@@ -1318,7 +1558,7 @@
                                         </template>
                                         <template x-if="row.rowKind === 'manual'">
                                             <div class="w-full h-[42px] px-3.5 rounded-lg bg-slate-50 border border-slate-100 flex items-center justify-center text-xs font-medium text-slate-500 whitespace-nowrap"
-                                                 x-text="mode === 'industri' ? 'Menunggu formulir susulan' : 'Data langsung dari MNA'"></div>
+                                                 x-text="clientSourceKind === 'industri' ? 'Menunggu formulir susulan' : 'Tercatat ke Daftar Klien'"></div>
                                         </template>
                                     </div>
                                 </div>
@@ -1330,30 +1570,30 @@
                             </div>
                         </div>
 
-                        {{-- MODE EDIT / UBAH PESERTA (Editable): Slot Manual (Industri/MNA) + Klien Konseling + Daftar Formulir Masuk --}}
+                        {{-- MODE EDIT / UBAH PESERTA (Editable): 100% Kontekstual Mengikuti Jenis Layanan --}}
                         <div x-show="isEditingClients" x-cloak class="space-y-2.5">
-                            {{-- Slot Kandidat Industri (Belum Isi Form) / Peserta MNA (Tanpa FRH) --}}
-                            <template x-if="draftManualCandidates.length > 0">
+                            {{-- 1. Slot Manual: Hanya untuk Industri (Belum Isi Form) & MNA (Tanpa FRH) --}}
+                            <template x-if="(clientSourceKind === 'industri' || clientSourceKind === 'mna') && draftManualCandidates.length > 0">
                                 <div class="space-y-2.5">
                                     <template x-for="(mc, mIdx) in draftManualCandidates" :key="mc.uid">
-                                        <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_128px_268px] gap-3 items-center">
+                                        <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_96px_268px] gap-3 items-center">
                                             <div class="px-3.5 py-2 rounded-lg border border-[#D9C2F0] ring-1 ring-purple-deep/20 bg-white min-h-[42px] grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1.2fr)_minmax(0,0.95fr)] gap-2 sm:gap-3 items-center">
                                                 <div class="min-w-0">
                                                     <span class="lg:hidden text-[11px] font-medium text-slate-500 mb-0.5 block">Nama Peserta *</span>
                                                     <input type="text" x-model="mc.candidate_name" @input="draftClientError = ''"
-                                                           :placeholder="mode === 'industri' ? 'Nama lengkap kandidat *' : 'Nama lengkap peserta MNA *'"
+                                                           :placeholder="clientSourceKind === 'industri' ? 'Nama lengkap kandidat *' : 'Nama lengkap peserta MNA *'"
                                                            class="w-full px-2.5 py-1.5 rounded-md border border-[#D9C2F0] bg-white text-sm font-medium text-black placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-purple-deep">
                                                 </div>
                                                 <div class="min-w-0">
-                                                    <span class="lg:hidden text-[11px] font-medium text-slate-500 mb-0.5 block" x-text="mode === 'industri' ? 'Posisi / Jabatan' : 'Prodi / Keterangan'"></span>
+                                                    <span class="lg:hidden text-[11px] font-medium text-slate-500 mb-0.5 block" x-text="clientSourceKind === 'industri' ? 'Posisi / Jabatan' : 'Prodi / Keterangan'"></span>
                                                     <input type="text" x-model="mc.target_position"
-                                                           :placeholder="mode === 'industri' ? 'Posisi / Jabatan (opsional)' : 'Prodi / Keterangan (opsional)'"
+                                                           :placeholder="clientSourceKind === 'industri' ? 'Posisi / Jabatan (opsional)' : 'Prodi / Keterangan (opsional)'"
                                                            class="w-full px-2.5 py-1.5 rounded-md border border-slate-200 bg-white text-sm font-medium text-black placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-purple-deep">
                                                 </div>
                                                 <div class="min-w-0">
                                                     <span class="lg:hidden text-[11px] font-medium text-slate-500 block">Status Formulir</span>
                                                     <span class="text-xs font-medium text-slate-500 truncate block"
-                                                          x-text="mode === 'industri' ? 'Belum Isi Form (Susulan)' : 'Data MNA (Tanpa FRH)'"></span>
+                                                          x-text="clientSourceKind === 'industri' ? 'Belum Isi Form (Susulan)' : 'Data MNA (Tanpa FRH)'"></span>
                                                 </div>
                                             </div>
                                             <div class="min-w-0">
@@ -1362,7 +1602,7 @@
                                                        :class="mc.is_kilat ? 'border-orange/60 ring-1 ring-orange/25 text-orange' : 'border-[#D9C2F0] text-black hover:border-purple-deep'">
                                                     <input type="checkbox" x-model="mc.is_kilat"
                                                            class="w-4 h-4 rounded border-slate-300 text-orange focus:ring-orange shrink-0 cursor-pointer">
-                                                    <span class="whitespace-nowrap">KILAT</span>
+                                                    <span class="whitespace-nowrap">Kilat</span>
                                                 </label>
                                             </div>
                                             <div>
@@ -1377,11 +1617,11 @@
                                 </div>
                             </template>
 
-                            {{-- Daftar Klien Konseling Terdaftar (Khusus Non-Industri untuk Konseling Psikotes SSCT - EPPS) --}}
-                            <template x-if="mode === 'non_industri' && (clientListFilter === 'counseling' || clientListFilter === 'selected')">
+                            {{-- 2. Daftar Klien Konseling Terdaftar: Hanya untuk Konseling Psikotes (SSCT - EPPS) --}}
+                            <template x-if="clientSourceKind === 'konseling_psikotes'">
                                 <div class="space-y-2.5">
                                     <template x-for="cl in filteredCounselingClients" :key="'edit-counseling-' + cl.id">
-                                        <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_128px_268px] gap-3 items-center">
+                                        <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_96px_268px] gap-3 items-center">
                                             <div @click="toggleDraftCounselingClientCheck(cl.id)"
                                                  class="px-3.5 py-2.5 rounded-lg border min-h-[42px] grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1.2fr)_minmax(0,0.95fr)] gap-2 sm:gap-4 items-center cursor-pointer transition"
                                                  :class="draftSelectedCounselingClientIds.includes(Number(cl.id)) ? 'bg-white border-[#D9C2F0] ring-1 ring-purple-deep/20' : 'bg-white border-slate-200 hover:border-[#D9C2F0]'">
@@ -1409,7 +1649,7 @@
                                                            :class="draftKilatCounselingClientIds.includes(Number(cl.id)) ? 'border-orange/60 ring-1 ring-orange/25 text-orange' : 'border-[#D9C2F0] text-black hover:border-purple-deep'">
                                                         <input type="checkbox" :checked="draftKilatCounselingClientIds.includes(Number(cl.id))" @change="toggleDraftCounselingKilat(cl.id)"
                                                                class="w-4 h-4 rounded border-slate-300 text-orange focus:ring-orange shrink-0 cursor-pointer">
-                                                        <span class="whitespace-nowrap">KILAT</span>
+                                                        <span class="whitespace-nowrap">Kilat</span>
                                                     </label>
                                                 </template>
                                                 <template x-if="!draftSelectedCounselingClientIds.includes(Number(cl.id))">
@@ -1430,11 +1670,11 @@
                                 </div>
                             </template>
 
-                            {{-- Daftar Formulir Masuk --}}
-                            <template x-if="clientListFilter !== 'counseling'">
+                            {{-- 3. Daftar Formulir Masuk: Hanya untuk Industri & Non-Industri Bakat Minat Biasa --}}
+                            <template x-if="clientSourceKind === 'industri' || clientSourceKind === 'bakat_minat'">
                                 <div class="space-y-2.5">
                                     <template x-for="f in filteredForms" :key="'edit-form-' + f.id">
-                                        <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_128px_268px] gap-3 items-center">
+                                        <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_96px_268px] gap-3 items-center">
                                             <div @click="toggleDraftFormCheck(f.id)"
                                                  class="px-3.5 py-2.5 rounded-lg border min-h-[42px] grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1.2fr)_minmax(0,0.95fr)] gap-2 sm:gap-4 items-center cursor-pointer transition"
                                                  :class="draftSelectedFormIds.includes(Number(f.id)) ? 'bg-white border-[#D9C2F0] ring-1 ring-purple-deep/20' : 'bg-white border-slate-200 hover:border-[#D9C2F0]'">
@@ -1447,7 +1687,7 @@
                                                     </div>
                                                 </div>
                                                 <div class="min-w-0">
-                                                    <span class="lg:hidden text-[11px] font-medium text-slate-500 block" x-text="mode === 'industri' ? 'Posisi / Formulir' : 'Jenis Formulir'"></span>
+                                                    <span class="lg:hidden text-[11px] font-medium text-slate-500 block" x-text="clientSourceKind === 'industri' ? 'Posisi / Formulir' : 'Jenis Formulir'"></span>
                                                     <span class="text-sm font-medium text-black truncate block" x-text="f.form_type === 'industri' ? (f.target_position || f.form_type_label) : f.form_type_label"></span>
                                                 </div>
                                                 <div class="min-w-0">
@@ -1462,7 +1702,7 @@
                                                            :class="draftKilatFormIds.includes(Number(f.id)) ? 'border-orange/60 ring-1 ring-orange/25 text-orange' : 'border-[#D9C2F0] text-black hover:border-purple-deep'">
                                                         <input type="checkbox" :checked="draftKilatFormIds.includes(Number(f.id))" @change="toggleDraftKilat(f.id)"
                                                                class="w-4 h-4 rounded border-slate-300 text-orange focus:ring-orange shrink-0 cursor-pointer">
-                                                        <span class="whitespace-nowrap">KILAT</span>
+                                                        <span class="whitespace-nowrap">Kilat</span>
                                                     </label>
                                                 </template>
                                                 <template x-if="!draftSelectedFormIds.includes(Number(f.id))">
@@ -1488,15 +1728,18 @@
                                 </div>
                             </template>
 
-                            <div x-show="(clientListFilter === 'counseling' ? filteredCounselingClients.length === 0 : (filteredForms.length === 0 && draftManualCandidates.length === 0 && !(clientListFilter === 'selected' && filteredCounselingClients.length > 0)))"
+                            {{-- Empty State Kontekstual --}}
+                            <div x-show="(clientSourceKind === 'mna' ? draftManualCandidates.length === 0 : (clientSourceKind === 'konseling_psikotes' ? filteredCounselingClients.length === 0 : (filteredForms.length === 0 && !(clientSourceKind === 'industri' && draftManualCandidates.length > 0))))"
                                  class="px-4 py-6 bg-slate-50 rounded-lg border border-slate-100 text-center text-xs font-medium text-slate-500"
-                                 x-text="clientListFilter === 'counseling'
-                                    ? 'Belum ada klien konseling terdaftar yang cocok dengan pencarian.'
-                                    : (clientListFilter === 'selected'
-                                        ? 'Belum ada peserta yang dipilih.'
-                                        : (mode === 'industri'
-                                            ? 'Belum ada formulir masuk yang cocok. Gunakan tombol Tambah Kandidat (Belum Isi Form) bila kandidat perusahaan belum mengisi formulir.'
-                                            : 'Belum ada formulir masuk yang cocok. Gunakan tab Klien Konseling (untuk Konseling Psikotes) atau Tambah Peserta MNA (Tanpa FRH).'))">
+                                 x-text="clientSourceKind === 'mna'
+                                    ? 'Belum ada peserta MNA ditambahkan. Klik tombol + Tambah Peserta MNA di atas.'
+                                    : (clientSourceKind === 'konseling_psikotes'
+                                        ? (clientListFilter === 'selected' ? 'Belum ada klien konseling yang dicentang.' : 'Tidak ada klien konseling terdaftar yang cocok.')
+                                        : (clientListFilter === 'selected'
+                                            ? 'Belum ada peserta yang dipilih.'
+                                            : (clientSourceKind === 'industri'
+                                                ? 'Belum ada formulir masuk yang cocok. Gunakan tombol + Tambah Kandidat (Belum Isi Form) bila kandidat perusahaan belum mengisi formulir.'
+                                                : 'Tidak ada formulir belum dibooking yang cocok.')))">
                             </div>
                         </div>
                     </div>
@@ -1545,7 +1788,7 @@
             <div class="px-6 py-4 bg-purple-deep/95 text-white flex items-center justify-between gap-3">
                 <h3 class="text-base font-bold text-white truncate">Paket &amp; Tarif Layanan</h3>
                 <span class="text-xs text-purple-100 font-medium whitespace-nowrap"
-                      x-text="billingScheme === '-' ? 'Estimasi Harga Dasar: Rp 0 (Gratis / Deal Khusus)' : ('Estimasi Harga Dasar: ' + formatRupiah(totalBasePrice))"></span>
+                      x-text="'Estimasi Harga Dasar: ' + formatRupiah(totalBasePrice)"></span>
             </div>
 
             <div class="p-6 space-y-4">
@@ -1561,12 +1804,20 @@
                         <div class="space-y-3" :class="idx > 0 ? 'pt-4 border-t border-slate-100' : ''">
                             <input type="hidden" :name="`items[${idx}][service_package_key]`" :value="item.service_package_key">
 
-                            {{-- Baris Atas: Dropdown 1-to-1 Kolom Pricelist (Non-Industri = 4 kolom; Industri = 5 kolom; +Jumlah Peserta bila Batch) --}}
+                            {{-- Baris Atas: Layanan (Locked) + Dropdown 1-to-1 Kolom Pricelist (Non-Industri = 5 kolom; Industri = 6 kolom; +Jumlah Peserta bila Batch) --}}
                             <div class="grid grid-cols-1 gap-4 items-end"
                                  :class="item.service_tier === 'industri'
-                                    ? (isMultiPackageMode ? 'sm:grid-cols-2 lg:grid-cols-6' : 'sm:grid-cols-2 lg:grid-cols-5')
-                                    : (isMultiPackageMode ? 'sm:grid-cols-2 lg:grid-cols-5' : 'sm:grid-cols-2 lg:grid-cols-4')">
-                                {{-- Kolom 1: Jenis --}}
+                                    ? (isMultiPackageMode ? 'sm:grid-cols-2 lg:grid-cols-7' : 'sm:grid-cols-2 lg:grid-cols-6')
+                                    : (isMultiPackageMode ? 'sm:grid-cols-2 lg:grid-cols-6' : 'sm:grid-cols-2 lg:grid-cols-5')">
+                                {{-- Kolom 1: Layanan (Locked: Psikotes) --}}
+                                <div>
+                                    <label class="text-xs font-medium text-slate-500 mb-1 block">Layanan</label>
+                                    <div class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] bg-white text-sm font-medium text-black h-[42px] flex items-center select-none cursor-not-allowed">
+                                        Psikotes
+                                    </div>
+                                </div>
+
+                                {{-- Kolom 2: Jenis --}}
                                 <div>
                                     <label class="text-xs font-medium text-slate-500 mb-1 block">Jenis *</label>
                                     <select :name="`items[${idx}][service_tier]`" x-model="item.service_tier"
@@ -1578,7 +1829,7 @@
                                     </select>
                                 </div>
 
-                                {{-- Kolom 2: Metode --}}
+                                {{-- Kolom 3: Metode --}}
                                 <div>
                                     <label class="text-xs font-medium text-slate-500 mb-1 block">Metode *</label>
                                     <select :value="itemMethodValue(item)"
@@ -1590,7 +1841,7 @@
                                     </select>
                                 </div>
 
-                                {{-- Kolom 3: Format --}}
+                                {{-- Kolom 4: Format --}}
                                 <div>
                                     <label class="text-xs font-medium text-slate-500 mb-1 block">Format *</label>
                                     <select :value="packageMeta(item)?.format || ''"
@@ -1602,7 +1853,7 @@
                                     </select>
                                 </div>
 
-                                {{-- Kolom 4 (Khusus Industri): Level --}}
+                                {{-- Kolom 5 (Khusus Industri): Level --}}
                                 <div x-show="item.service_tier === 'industri'" x-cloak>
                                     <label class="text-xs font-medium text-slate-500 mb-1 block">Level *</label>
                                     <select :value="packageMeta(item)?.level || ''"
@@ -1614,7 +1865,7 @@
                                     </select>
                                 </div>
 
-                                {{-- Kolom 5: Kategori --}}
+                                {{-- Kolom 6: Kategori --}}
                                 <div>
                                     <label class="text-xs font-medium text-slate-500 mb-1 block">Kategori *</label>
                                     <select :value="packageMeta(item)?.kategori || ''"
@@ -1634,28 +1885,21 @@
                                 </div>
                             </div>
 
-                            {{-- Baris Bawah: 2 Field Read-Only Terpisah (Label di Atas & Panjang Sejajar Persis dengan Grid Dropdown di Atasnya) --}}
-                            <div class="grid grid-cols-1 gap-4 items-end"
-                                 :class="item.service_tier === 'industri'
-                                    ? (isMultiPackageMode ? 'sm:grid-cols-2 lg:grid-cols-6' : 'sm:grid-cols-2 lg:grid-cols-5')
-                                    : (isMultiPackageMode ? 'sm:grid-cols-2 lg:grid-cols-5' : 'sm:grid-cols-2 lg:grid-cols-4')">
-                                <div :class="item.service_tier === 'industri'
-                                        ? (isMultiPackageMode ? 'sm:col-span-1 lg:col-span-5' : 'sm:col-span-1 lg:col-span-4')
-                                        : (isMultiPackageMode ? 'sm:col-span-1 lg:col-span-4' : 'sm:col-span-1 lg:col-span-3')">
+                            {{-- Baris Tengah & Bawah: Paket Terpilih lalu Total Tarif tepat di bawahnya (Full Width) --}}
+                            <div class="space-y-3">
+                                <div>
                                     <span class="text-xs font-medium text-slate-500 mb-1 block">Paket Terpilih</span>
-                                    <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black truncate"
+                                    <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black"
                                          x-text="itemSummaryText(item)"></div>
                                 </div>
 
-                                <div class="sm:col-span-1 lg:col-span-1">
+                                <div>
                                     <span class="text-xs font-medium text-slate-500 mb-1 block">Total Tarif</span>
                                     <div class="flex items-center gap-2">
-                                        <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black flex-1 whitespace-nowrap truncate"
-                                             x-text="billingScheme === '-'
-                                                ? 'Rp 0 (Gratis)'
-                                                : (Number(item.quantity || 0) > 1
-                                                    ? (item.quantity + ' × ' + formatRupiah(itemUnitPrice(item)) + ' = ' + formatRupiah(itemUnitPrice(item) * Number(item.quantity || 0)))
-                                                    : formatRupiah(itemUnitPrice(item) * Number(item.quantity || 0)))"></div>
+                                        <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black flex-1"
+                                             x-text="Number(item.quantity || 0) > 1
+                                                ? (item.quantity + ' × ' + formatRupiah(itemUnitPrice(item)) + ' = ' + formatRupiah(itemUnitPrice(item) * Number(item.quantity || 0)))
+                                                : formatRupiah(itemUnitPrice(item) * Number(item.quantity || 0))"></div>
                                         <button type="button" x-show="items.length > 1" x-cloak @click="removeItem(idx)" title="Hapus baris paket"
                                                 class="h-[42px] px-3 rounded-lg bg-red-500 hover:bg-red-600 text-white text-xs font-semibold shadow-xs transition inline-flex items-center justify-center cursor-pointer shrink-0">
                                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
@@ -1666,23 +1910,8 @@
                         </div>
                     </template>
                 </div>
-
-                @if($isDirectNonIndustriOrWna)
-                    <div x-show="hasSpecialTierItem" x-cloak class="pt-4 border-t border-slate-100">
-                        <label class="text-xs font-medium text-slate-500 mb-1 block">Nama PIC (MNA / Prodi / Koordinator)</label>
-                        <input type="text" name="pic_name" x-model="picName" list="pic-name-suggestions" :disabled="!hasSpecialTierItem"
-                            placeholder="Contoh: Ibu Nana (PIC MNA)"
-                            class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] bg-white text-sm font-medium text-black placeholder:text-slate-400 h-[42px] focus:outline-none focus:ring-2 focus:ring-purple-deep">
-                    </div>
-                @endif
             </div>
         </div>
-
-        <datalist id="pic-name-suggestions">
-            @foreach(($existingPicNames ?? collect()) as $picOption)
-                <option value="{{ $picOption }}"></option>
-            @endforeach
-        </datalist>
 
         {{-- Card 3: Jadwal & Pelaksanaan --}}
         <div class="glass-card rounded-2xl overflow-hidden transition-opacity duration-200"
@@ -1715,122 +1944,300 @@
             </div>
         </div>
 
-        {{-- Card 4: Penugasan Tim 5 Peran (Terfokus pada Pembagian Peran Tim & Kondisional Jabatan/Paket) --}}
+        {{-- Card 4: Penugasan Tim (Matriks Baku Peran per Paket & Metode + Toggle Custom Opsional) --}}
         <div class="glass-card rounded-2xl overflow-hidden transition-opacity duration-200"
              :class="isEditingClients ? 'opacity-50 pointer-events-none select-none' : ''"
              :inert="isEditingClients">
-            <div class="px-6 py-4 bg-purple-deep/95 text-white flex items-center justify-between gap-3">
-                <h3 class="text-base font-bold text-white truncate">Penugasan Tim 5 Peran</h3>
-                <span class="text-xs text-purple-100 font-medium whitespace-nowrap" x-text="'Psikolog: ' + psychologistQuotaSummary + ' | Editor: ' + editorQuotaSummary"></span>
+            <div class="px-6 py-4 bg-purple-deep/95 text-white flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-3 min-w-0">
+                    <h3 class="text-base font-bold text-white truncate">Penugasan Tim</h3>
+                    <button type="button"
+                            @click="showAllRolesCustom = !showAllRolesCustom"
+                            class="px-2.5 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-white text-[11px] font-semibold transition cursor-pointer whitespace-nowrap"
+                            x-text="showAllRolesCustom ? 'Kembali ke Aturan Baku' : 'Tampilkan Semua Peran (Custom)'"></button>
+                </div>
+                <span class="text-xs text-purple-100 font-medium whitespace-nowrap"
+                      x-show="showPsikologRole || showEditorRole"
+                      x-text="(showPsikologRole ? 'Psikolog: ' + psychologistQuotaSummary : '') + (showPsikologRole && showEditorRole ? ' | ' : '') + (showEditorRole ? 'Editor: ' + editorQuotaSummary : '')"></span>
             </div>
 
-            <div class="p-6 space-y-6">
-                {{-- Multi-Select Kolektif Batch Roles --}}
-                <div class="grid grid-cols-1 gap-4" :class="!isAllSpecialTier ? 'md:grid-cols-3' : 'md:grid-cols-2'">
-                    <div class="bg-slate-50 border border-slate-100 rounded-xl p-4 space-y-2.5" x-show="!isAllSpecialTier">
-                        <label class="text-xs font-medium text-slate-500 block">Tester (Staff — Multi-Select)</label>
-                        <div class="max-h-48 overflow-y-auto custom-scrollbar space-y-1.5">
-                            <template x-for="st in staffs" :key="'t-' + st.id">
-                                <label class="flex items-center gap-2 text-xs font-medium text-black cursor-pointer">
-                                    <input type="checkbox" name="tester_ids[]" :value="st.id" x-model="testerIds" class="w-4 h-4 rounded border-slate-300 text-purple-deep">
-                                    <span x-text="st.name"></span>
-                                </label>
-                            </template>
-                        </div>
-                    </div>
+            <div class="p-6 space-y-5">
+                <input type="hidden" name="allow_custom_roles" :value="showAllRolesCustom ? 1 : 0">
 
-                    <div class="bg-slate-50 border border-slate-100 rounded-xl p-4 space-y-2.5">
-                        <label class="text-xs font-medium text-slate-500 block">Skorer Manual (Staff — Multi-Select)</label>
-                        <div class="max-h-48 overflow-y-auto custom-scrollbar space-y-1.5">
-                            <template x-for="st in staffs" :key="'sm-' + st.id">
-                                <label class="flex items-center gap-2 text-xs font-medium text-black cursor-pointer">
-                                    <input type="checkbox" name="skorer_manual_ids[]" :value="st.id" x-model="skorerManualIds" class="w-4 h-4 rounded border-slate-300 text-purple-deep">
-                                    <span x-text="st.name"></span>
-                                </label>
-                            </template>
+                {{-- Canonical Hidden Inputs Kandidat (selalu sinkron baik mode 1 klien inline maupun tabel multi-klien) --}}
+                <div class="hidden" aria-hidden="true">
+                    <template x-for="(cand, cIdx) in candidateRows" :key="'hidden-' + cand.uid">
+                        <div>
+                            <input type="hidden" :name="`candidates[${cIdx}][client_id]`" :value="cand.client_id || ''">
+                            <input type="hidden" :name="`candidates[${cIdx}][client_form_id]`" :value="cand.client_form_id || ''">
+                            <input type="hidden" :name="`candidates[${cIdx}][candidate_name]`" :value="cand.candidate_name">
+                            <input type="hidden" :name="`candidates[${cIdx}][is_kilat]`" :value="cand.is_kilat ? 1 : 0">
+                            <input type="hidden" :name="`candidates[${cIdx}][target_position]`" :value="cand.target_position || ''">
+                            <input type="hidden" :name="`candidates[${cIdx}][service_item_index]`" :value="cand.service_item_index ?? 0">
+                            <input type="hidden" :name="`candidates[${cIdx}][assigned_psikolog_id]`" :value="cand.assigned_psikolog_id || ''">
+                            <input type="hidden" :name="`candidates[${cIdx}][assigned_editor_id]`" :value="cand.assigned_editor_id || ''">
                         </div>
-                    </div>
+                    </template>
+                </div>
 
-                    <div class="bg-slate-50 border border-slate-100 rounded-xl p-4 space-y-2.5">
-                        <label class="text-xs font-medium text-slate-500 block">Skorer Software (Staff — Multi-Select)</label>
-                        <div class="max-h-48 overflow-y-auto custom-scrollbar space-y-1.5">
-                            <template x-for="st in staffs" :key="'ss-' + st.id">
-                                <label class="flex items-center gap-2 text-xs font-medium text-black cursor-pointer">
-                                    <input type="checkbox" name="skorer_software_ids[]" :value="st.id" x-model="skorerSoftwareIds" class="w-4 h-4 rounded border-slate-300 text-purple-deep">
-                                    <span x-text="st.name"></span>
-                                </label>
-                            </template>
+                {{-- Penugasan Tim: 1 Klien (Checkbox multi-select & Radio single-select + hasil terpilih sejajar) vs Multi-Klien (Tim Kolektif Batch) --}}
+                <div class="space-y-2.5">
+                    <p x-show="showCandidateAssignmentTable && candidateRows.length > 1" x-cloak class="text-xs font-medium text-slate-500">Tim Kolektif Batch</p>
+                    <div class="grid grid-cols-1 gap-4" :class="visibleBatchRoleGridClass">
+                        <div class="flex flex-col gap-3" x-show="isSingleClientInlineMode && showPsikologRole" x-cloak>
+                            <div class="flex-1 flex flex-col">
+                                <div class="flex items-center justify-between gap-2 mb-1.5">
+                                    <label class="text-xs font-medium text-slate-500 block">
+                                        <span>Psikolog</span>
+                                        <span class="text-slate-400" x-show="singleCandidateLabel" x-text="' — ' + singleCandidateLabel"></span>
+                                        <span class="text-slate-400"> (Pilih 1)</span>
+                                    </label>
+                                    <button type="button"
+                                            x-show="String(singleCandidatePsikologId || '') !== ''"
+                                            x-cloak
+                                            @click="singleCandidatePsikologId = ''"
+                                            class="text-[11px] font-medium text-purple-deep hover:underline cursor-pointer shrink-0">Reset</button>
+                                </div>
+                                <div class="bg-slate-100/80 border border-slate-200 border-t-slate-300/90 rounded-xl p-2 shadow-[inset_0_2px_6px_rgba(15,23,42,0.09)] flex-1">
+                                    <div class="max-h-52 overflow-y-auto custom-scrollbar space-y-1 pr-1">
+                                        <template x-for="p in counselors" :key="'single-p-' + p.id">
+                                            <label class="flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg transition text-sm font-medium text-black cursor-pointer"
+                                                   :class="String(singleCandidatePsikologId) === String(p.id) ? 'bg-white shadow-2xs ring-1 ring-[#D9C2F0]/70' : 'hover:bg-white/75'">
+                                                <input type="radio"
+                                                       name="_ui_single_psikolog"
+                                                       :value="String(p.id)"
+                                                       :checked="String(singleCandidatePsikologId) === String(p.id)"
+                                                       @change="singleCandidatePsikologId = String(p.id)"
+                                                       class="w-4 h-4 border-slate-300 text-purple-deep accent-purple-deep focus:ring-purple-deep cursor-pointer shrink-0">
+                                                <span x-text="p.name"></span>
+                                            </label>
+                                        </template>
+                                    </div>
+                                </div>
+                            </div>
+                            <div>
+                                <span class="text-xs font-medium text-slate-500 mb-1 block">Psikolog Terpilih</span>
+                                <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black"
+                                     x-text="singleCandidatePsikologName"></div>
+                            </div>
+                        </div>
+
+                        <div class="flex flex-col gap-3" x-show="showTesterRole" x-cloak>
+                            <div class="flex-1 flex flex-col">
+                                <div class="flex items-center justify-between gap-2 mb-1.5">
+                                    <label class="text-xs font-medium text-slate-500 block">Tester <span class="text-slate-400">(Bisa &gt;1)</span></label>
+                                    <button type="button"
+                                            x-show="testerIds.length > 0"
+                                            x-cloak
+                                            @click="testerIds = []"
+                                            class="text-[11px] font-medium text-purple-deep hover:underline cursor-pointer shrink-0">Reset</button>
+                                </div>
+                                <div class="bg-slate-100/80 border border-slate-200 border-t-slate-300/90 rounded-xl p-2 shadow-[inset_0_2px_6px_rgba(15,23,42,0.09)] flex-1">
+                                    <div class="max-h-52 overflow-y-auto custom-scrollbar space-y-1 pr-1">
+                                        <template x-for="st in staffs" :key="'t-' + st.id">
+                                            <label class="flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg transition text-sm font-medium text-black cursor-pointer"
+                                                   :class="testerIds.map(String).includes(String(st.id)) ? 'bg-white shadow-2xs ring-1 ring-[#D9C2F0]/70' : 'hover:bg-white/75'">
+                                                <input type="checkbox" name="tester_ids[]" :value="st.id" x-model="testerIds" class="w-4 h-4 rounded border-slate-300 text-purple-deep accent-purple-deep focus:ring-purple-deep cursor-pointer shrink-0">
+                                                <span x-text="st.name"></span>
+                                            </label>
+                                        </template>
+                                    </div>
+                                </div>
+                            </div>
+                            <div>
+                                <span class="text-xs font-medium text-slate-500 mb-1 block">Tester Terpilih</span>
+                                <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black"
+                                     x-text="staffNamesSummary(testerIds)"></div>
+                            </div>
+                        </div>
+
+                        <div class="flex flex-col gap-3">
+                            <div class="flex-1 flex flex-col">
+                                <div class="flex items-center justify-between gap-2 mb-1.5">
+                                    <label class="text-xs font-medium text-slate-500 block">Skorer Manual <span class="text-slate-400">(Bisa &gt;1)</span></label>
+                                    <button type="button"
+                                            x-show="skorerManualIds.length > 0"
+                                            x-cloak
+                                            @click="skorerManualIds = []"
+                                            class="text-[11px] font-medium text-purple-deep hover:underline cursor-pointer shrink-0">Reset</button>
+                                </div>
+                                <div class="bg-slate-100/80 border border-slate-200 border-t-slate-300/90 rounded-xl p-2 shadow-[inset_0_2px_6px_rgba(15,23,42,0.09)] flex-1">
+                                    <div class="max-h-52 overflow-y-auto custom-scrollbar space-y-1 pr-1">
+                                        <template x-for="st in staffs" :key="'sm-' + st.id">
+                                            <label class="flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg transition text-sm font-medium text-black cursor-pointer"
+                                                   :class="skorerManualIds.map(String).includes(String(st.id)) ? 'bg-white shadow-2xs ring-1 ring-[#D9C2F0]/70' : 'hover:bg-white/75'">
+                                                <input type="checkbox" name="skorer_manual_ids[]" :value="st.id" x-model="skorerManualIds" class="w-4 h-4 rounded border-slate-300 text-purple-deep accent-purple-deep focus:ring-purple-deep cursor-pointer shrink-0">
+                                                <span x-text="st.name"></span>
+                                            </label>
+                                        </template>
+                                    </div>
+                                </div>
+                            </div>
+                            <div>
+                                <span class="text-xs font-medium text-slate-500 mb-1 block">Skorer Manual Terpilih</span>
+                                <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black"
+                                     x-text="staffNamesSummary(skorerManualIds)"></div>
+                            </div>
+                        </div>
+
+                        <div class="flex flex-col gap-3" x-show="showSkorerSoftwareRole" x-cloak>
+                            <div class="flex-1 flex flex-col">
+                                <div class="flex items-center justify-between gap-2 mb-1.5">
+                                    <label class="text-xs font-medium text-slate-500 block">Skorer Software <span class="text-slate-400">(Bisa &gt;1)</span></label>
+                                    <button type="button"
+                                            x-show="skorerSoftwareIds.length > 0"
+                                            x-cloak
+                                            @click="skorerSoftwareIds = []"
+                                            class="text-[11px] font-medium text-purple-deep hover:underline cursor-pointer shrink-0">Reset</button>
+                                </div>
+                                <div class="bg-slate-100/80 border border-slate-200 border-t-slate-300/90 rounded-xl p-2 shadow-[inset_0_2px_6px_rgba(15,23,42,0.09)] flex-1">
+                                    <div class="max-h-52 overflow-y-auto custom-scrollbar space-y-1 pr-1">
+                                        <template x-for="st in staffs" :key="'ss-' + st.id">
+                                            <label class="flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg transition text-sm font-medium text-black cursor-pointer"
+                                                   :class="skorerSoftwareIds.map(String).includes(String(st.id)) ? 'bg-white shadow-2xs ring-1 ring-[#D9C2F0]/70' : 'hover:bg-white/75'">
+                                                <input type="checkbox" name="skorer_software_ids[]" :value="st.id" x-model="skorerSoftwareIds" class="w-4 h-4 rounded border-slate-300 text-purple-deep accent-purple-deep focus:ring-purple-deep cursor-pointer shrink-0">
+                                                <span x-text="st.name"></span>
+                                            </label>
+                                        </template>
+                                    </div>
+                                </div>
+                            </div>
+                            <div>
+                                <span class="text-xs font-medium text-slate-500 mb-1 block">Skorer Software Terpilih</span>
+                                <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black"
+                                     x-text="staffNamesSummary(skorerSoftwareIds)"></div>
+                            </div>
+                        </div>
+
+                        <div class="flex flex-col gap-3" x-show="isSingleClientInlineMode && showEditorRole" x-cloak>
+                            <div class="flex-1 flex flex-col">
+                                <div class="flex items-center justify-between gap-2 mb-1.5">
+                                    <label class="text-xs font-medium text-slate-500 block">
+                                        <span>Editor</span>
+                                        <span class="text-slate-400" x-show="singleCandidateLabel" x-text="' — ' + singleCandidateLabel"></span>
+                                        <span class="text-slate-400"> (Pilih 1)</span>
+                                    </label>
+                                    <button type="button"
+                                            x-show="String(singleCandidateEditorId || '') !== ''"
+                                            x-cloak
+                                            @click="singleCandidateEditorId = ''"
+                                            class="text-[11px] font-medium text-purple-deep hover:underline cursor-pointer shrink-0">Reset</button>
+                                </div>
+                                <div class="bg-slate-100/80 border border-slate-200 border-t-slate-300/90 rounded-xl p-2 shadow-[inset_0_2px_6px_rgba(15,23,42,0.09)] flex-1">
+                                    <div class="max-h-52 overflow-y-auto custom-scrollbar space-y-1 pr-1">
+                                        <template x-for="s in staffs" :key="'single-e-' + s.id">
+                                            <label class="flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg transition text-sm font-medium text-black cursor-pointer"
+                                                   :class="String(singleCandidateEditorId) === String(s.id) ? 'bg-white shadow-2xs ring-1 ring-[#D9C2F0]/70' : 'hover:bg-white/75'">
+                                                <input type="radio"
+                                                       name="_ui_single_editor"
+                                                       :value="String(s.id)"
+                                                       :checked="String(singleCandidateEditorId) === String(s.id)"
+                                                       @change="singleCandidateEditorId = String(s.id)"
+                                                       class="w-4 h-4 border-slate-300 text-purple-deep accent-purple-deep focus:ring-purple-deep cursor-pointer shrink-0">
+                                                <span x-text="s.name"></span>
+                                            </label>
+                                        </template>
+                                    </div>
+                                </div>
+                            </div>
+                            <div>
+                                <span class="text-xs font-medium text-slate-500 mb-1 block">Editor Terpilih</span>
+                                <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black"
+                                     x-text="singleCandidateEditorName"></div>
+                            </div>
                         </div>
                     </div>
                 </div>
 
-                <div x-show="isAllSpecialTier" class="p-3.5 rounded-lg bg-slate-50 border border-slate-100 text-xs font-medium text-black">
-                    Paket Non-Industri Khusus tidak memerlukan penugasan Psikolog dan Tester (tahap Psikotes &amp; Draft HPP dikelola oleh Admin/Staff bertugas).
+                {{-- Jabatan Kandidat (khusus 1 klien mode Industri agar tidak perlu tabel 1 baris) --}}
+                <div x-show="isSingleClientInlineMode && mode === 'industri'" x-cloak class="bg-slate-50 border border-slate-100 rounded-xl p-4 space-y-2">
+                    <label class="text-xs font-medium text-slate-500 block">
+                        <span>Jabatan yang Dilamar</span>
+                        <span class="text-slate-400" x-show="singleCandidateLabel" x-text="' — ' + singleCandidateLabel"></span>
+                    </label>
+                    <input type="text"
+                           :value="singleCandidateTargetPosition"
+                           @input="singleCandidateTargetPosition = $event.target.value"
+                           placeholder="Contoh: QC Staff / Production Staff"
+                           class="w-full px-3.5 py-2.5 h-[42px] rounded-lg border border-[#D9C2F0] bg-white text-sm font-medium text-black">
                 </div>
 
                 <div x-show="kilatPriorityInfo" x-cloak class="p-3.5 rounded-lg bg-slate-50 border border-slate-100 text-xs font-medium text-black" x-text="kilatPriorityInfo"></div>
 
-                {{-- Tabel Pembagian Psikolog & Editor Per Peserta (Jabatan & Paket tampil kondisional) --}}
-                <div class="overflow-x-auto custom-scrollbar border border-slate-200 rounded-xl">
-                    <table class="w-full text-[13px] font-medium">
-                        <thead>
-                            <tr class="bg-purple-deep/95 text-white font-semibold select-none border-b border-purple-900/30">
-                                <th class="px-4 py-3 text-left font-semibold">Nama Peserta</th>
-                                <th class="px-4 py-3 text-left font-semibold" x-show="mode === 'industri'" x-cloak>Jabatan</th>
-                                <th class="px-4 py-3 text-left font-semibold" x-show="items.length > 1" x-cloak>Paket Layanan</th>
-                                <th class="px-4 py-3 text-left font-semibold" x-show="!isAllSpecialTier">Psikolog</th>
-                                <th class="px-4 py-3 text-left font-semibold">Editor</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-slate-100 bg-white">
-                            <template x-for="(cand, cIdx) in candidateRows" :key="cand.uid">
-                                <tr>
-                                    <td class="px-4 py-3 text-sm font-medium text-black whitespace-nowrap">
-                                        <input type="hidden" :name="`candidates[${cIdx}][client_id]`" :value="cand.client_id || ''">
-                                        <input type="hidden" :name="`candidates[${cIdx}][client_form_id]`" :value="cand.client_form_id || ''">
-                                        <input type="hidden" :name="`candidates[${cIdx}][candidate_name]`" :value="cand.candidate_name">
-                                        <input type="hidden" :name="`candidates[${cIdx}][is_kilat]`" :value="cand.is_kilat ? 1 : 0">
-                                        <span x-text="cand.candidate_name + (cand.is_kilat ? ' · KILAT' : '')"></span>
-                                    </td>
-                                    <td class="px-4 py-3" x-show="mode === 'industri'" x-cloak>
-                                        <input type="text" :name="`candidates[${cIdx}][target_position]`" x-model="cand.target_position" placeholder="Contoh: QC Staff / Production Staff"
-                                            class="w-full min-w-[180px] px-3.5 py-2.5 h-[42px] rounded-lg border border-[#D9C2F0] bg-white text-sm font-medium text-black">
-                                    </td>
-                                    <td class="px-4 py-3" x-show="items.length > 1" x-cloak>
-                                        <select :name="`candidates[${cIdx}][service_item_index]`" x-model="cand.service_item_index" @change="syncItemQuantities()"
-                                            class="w-full min-w-[180px] px-3.5 py-2.5 h-[42px] rounded-lg border border-[#D9C2F0] bg-white text-sm font-medium text-black cursor-pointer">
-                                            <template x-for="(it, iIdx) in items" :key="iIdx">
-                                                <option :value="iIdx" x-text="`Paket #${iIdx + 1}: ${itemPackageDisplayLabel(it)}`"></option>
-                                            </template>
-                                        </select>
-                                    </td>
-                                    <td class="px-4 py-3" x-show="!isAllSpecialTier">
-                                        <select :name="`candidates[${cIdx}][assigned_psikolog_id]`" x-model="cand.assigned_psikolog_id"
-                                            class="w-full min-w-[180px] px-3.5 py-2.5 h-[42px] rounded-lg border border-[#D9C2F0] bg-white text-sm font-medium text-black cursor-pointer">
-                                            <option value="">-- Pilih Psikolog --</option>
-                                            <template x-for="p in counselors" :key="p.id">
-                                                <option :value="p.id" x-text="p.name"></option>
-                                            </template>
-                                        </select>
-                                    </td>
-                                    <td class="px-4 py-3">
-                                        <select :name="`candidates[${cIdx}][assigned_editor_id]`" x-model="cand.assigned_editor_id"
-                                            class="w-full min-w-[180px] px-3.5 py-2.5 h-[42px] rounded-lg border border-[#D9C2F0] bg-white text-sm font-medium text-black cursor-pointer">
-                                            <option value="">-- Pilih Editor --</option>
-                                            <template x-for="s in staffs" :key="s.id">
-                                                <option :value="s.id" x-text="s.name"></option>
-                                            </template>
-                                        </select>
+                {{-- Tabel Pembagian Psikolog & Editor Per Peserta (muncul otomatis saat multi-klien / multi-paket / belum pilih peserta) --}}
+                <div x-show="showCandidateAssignmentTable" x-cloak class="space-y-2.5">
+                    <p x-show="candidateRows.length > 1" x-cloak class="text-xs font-medium text-slate-500">Penugasan Per Peserta</p>
+                    <div class="overflow-x-auto custom-scrollbar border border-slate-200 rounded-xl">
+                        <table class="w-full text-[13px] font-medium">
+                            <thead>
+                                <tr class="bg-purple-deep/95 text-white font-semibold select-none border-b border-purple-900/30">
+                                    <th class="px-4 py-3 text-left font-semibold">Nama Peserta</th>
+                                    <th class="px-4 py-3 text-left font-semibold" x-show="mode === 'industri'" x-cloak>Jabatan</th>
+                                    <th class="px-4 py-3 text-left font-semibold" x-show="items.length > 1" x-cloak>Paket Layanan</th>
+                                    <th class="px-4 py-3 text-left font-semibold" x-show="showPsikologRole" x-cloak>Psikolog</th>
+                                    <th class="px-4 py-3 text-left font-semibold" x-show="showEditorRole" x-cloak>Editor</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100 bg-white">
+                                <template x-for="(cand, cIdx) in candidateRows" :key="cand.uid">
+                                    <tr>
+                                        <td class="px-4 py-3 text-sm font-medium text-black whitespace-nowrap">
+                                            <span x-text="cand.candidate_name + (cand.is_kilat ? ' · Kilat' : '')"></span>
+                                        </td>
+                                        <td class="px-4 py-3" x-show="mode === 'industri'" x-cloak>
+                                            <input type="text" x-model="cand.target_position" placeholder="Contoh: QC Staff / Production Staff"
+                                                class="w-full min-w-[180px] px-3.5 py-2.5 h-[42px] rounded-lg border border-[#D9C2F0] bg-white text-sm font-medium text-black">
+                                        </td>
+                                        <td class="px-4 py-3" x-show="items.length > 1" x-cloak>
+                                            <select x-model="cand.service_item_index" @change="syncItemQuantities()"
+                                                class="w-full min-w-[180px] px-3.5 py-2.5 h-[42px] rounded-lg border border-[#D9C2F0] bg-white text-sm font-medium text-black cursor-pointer">
+                                                <template x-for="(it, iIdx) in items" :key="iIdx">
+                                                    <option :value="iIdx" x-text="`Paket #${iIdx + 1}: ${itemPackageDisplayLabel(it)}`"></option>
+                                                </template>
+                                            </select>
+                                        </td>
+                                        <td class="px-4 py-3" x-show="showPsikologRole" x-cloak>
+                                            <select x-model="cand.assigned_psikolog_id"
+                                                class="w-full min-w-[180px] px-3.5 py-2.5 h-[42px] rounded-lg border border-[#D9C2F0] bg-white text-sm font-medium text-black cursor-pointer">
+                                                <option value="">-- Pilih Psikolog --</option>
+                                                <template x-for="p in counselors" :key="p.id">
+                                                    <option :value="p.id" x-text="p.name"></option>
+                                                </template>
+                                            </select>
+                                        </td>
+                                        <td class="px-4 py-3" x-show="showEditorRole" x-cloak>
+                                            <select x-model="cand.assigned_editor_id"
+                                                class="w-full min-w-[180px] px-3.5 py-2.5 h-[42px] rounded-lg border border-[#D9C2F0] bg-white text-sm font-medium text-black cursor-pointer">
+                                                <option value="">-- Pilih Editor --</option>
+                                                <template x-for="s in staffs" :key="s.id">
+                                                    <option :value="s.id" x-text="s.name"></option>
+                                                </template>
+                                            </select>
+                                        </td>
+                                    </tr>
+                                </template>
+                                <tr x-show="candidateRows.length === 0">
+                                    <td colspan="5" class="px-4 py-8 text-center text-[13px] font-medium text-slate-400">
+                                        Belum ada peserta dipilih. Pilih peserta pada kartu &ldquo;Pilih Daftar Klien&rdquo; di atas lalu klik &ldquo;Simpan Pilihan Klien&rdquo;.
                                     </td>
                                 </tr>
-                            </template>
-                            <tr x-show="candidateRows.length === 0">
-                                <td colspan="5" class="px-4 py-8 text-center text-[13px] font-medium text-slate-400">
-                                    Belum ada peserta dipilih. Pilih peserta pada kartu &ldquo;Pilih Daftar Klien&rdquo; di atas lalu klik &ldquo;Simpan Pilihan Klien&rdquo;.
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
+                            </tbody>
+                        </table>
+                    </div>
+                    <div x-show="showPsikologRole || showEditorRole" x-cloak
+                         class="grid grid-cols-1 gap-4 pt-1"
+                         :class="showPsikologRole && showEditorRole ? 'md:grid-cols-2' : 'md:grid-cols-1'">
+                        <div x-show="showPsikologRole" x-cloak>
+                            <span class="text-xs font-medium text-slate-500 mb-1 block">Psikolog Terpilih (Kuota)</span>
+                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black"
+                                 x-text="psychologistQuotaSummary"></div>
+                        </div>
+                        <div x-show="showEditorRole" x-cloak>
+                            <span class="text-xs font-medium text-slate-500 mb-1 block">Editor Terpilih (Kuota)</span>
+                            <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black"
+                                 x-text="editorQuotaSummary"></div>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>
@@ -1843,11 +2250,11 @@
                 <div class="px-6 py-4 bg-purple-deep/95 text-white flex items-center justify-between gap-3">
                     <h3 class="text-base font-bold text-white truncate">Penagihan &amp; Pengiriman Hasil</h3>
                     <span class="text-xs text-purple-100 font-medium whitespace-nowrap"
-                          x-text="billingScheme === '-' ? 'Total Tagihan: Rp 0 (Gratis / Deal Khusus)' : ('Total Tagihan: ' + formatRupiah(totalBasePrice))"></span>
+                          x-text="'Total Tagihan: ' + formatRupiah(totalBasePrice)"></span>
                 </div>
 
                 <div class="p-6 pb-0 space-y-4">
-                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div class="grid grid-cols-1 gap-4" :class="activeRoleMatrix.all_skorer_only ? 'md:grid-cols-1' : 'md:grid-cols-3'">
                         <div>
                             <label class="text-xs font-medium text-slate-500 mb-1 block">Skema Penagihan (Invoice) *</label>
                             <select name="billing_scheme" x-model="billingScheme" required
@@ -1855,19 +2262,19 @@
                                 <option value="v">Reguler / Per-Order (v)</option>
                                 <option value="I">Rekap Internal UC (I)</option>
                                 <option value="R">Rekap Perusahaan / Instansi (R)</option>
-                                <option value="-">Gratis / Deal Khusus (-)</option>
+                                <option value="-">Tanpa Invoice Finance (-)</option>
                             </select>
                         </div>
-                        <div>
+                        <div x-show="!activeRoleMatrix.all_skorer_only" x-cloak>
                             <label class="text-xs font-medium text-slate-500 mb-1 block">Metode Pengiriman Hasil *</label>
                             <select name="delivery_mode" x-model="deliveryMode" required
                                 class="w-full px-3.5 py-2.5 rounded-lg border border-[#D9C2F0] bg-white text-sm font-medium text-black h-[42px] focus:outline-none focus:ring-2 focus:ring-purple-deep cursor-pointer">
                                 <option value="softcopy">Softcopy (Tanpa Cetak)</option>
-                                <option value="hardcopy">Hardcopy (Cetak &amp; Resi)</option>
-                                <option value="both">Softcopy &amp; Hardcopy (Email + Cetak &amp; Resi)</option>
+                                <option value="hardcopy">Hardcopy (Cetak &amp; Kirim/Ambil)</option>
+                                <option value="both">Softcopy &amp; Hardcopy (Email + Cetak &amp; Kirim/Ambil)</option>
                             </select>
                         </div>
-                        <div>
+                        <div x-show="!activeRoleMatrix.all_skorer_only" x-cloak>
                             <span class="text-xs font-medium text-slate-500 mb-1 block">Dokumen Pendukung</span>
                             <label class="w-full px-3.5 py-2.5 rounded-lg bg-white border border-[#D9C2F0] hover:bg-purple-50/40 h-[42px] flex items-center gap-2.5 cursor-pointer transition">
                                 <input type="checkbox" name="requires_outgoing_letter" value="1" x-model="requiresOutgoingLetter"
@@ -1875,6 +2282,11 @@
                                 <span class="text-sm font-medium text-black">Perlu Surat Keluar?</span>
                             </label>
                         </div>
+                    </div>
+
+                    <div x-show="activeRoleMatrix.all_skorer_only" x-cloak
+                         class="p-3.5 rounded-lg bg-slate-50 border border-slate-100 text-xs font-medium text-black">
+                        Konseling Psikotes (SSCT - EPPS): hasil skoring diserahkan langsung ke psikolog konseling tanpa pengiriman fisik/Surat Keluar. Penagihan Rp 75.000 umumnya ditagihkan bersama sesi Konseling klien.
                     </div>
 
                     <div>
@@ -2128,7 +2540,7 @@
                     </div>
 
                     <div class="px-6 py-4 bg-slate-50 border-t border-slate-100 flex items-center justify-between gap-3 shrink-0">
-                        <a x-show="biodataClient?.client_profile_url" x-cloak :href="biodataClient?.client_profile_url" target="_blank" rel="noopener"
+                        <a x-show="biodataClient?.client_profile_url" x-cloak :href="biodataClient?.client_profile_url" target="_blank" rel="noopener noreferrer"
                            class="inline-flex items-center gap-1.5 text-xs font-semibold text-purple-deep hover:underline">
                             <span>Buka Profil Lengkap</span>
                             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>

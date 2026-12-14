@@ -128,6 +128,10 @@ class PublicMediaStorage
             }
         }
 
+        if (! Storage::disk('public')->exists($normalizedPath)) {
+            return null;
+        }
+
         return Storage::disk('public')->url($normalizedPath);
     }
 

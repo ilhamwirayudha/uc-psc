@@ -478,7 +478,7 @@ class UcPscPrdWorkflowTest extends TestCase
 
         // Kelola Penugasan & Dashboard tampil tanpa error
         $this->get(route('assignments.index'))->assertStatus(200)->assertSee('Psikolog Sasa');
-        $this->get(route('dashboard'))->assertStatus(200)->assertSee('Prioritas KILAT');
+        $this->get(route('dashboard'))->assertStatus(200)->assertSee('Klien Kilat &amp; SLA', false);
     }
 
     public function test_hardcopy_requires_cetak_and_resi_plus_non_industri_khusus_and_reassign_tracker(): void

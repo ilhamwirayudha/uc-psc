@@ -196,14 +196,15 @@ class ClientForm extends Model
         $clientName = trim((string) ($this->client_name ?: ($this->client?->name ?? '-')));
         $formLabel = $this->form_type_label;
         $ticket = $this->ticket_number;
-        $pref = ucfirst((string) ($this->service_preference ?: 'Offline'));
+        $prefLine = !empty($this->service_preference)
+            ? "\n- Preferensi: " . ucfirst((string) $this->service_preference)
+            : '';
         $companyPart = !empty($this->company_name) ? "\nPerusahaan: {$this->company_name}" : '';
 
         $text = "Halo tim UC PSC, ada formulir masuk baru:\n"
             . "- Layanan: {$formLabel}\n"
             . "- Nama: {$clientName}{$companyPart}\n"
-            . "- No. Tiket: {$ticket}\n"
-            . "- Preferensi: {$pref}\n\n"
+            . "- No. Tiket: {$ticket}{$prefLine}\n\n"
             . "Mohon konfirmasi ketersediaan jadwal/tim ya. Terima kasih.";
 
         return 'https://wa.me/?text=' . rawurlencode($text);

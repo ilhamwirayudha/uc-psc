@@ -9,12 +9,13 @@
 @php
     $user = auth()->user();
     $isAdmin = $user->isAdmin();
-    $isAdminOrStaff = $isAdmin || $user->isStaff();
+    $isStaff = $user->isStaff();
+    $isAdminOrStaff = $isAdmin || $isStaff;
     $isPsikolog = $user->isPsikolog();
     $counselorId = (int) ($user->counselor_id ?? 0);
     $nowServerMs = (int) (now('Asia/Jakarta')->getTimestamp() * 1000);
 
-    $preparedRows = $psikotesBookings->map(function ($booking) use ($isPsikolog, $counselorId, $nowServerMs) {
+    $preparedRows = $psikotesBookings->map(function ($booking) use ($user, $isStaff, $isPsikolog, $counselorId, $nowServerMs) {
         $psyUrl = route('psychotest-bookings.show', $booking);
         $clientDisplay = $booking->display_client_name;
         $picDisplay = $booking->pic_name ?? $booking->client?->pic_name ?? '-';
@@ -38,7 +39,7 @@
         $doneCand = $booking->candidates->filter(fn ($c) => $c->isCompletedForDelivery())->count();
         $kilatOpenCount = $activeCandidates->filter(fn ($c) => (bool) $c->is_kilat && is_null($c->kilat_sent_at) && is_null($c->step_kirim_at))->count();
         $progressText = $totalCand > 0
-            ? "{$doneCand}/{$totalCand} selesai" . ($kilatOpenCount > 0 ? " · {$kilatOpenCount} KILAT" : '')
+            ? "{$doneCand}/{$totalCand} selesai" . ($kilatOpenCount > 0 ? " · {$kilatOpenCount} Kilat" : '')
             : ucfirst(str_replace('_', ' ', (string) $booking->status));
 
         // Deadline terdekat (Klien untuk Admin/Staf, SLA Draft HPP untuk Psikolog)
@@ -61,15 +62,12 @@
         $schemeLabel = match ($scheme) {
             'I' => 'Internal (I)',
             'R' => 'Rekap (R)',
-            '-' => 'Gratis (-)',
+            '-' => 'Tanpa Invoice (-)',
             default => 'Reguler (v)',
         };
 
         $rawPayWorkflow = (string) ($booking->payment_workflow_status ?: 'menunggu_sesi_selesai');
-        if ($scheme === '-') {
-            $paymentKey = 'lunas';
-            $paymentLabel = 'Gratis';
-        } elseif (in_array($scheme, ['I', 'R'], true)) {
+        if (in_array($scheme, ['I', 'R'], true)) {
             $paymentKey = 'rekap';
             $paymentLabel = 'Rekap Bulanan';
         } elseif ($booking->isPaid()) {
@@ -99,8 +97,9 @@
             || !empty($booking->staff_pelapor_id)
             || $booking->assignees->contains(fn ($a) => in_array($a->role_type, ['tester', 'skorer_manual', 'skorer_software', 'editor'], true) && !empty($a->user_id));
 
-        $hasFullPairing = $hasDate && ($booking->isSpecialNonIndustri() ? $hasStaff : $hasPsikolog);
-        $isUnpaidDirect = !$isCancelled && !in_array($scheme, ['I', 'R', '-'], true) && !$booking->isPaid();
+        $requiresPsikolog = $booking->activeRoleMatrix()['psikolog'];
+        $hasFullPairing = $hasDate && ($requiresPsikolog ? $hasPsikolog : $hasStaff);
+        $isUnpaidDirect = !$isCancelled && !in_array($scheme, ['I', 'R'], true) && !$booking->isPaid();
 
         $refDateForMonth = $booking->tanggal_dijadwalkan ?? $booking->updated_at ?? $booking->created_at;
         $rowYm = $refDateForMonth ? \Carbon\Carbon::parse($refDateForMonth)->timezone('Asia/Jakarta')->format('Y-m') : '';
@@ -123,6 +122,11 @@
             $candidateNamesStr,
         ]));
 
+        $isAssignedToCurrentStaff = $isStaff && (
+            $booking->assignees->contains(fn ($a) => (int) ($a->user_id ?? 0) === (int) $user->id && in_array($a->role_type, ['tester', 'skorer_manual', 'skorer_software', 'editor'], true))
+            || $booking->candidates->contains(fn ($c) => (int) ($c->assigned_editor_id ?? 0) === (int) $user->id)
+        );
+
         return [
             'id' => $booking->id,
             'url' => $psyUrl,
@@ -141,6 +145,7 @@
             'scheme' => $schemeLabel,
             'payment_key' => $paymentKey,
             'payment' => $paymentLabel,
+            'mine' => $isAssignedToCurrentStaff,
             'h' => $haystack,
             'x' => $isCancelled,
             'd' => $isDelivered,
@@ -244,63 +249,6 @@
         ];
     })->values();
 
-    // Daily Psikotes (konfirmasi Kak Ayu Gelombang 3 #2: tampilan harian lintas booking, tanpa ekspor Excel / catatan asisten)
-    $preparedDailyRows = $psikotesBookings
-        ->filter(fn ($b) => (string) ($b->status ?? '') !== 'batal' && !empty($b->tanggal_dijadwalkan))
-        ->flatMap(function ($booking) use ($isPsikolog, $counselorId) {
-            $psyUrl = route('psychotest-bookings.show', $booking);
-            $companyDisplay = $booking->display_client_name;
-            $dateText = $booking->tanggal_dijadwalkan->format('d/m/Y');
-            $dateIso = $booking->tanggal_dijadwalkan->format('Y-m-d');
-            $dateTs = (int) $booking->tanggal_dijadwalkan->copy()->startOfDay()->getTimestamp();
-
-            return $booking->candidates
-                ->filter(fn ($c) => !$isPsikolog || (int) $c->assigned_psikolog_id === $counselorId)
-                ->map(function ($cand) use ($booking, $psyUrl, $companyDisplay, $dateText, $dateIso, $dateTs) {
-                    $candName = trim((string) $cand->candidate_name) . ($cand->is_kilat ? ' · KILAT' : '');
-                    $posText = trim((string) ($cand->target_position ?? '')) ?: '-';
-                    $psychName = $cand->assignedPsikolog?->name ?? '-';
-                    $attendanceLabel = match ($cand->attendance_status) {
-                        'hadir' => 'Hadir',
-                        'absen' => 'Absen',
-                        default => 'Menunggu',
-                    };
-                    $haystack = mb_strtolower(implode(' ', [
-                        $dateText,
-                        $companyDisplay,
-                        $candName,
-                        $posText,
-                        $psychName,
-                        $attendanceLabel,
-                    ]));
-
-                    return [
-                        'id' => $cand->id,
-                        'booking_id' => $booking->id,
-                        'url' => $psyUrl,
-                        'date' => $dateText,
-                        'date_iso' => $dateIso,
-                        'date_ts' => $dateTs,
-                        'company' => $companyDisplay,
-                        'candidate_name' => $candName,
-                        'position' => $posText,
-                        'psychologist' => $psychName,
-                        'attendance' => $attendanceLabel,
-                        'h' => $haystack,
-                    ];
-                });
-        })
-        ->sortBy([
-            ['date_iso', 'asc'],
-            ['company', 'asc'],
-            ['candidate_name', 'asc'],
-        ])
-        ->values();
-
-    $todayIso = now('Asia/Jakarta')->format('Y-m-d');
-    $rawDailyDate = trim((string) request('daily_date', ''));
-    $initialDailyDate = preg_match('/^\d{4}-\d{2}-\d{2}$/', $rawDailyDate) ? $rawDailyDate : $todayIso;
-
     $formTypeFilterOptions = [
         'industri' => 'Formulir Riwayat Hidup - Industri',
         'non_industri' => 'Formulir Riwayat Hidup - Non-Industri',
@@ -326,8 +274,7 @@
     $stageTabs[] = ['key' => 'menunggu_jadwal', 'label' => 'Menunggu Jadwal', 'unit' => 'Booking', 'empty' => 'Tidak ada booking psikotes yang menunggu penjadwalan atau pairing tim.'];
     $stageTabs[] = ['key' => 'terbooking', 'label' => 'Terbooking', 'unit' => 'Booking', 'empty' => 'Belum ada booking psikotes terbooking yang menunggu waktu pelaksanaan.'];
     $stageTabs[] = ['key' => 'sedang_berjalan', 'label' => 'Sedang Berjalan', 'unit' => 'Booking', 'empty' => 'Tidak ada layanan psikotes yang sedang berjalan saat ini.'];
-    $stageTabs[] = ['key' => 'daily_psikotes', 'label' => 'Daily Psikotes', 'unit' => 'Peserta', 'empty' => 'Tidak ada jadwal peserta psikotes pada tanggal ini.'];
-    $stageTabs[] = ['key' => 'kilat', 'label' => 'Klien KILAT', 'unit' => 'Kandidat', 'empty' => 'Tidak ada kandidat prioritas KILAT yang menunggu pengiriman.'];
+    $stageTabs[] = ['key' => 'kilat', 'label' => 'Klien Kilat', 'unit' => 'Kandidat', 'empty' => 'Tidak ada kandidat Kilat yang menunggu pengiriman.'];
     if ($isAdmin) {
         $stageTabs[] = ['key' => 'belum_bayar', 'label' => 'Belum Bayar', 'unit' => 'Booking', 'empty' => 'Seluruh tagihan layanan psikotes reguler telah lunas.'];
     }
@@ -344,9 +291,6 @@
         'rows' => $preparedRows,
         'unbookedRows' => $preparedUnbookedForms,
         'kilatRows' => $preparedKilatRows,
-        'dailyRows' => $preparedDailyRows,
-        'todayIso' => $todayIso,
-        'initialDailyDate' => $initialDailyDate,
         'isAdmin' => $isAdmin,
         'isAdminOrStaff' => $isAdminOrStaff,
         'initialSearch' => $initialSearch,
@@ -385,18 +329,20 @@
                     <option value="{{ $ftKey }}">{{ $ftLabel }}</option>
                 @endforeach
             </select>
+            @endif
 
-            <select x-show="activeTab !== 'belum_dibooking' && activeTab !== 'daily_psikotes'" x-cloak
+            @if($isAdmin)
+            <select x-show="activeTab !== 'belum_dibooking'" x-cloak
                     x-model="billingFilter" aria-label="Filter Skema Penagihan"
                     class="h-[42px] px-3.5 glass-input rounded-lg text-sm font-medium text-black focus:outline-none focus:ring-2 focus:ring-purple-deep cursor-pointer">
                 <option value="">Semua Skema</option>
                 <option value="v">Reguler (v)</option>
                 <option value="I">Internal UC (I)</option>
                 <option value="R">Rekap Perusahaan (R)</option>
-                <option value="-">Gratis (-)</option>
+                <option value="-">Tanpa Invoice Finance (-)</option>
             </select>
 
-            <select x-show="activeTab !== 'belum_dibooking' && activeTab !== 'daily_psikotes'" x-cloak
+            <select x-show="activeTab !== 'belum_dibooking'" x-cloak
                     x-model="paymentFilter" aria-label="Filter Status Pembayaran"
                     class="h-[42px] px-3.5 glass-input rounded-lg text-sm font-medium text-black focus:outline-none focus:ring-2 focus:ring-purple-deep cursor-pointer">
                 <option value="">Semua Pembayaran</option>
@@ -407,22 +353,23 @@
             </select>
             @endif
 
-            <div x-show="activeTab !== 'daily_psikotes'" @date-range-changed="dateFrom = $event.detail.from; dateTo = $event.detail.to">
+            @if($isStaff)
+            <button type="button"
+                    x-show="activeTab !== 'belum_dibooking' && activeTab !== 'kilat'" x-cloak
+                    @click="onlyMyTasks = !onlyMyTasks"
+                    :class="onlyMyTasks ? 'bg-purple-deep text-white border-purple-deep' : 'bg-white text-black hover:text-purple-deep border-[#D9C2F0]'"
+                    class="h-[42px] px-4 rounded-lg border text-sm font-semibold shadow-xs transition cursor-pointer whitespace-nowrap">
+                Hanya Tugas Saya
+            </button>
+            @endif
+
+            <div @date-range-changed="dateFrom = $event.detail.from; dateTo = $event.detail.to">
                 <x-ui.date-range-picker
                     mode="alpine"
                     :from-value="$initialDateFrom"
                     :to-value="$initialDateTo"
                     placeholder="Semua Tanggal"
                 />
-            </div>
-
-            <div x-show="activeTab === 'daily_psikotes'" x-cloak class="flex items-center gap-2">
-                <input type="date" x-model="dailyDate" aria-label="Tanggal Daily Psikotes"
-                       class="h-[42px] px-3.5 glass-input rounded-lg text-sm font-medium text-black focus:outline-none focus:ring-2 focus:ring-purple-deep cursor-pointer">
-                <button type="button" x-show="dailyDate !== todayIso" x-cloak @click="dailyDate = todayIso"
-                        class="h-[42px] px-3.5 rounded-lg bg-white hover:bg-purple-50 border border-[#D9C2F0] text-purple-deep text-sm font-semibold shadow-xs transition cursor-pointer whitespace-nowrap">
-                    Hari Ini
-                </button>
             </div>
 
             <button type="button" x-show="hasActiveFilters()" x-cloak @click="resetFilters()"
@@ -553,46 +500,8 @@
                         @endforeach
                     </tr>
 
-                    {{-- HEADER D: DAILY PSIKOTES (Daftar Peserta Harian Lintas Booking) --}}
-                    <tr x-show="activeTab === 'daily_psikotes'" x-cloak class="bg-slate-100 text-slate-700 border-b border-slate-200 select-none">
-                        <th class="px-4 py-3 text-center whitespace-nowrap font-semibold w-12">No.</th>
-                        @foreach([
-                            ['key' => 'date_ts', 'label' => 'Tanggal', 'center' => true],
-                            ['key' => 'company', 'label' => 'Perusahaan / Klien', 'center' => false],
-                            ['key' => 'candidate_name', 'label' => 'Nama Peserta', 'center' => false],
-                            ['key' => 'position', 'label' => 'Posisi', 'center' => false],
-                            ['key' => 'psychologist', 'label' => 'Psikolog', 'center' => false],
-                            ['key' => 'attendance', 'label' => 'Kehadiran', 'center' => true],
-                        ] as $dCol)
-                        <th class="px-4 py-3 {{ $dCol['center'] ? 'text-center' : 'text-left' }} whitespace-nowrap">
-                            @if($dCol['center'])
-                            <span class="inline-flex items-center justify-center">
-                                <span class="w-4 shrink-0" aria-hidden="true"></span>
-                                <button type="button"
-                                        @click="toggleDailySort('{{ $dCol['key'] }}')"
-                                        :class="dailySortCol === '{{ $dCol['key'] }}' ? 'bg-purple-deep/10 text-purple-deep font-bold' : 'text-slate-700 hover:text-purple-deep font-semibold'"
-                                        class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md transition cursor-pointer">
-                                    <span>{{ $dCol['label'] }}</span>
-                                    <span class="w-2.5 text-center" :class="dailySortCol === '{{ $dCol['key'] }}' ? 'text-purple-deep' : 'text-slate-400'"
-                                          x-text="dailySortCol === '{{ $dCol['key'] }}' ? (dailySortDir === 'asc' ? '↑' : '↓') : '↕'">↕</span>
-                                </button>
-                            </span>
-                            @else
-                            <button type="button"
-                                    @click="toggleDailySort('{{ $dCol['key'] }}')"
-                                    :class="dailySortCol === '{{ $dCol['key'] }}' ? 'bg-purple-deep/10 text-purple-deep font-bold' : 'text-slate-700 hover:text-purple-deep font-semibold'"
-                                    class="inline-flex items-center gap-1.5 px-2 py-0.5 -mx-2 rounded-md transition cursor-pointer">
-                                <span>{{ $dCol['label'] }}</span>
-                                <span :class="dailySortCol === '{{ $dCol['key'] }}' ? 'text-purple-deep' : 'text-slate-400'"
-                                      x-text="dailySortCol === '{{ $dCol['key'] }}' ? (dailySortDir === 'asc' ? '↑' : '↓') : '↕'">↕</span>
-                            </button>
-                            @endif
-                        </th>
-                        @endforeach
-                    </tr>
-
                     {{-- HEADER C: TAB BOOKING PSIKOTES --}}
-                    <tr x-show="activeTab !== 'belum_dibooking' && activeTab !== 'kilat' && activeTab !== 'daily_psikotes'" x-cloak class="bg-slate-100 text-slate-700 border-b border-slate-200 select-none">
+                    <tr x-show="activeTab !== 'belum_dibooking' && activeTab !== 'kilat'" x-cloak class="bg-slate-100 text-slate-700 border-b border-slate-200 select-none">
                         <th class="px-4 py-3 text-center whitespace-nowrap font-semibold w-12">No.</th>
                         @php
                             $bookingCols = [
@@ -604,7 +513,7 @@
                                 ['key' => 'progress', 'label' => 'Progres', 'center' => false],
                                 ['key' => 'deadline_ts', 'label' => $isPsikolog ? 'Deadline SLA' : 'Deadline Klien', 'center' => true],
                             ];
-                            if ($isAdminOrStaff) {
+                            if ($isAdmin) {
                                 $bookingCols[] = ['key' => 'scheme', 'label' => 'Skema', 'center' => false];
                                 $bookingCols[] = ['key' => 'payment', 'label' => 'Status Bayar', 'center' => false];
                             }
@@ -673,26 +582,8 @@
                     </tr>
                 </tbody>
 
-                {{-- BODY D: DAILY PSIKOTES --}}
-                <tbody x-show="activeTab === 'daily_psikotes'" x-cloak class="divide-y divide-[#F3EAFB] bg-white">
-                    <template x-for="(dc, idx) in sortedFilteredDaily()" :key="'dc-' + dc.id">
-                        <tr class="table-row-clickable hover:bg-slate-100 active:bg-slate-200 transition-colors duration-150 cursor-pointer">
-                            <td class="p-0 text-center"><a :href="dc.url" class="block w-full h-full px-4 py-3.5 text-center text-black text-[13px] font-medium whitespace-nowrap" x-text="idx + 1"></a></td>
-                            <td class="p-0 text-center"><a :href="dc.url" class="block w-full h-full px-4 py-3.5 text-center text-black text-[13px] font-medium whitespace-nowrap" x-text="dc.date"></a></td>
-                            <td class="p-0"><a :href="dc.url" class="block w-full h-full px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap" x-text="dc.company"></a></td>
-                            <td class="p-0"><a :href="dc.url" class="block w-full h-full px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap" x-text="dc.candidate_name"></a></td>
-                            <td class="p-0"><a :href="dc.url" class="block w-full h-full px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap" x-text="dc.position"></a></td>
-                            <td class="p-0"><a :href="dc.url" class="block w-full h-full px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap" x-text="dc.psychologist"></a></td>
-                            <td class="p-0 text-center"><a :href="dc.url" class="block w-full h-full px-4 py-3.5 text-center text-black text-[13px] font-medium whitespace-nowrap" x-text="dc.attendance"></a></td>
-                        </tr>
-                    </template>
-                    <tr x-show="sortedFilteredDaily().length === 0" x-cloak>
-                        <td colspan="7" class="px-4 py-12 text-center text-slate-400 text-xs font-medium bg-white" x-text="activeTabEmptyText()"></td>
-                    </tr>
-                </tbody>
-
                 {{-- BODY C: TAB BOOKING PSIKOTES --}}
-                <tbody x-show="activeTab !== 'belum_dibooking' && activeTab !== 'kilat' && activeTab !== 'daily_psikotes'" x-cloak class="divide-y divide-[#F3EAFB] bg-white">
+                <tbody x-show="activeTab !== 'belum_dibooking' && activeTab !== 'kilat'" x-cloak class="divide-y divide-[#F3EAFB] bg-white">
                     <template x-for="(row, idx) in sortedFilteredRows()" :key="'psy-' + activeTab + '-' + row.id">
                         <tr class="table-row-clickable hover:bg-slate-100 active:bg-slate-200 transition-colors duration-150 cursor-pointer">
                             <td class="p-0 text-center"><a :href="row.url" class="block w-full h-full px-4 py-3.5 text-center text-black text-[13px] font-medium whitespace-nowrap" x-text="idx + 1"></a></td>
@@ -703,14 +594,14 @@
                             <td class="p-0"><a :href="row.url" class="block w-full h-full px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap" x-text="row.psychologist"></a></td>
                             <td class="p-0"><a :href="row.url" class="block w-full h-full px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap" x-text="row.progress"></a></td>
                             <td class="p-0 text-center"><a :href="row.url" class="block w-full h-full px-4 py-3.5 text-center text-black text-[13px] font-medium whitespace-nowrap" x-text="row.deadline"></a></td>
-                            @if($isAdminOrStaff)
+                            @if($isAdmin)
                             <td class="p-0"><a :href="row.url" class="block w-full h-full px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap" x-text="row.scheme"></a></td>
                             <td class="p-0"><a :href="row.url" class="block w-full h-full px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap" x-text="row.payment"></a></td>
                             @endif
                         </tr>
                     </template>
                     <tr x-show="sortedFilteredRows().length === 0" x-cloak>
-                        <td colspan="{{ $isAdminOrStaff ? 10 : 8 }}" class="px-4 py-12 text-center text-slate-400 text-xs font-medium bg-white" x-text="activeTabEmptyText()"></td>
+                        <td colspan="{{ $isAdmin ? 10 : 8 }}" class="px-4 py-12 text-center text-slate-400 text-xs font-medium bg-white" x-text="activeTabEmptyText()"></td>
                     </tr>
                 </tbody>
             </table>
@@ -726,9 +617,6 @@ function psychotestWorkspace(config) {
         rows: config.rows || [],
         unbookedRows: config.unbookedRows || [],
         kilatRows: config.kilatRows || [],
-        dailyRows: config.dailyRows || [],
-        todayIso: config.todayIso || '',
-        dailyDate: config.initialDailyDate || '',
         isAdmin: !!config.isAdmin,
         isAdminOrStaff: !!config.isAdminOrStaff,
 
@@ -736,6 +624,7 @@ function psychotestWorkspace(config) {
         formTypeFilter: config.initialFormType || '',
         billingFilter: config.initialBilling || '',
         paymentFilter: config.initialPayment || '',
+        onlyMyTasks: false,
         dateFrom: config.initialDateFrom || '',
         dateTo: config.initialDateTo || '',
         deliveredScope: 'bulan_ini',
@@ -748,8 +637,6 @@ function psychotestWorkspace(config) {
         unbookedSortDir: 'asc',
         kilatSortCol: null,
         kilatSortDir: 'asc',
-        dailySortCol: null,
-        dailySortDir: 'asc',
 
         nowMs: Date.now(),
 
@@ -793,6 +680,7 @@ function psychotestWorkspace(config) {
                 || this.formTypeFilter
                 || this.billingFilter
                 || this.paymentFilter
+                || this.onlyMyTasks
                 || this.dateFrom
                 || this.dateTo
             );
@@ -803,6 +691,7 @@ function psychotestWorkspace(config) {
             this.formTypeFilter = '';
             this.billingFilter = '';
             this.paymentFilter = '';
+            this.onlyMyTasks = false;
             this.dateFrom = '';
             this.dateTo = '';
             window.dispatchEvent(new CustomEvent('date-range-reset'));
@@ -827,6 +716,7 @@ function psychotestWorkspace(config) {
         matchesBookingFilters(row) {
             const q = (this.search || '').trim().toLowerCase();
             if (q && !(row.h || '').includes(q)) return false;
+            if (this.onlyMyTasks && !row.mine) return false;
             if (this.billingFilter && row.scheme_key !== this.billingFilter) return false;
             if (this.paymentFilter && row.payment_key !== this.paymentFilter) return false;
             if (!this.matchesDateRange(row.date_iso)) return false;
@@ -854,19 +744,9 @@ function psychotestWorkspace(config) {
             });
         },
 
-        filteredDaily() {
-            const q = (this.search || '').trim().toLowerCase();
-            return this.dailyRows.filter(dc => {
-                if (this.dailyDate && dc.date_iso !== this.dailyDate) return false;
-                if (q && !(dc.h || '').includes(q)) return false;
-                return true;
-            });
-        },
-
         rowsForTab(tabKey) {
             if (tabKey === 'belum_dibooking') return this.filteredUnbooked();
             if (tabKey === 'kilat') return this.filteredKilat();
-            if (tabKey === 'daily_psikotes') return this.filteredDaily();
             return this.rows.filter(r => {
                 if (!this.matchesBookingFilters(r)) return false;
                 if (tabKey === 'belum_bayar') return !!r.u;
@@ -881,18 +761,6 @@ function psychotestWorkspace(config) {
 
         tabCount(tabKey) {
             return this.rowsForTab(tabKey).length;
-        },
-
-        toggleDailySort(col) {
-            if (this.dailySortCol !== col) {
-                this.dailySortCol = col;
-                this.dailySortDir = 'asc';
-            } else if (this.dailySortDir === 'asc') {
-                this.dailySortDir = 'desc';
-            } else {
-                this.dailySortCol = null;
-                this.dailySortDir = 'asc';
-            }
         },
 
         toggleUnbookedSort(col) {
@@ -962,15 +830,6 @@ function psychotestWorkspace(config) {
             const col = this.kilatSortCol;
             const dir = this.kilatSortDir === 'asc' ? 1 : -1;
             const isNum = col === 'deadline_ts' || col === 'days_left';
-            return [...list].sort((a, b) => this.compareValues(a[col], b[col], isNum, dir));
-        },
-
-        sortedFilteredDaily() {
-            const list = this.filteredDaily();
-            if (!this.dailySortCol) return list;
-            const col = this.dailySortCol;
-            const dir = this.dailySortDir === 'asc' ? 1 : -1;
-            const isNum = col === 'date_ts';
             return [...list].sort((a, b) => this.compareValues(a[col], b[col], isNum, dir));
         },
 

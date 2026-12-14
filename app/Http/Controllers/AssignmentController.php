@@ -131,7 +131,7 @@ class AssignmentController extends Controller
             ->orderBy('tanggal_dijadwalkan')
             ->get();
 
-        $emptyRoleCounts = fn () => ['long' => 0, 'short' => 0, 'khusus' => 0, 'total' => 0];
+        $emptyRoleCounts = fn () => ['long' => 0, 'short' => 0, 'total' => 0];
 
         $staffMonthlyMap = [];
         foreach ($staffUsers as $su) {
@@ -155,7 +155,6 @@ class AssignmentController extends Controller
                 'counseling_count' => $monthlyCounselingBookings->where('counselor_id', $co->id)->count(),
                 'long' => 0,
                 'short' => 0,
-                'khusus' => 0,
                 'kilat' => 0,
                 'psychotest_total' => 0,
                 'grand_total' => $monthlyCounselingBookings->where('counselor_id', $co->id)->count(),
@@ -178,34 +177,60 @@ class AssignmentController extends Controller
                 continue;
             }
 
-            $bookingLabel = $booking->company?->name ?? $booking->client?->name ?? ('Booking #' . $booking->id);
+            $bookingLabel = $booking->display_client_name !== '-' ? $booking->display_client_name : ('Booking #' . $booking->id);
             $dateLabel = $booking->tanggal_dijadwalkan ? $booking->tanggal_dijadwalkan->format('d/m/Y') : '-';
+            $isOfflineBooking = strtolower((string) ($booking->session_type ?? 'online')) === 'tatap_muka';
 
-            // Hitung distribusi format Long / Short / Khusus untuk batch ini
-            $batchFormatCounts = ['long' => 0, 'short' => 0, 'khusus' => 0];
+            // Distribusi kandidat hadir per peran kolektif sesuai aturan baku poin #1 & #2 (Konfirmasi Kak Ayu 7 Des 2026)
+            $roleFormatCounts = [
+                'tester' => ['long' => 0, 'short' => 0, 'packages' => []],
+                'skorer_manual' => ['long' => 0, 'short' => 0, 'packages' => []],
+                'skorer_software' => ['long' => 0, 'short' => 0, 'packages' => []],
+            ];
+
             foreach ($presentCandidates as $cand) {
+                $cand->setRelation('booking', $booking);
                 $fmt = $this->classifyCandidateFormat($cand, $booking);
-                $batchFormatCounts[$fmt]++;
+                $pkgLabel = $this->describeCandidatePackageForLogbook($cand, $booking);
+                $profile = $cand->workflowProfile();
 
-                // Editor per kandidat
-                if ($cand->assigned_editor_id && isset($staffMonthlyMap[$cand->assigned_editor_id])) {
+                // Skorer Manual berlaku untuk seluruh paket psikotes
+                $roleFormatCounts['skorer_manual'][$fmt]++;
+                $roleFormatCounts['skorer_manual']['packages'][$pkgLabel] = ($roleFormatCounts['skorer_manual']['packages'][$pkgLabel] ?? 0) + 1;
+
+                // Tester hanya untuk profil 'full' (Industri & Non-Industri Long / Offline)
+                if ($profile === 'full') {
+                    $roleFormatCounts['tester'][$fmt]++;
+                    $roleFormatCounts['tester']['packages'][$pkgLabel] = ($roleFormatCounts['tester']['packages'][$pkgLabel] ?? 0) + 1;
+                }
+
+                // Skorer Software khusus metode Offline dan bukan Konseling Psikotes
+                if ($isOfflineBooking && $profile !== 'skorer_only') {
+                    $roleFormatCounts['skorer_software'][$fmt]++;
+                    $roleFormatCounts['skorer_software']['packages'][$pkgLabel] = ($roleFormatCounts['skorer_software']['packages'][$pkgLabel] ?? 0) + 1;
+                }
+
+                // Editor per kandidat (tidak berlaku untuk Konseling Psikotes skorer_only)
+                if ($cand->requiresEditor() && $cand->assigned_editor_id && isset($staffMonthlyMap[$cand->assigned_editor_id])) {
                     $uid = $cand->assigned_editor_id;
                     $staffMonthlyMap[$uid]['roles']['editor'][$fmt]++;
                     $staffMonthlyMap[$uid]['roles']['editor']['total']++;
                     $staffMonthlyMap[$uid]['grand'][$fmt]++;
                     $staffMonthlyMap[$uid]['grand']['total']++;
+                    $isSameSubject = mb_strtolower(trim((string) $cand->candidate_name)) === mb_strtolower(trim((string) $bookingLabel));
                     $staffMonthlyMap[$uid]['details'][] = [
                         'booking_id' => $booking->id,
                         'date' => $dateLabel,
                         'role' => $roleLabels['editor'],
-                        'subject' => $cand->candidate_name . ' — ' . $bookingLabel,
+                        'subject' => $isSameSubject ? $cand->candidate_name : ($cand->candidate_name . ' — ' . $bookingLabel),
+                        'package_label' => $pkgLabel,
                         'format_summary' => '1 ' . ucfirst($fmt),
                         'is_kilat' => (bool) $cand->is_kilat,
                     ];
                 }
 
                 // Psikolog per kandidat
-                if ($cand->assigned_psikolog_id && isset($psychMonthlyMap[$cand->assigned_psikolog_id])) {
+                if ($cand->requiresPsychologist() && $cand->assigned_psikolog_id && isset($psychMonthlyMap[$cand->assigned_psikolog_id])) {
                     $pid = $cand->assigned_psikolog_id;
                     $psychMonthlyMap[$pid][$fmt]++;
                     $psychMonthlyMap[$pid]['psychotest_total']++;
@@ -218,6 +243,12 @@ class AssignmentController extends Controller
 
             // Peran kolektif batch (Tester, Skorer Manual, Skorer Software) dihitung per kandidat hadir
             foreach (['tester', 'skorer_manual', 'skorer_software'] as $batchRole) {
+                $rc = $roleFormatCounts[$batchRole];
+                $roleTotalCand = $rc['long'] + $rc['short'];
+                if ($roleTotalCand <= 0) {
+                    continue;
+                }
+
                 $assignedUserIds = $booking->assignees
                     ->where('role_type', $batchRole)
                     ->pluck('user_id')
@@ -228,8 +259,8 @@ class AssignmentController extends Controller
                     if (!isset($staffMonthlyMap[$uid])) {
                         continue;
                     }
-                    foreach (['long', 'short', 'khusus'] as $fmt) {
-                        $cnt = $batchFormatCounts[$fmt];
+                    foreach (['long', 'short'] as $fmt) {
+                        $cnt = $rc[$fmt];
                         if ($cnt > 0) {
                             $staffMonthlyMap[$uid]['roles'][$batchRole][$fmt] += $cnt;
                             $staffMonthlyMap[$uid]['roles'][$batchRole]['total'] += $cnt;
@@ -239,15 +270,20 @@ class AssignmentController extends Controller
                     }
 
                     $parts = [];
-                    if ($batchFormatCounts['long'] > 0) $parts[] = $batchFormatCounts['long'] . ' Long';
-                    if ($batchFormatCounts['short'] > 0) $parts[] = $batchFormatCounts['short'] . ' Short';
-                    if ($batchFormatCounts['khusus'] > 0) $parts[] = $batchFormatCounts['khusus'] . ' Khusus';
+                    if ($rc['long'] > 0) $parts[] = $rc['long'] . ' Long';
+                    if ($rc['short'] > 0) $parts[] = $rc['short'] . ' Short';
+
+                    $pkgParts = [];
+                    foreach ($rc['packages'] as $pName => $pQty) {
+                        $pkgParts[] = "{$pName} ({$pQty})";
+                    }
 
                     $staffMonthlyMap[$uid]['details'][] = [
                         'booking_id' => $booking->id,
                         'date' => $dateLabel,
                         'role' => $roleLabels[$batchRole],
-                        'subject' => $bookingLabel . ' (' . $presentCandidates->count() . ' kandidat hadir)',
+                        'subject' => $bookingLabel . ' (' . $roleTotalCand . ' kandidat hadir)',
+                        'package_label' => implode(', ', $pkgParts),
                         'format_summary' => implode(' · ', $parts),
                         'is_kilat' => $presentCandidates->contains('is_kilat', true),
                     ];
@@ -274,22 +310,30 @@ class AssignmentController extends Controller
     }
 
     /**
-     * Klasifikasikan format tes kandidat ke 'long', 'short', atau 'khusus'
-     * untuk kebutuhan hitung fee Asisten & Psikolog per kandidat (konfirmasi Kak Ayu #2).
+     * Klasifikasikan kelompok tarif fee kandidat ke 'long' atau 'short'
+     * (Konfirmasi Kak Ayu Gelombang 4 #3: MNA & Konseling Psikotes mengikuti tarif Short,
+     * sementara jenis paket tetap ditampilkan jelas di rincian logbook).
      */
     private function classifyCandidateFormat(BookingCandidate $candidate, ?Booking $booking = null): string
     {
-        $tier = strtolower((string) ($candidate->serviceItem?->service_tier ?? $booking?->service_tier ?? ''));
+        $item = $candidate->serviceItem;
+        $tier = strtolower((string) ($item?->service_tier ?? $booking?->service_tier ?? ''));
         if ($tier === 'non_industri_khusus') {
-            return 'khusus';
+            return 'short';
         }
 
-        $haystack = strtolower(trim(implode(' ', [
-            (string) ($candidate->serviceItem?->service_package_key ?? ''),
-            (string) ($candidate->serviceItem?->service_package_name ?? ''),
-            (string) ($booking?->service_package_key ?? ''),
-            (string) ($booking?->service_package_name ?? ''),
+        // Prioritaskan paket milik kandidat (serviceItem) agar booking multi-paket (Long + Short) tidak tertimpa header booking
+        $itemHaystack = strtolower(trim(implode(' ', [
+            (string) ($item?->service_package_key ?? ''),
+            (string) ($item?->service_package_name ?? ''),
         ])));
+
+        $haystack = $itemHaystack !== ''
+            ? $itemHaystack
+            : strtolower(trim(implode(' ', [
+                (string) ($booking?->service_package_key ?? ''),
+                (string) ($booking?->service_package_name ?? ''),
+            ])));
 
         if (str_contains($haystack, 'short')) {
             return 'short';
@@ -298,7 +342,40 @@ class AssignmentController extends Controller
             return 'long';
         }
 
-        return 'khusus';
+        return 'short';
+    }
+
+    /**
+     * Label jenis layanan/paket yang jelas untuk logbook Rekap Fee Bulanan.
+     */
+    private function describeCandidatePackageForLogbook(BookingCandidate $candidate, ?Booking $booking = null): string
+    {
+        $item = $candidate->serviceItem;
+        $rawName = trim((string) ($item?->service_package_name ?? $booking?->service_package_name ?? ''));
+        $tier = strtolower(trim((string) ($item?->service_tier ?? $booking?->service_tier ?? '')));
+        $pkgKey = strtolower(trim((string) ($item?->service_package_key ?? $booking?->service_package_key ?? '')));
+
+        if ($pkgKey === 'konseling_ssct_epps' || str_contains(strtolower($rawName), 'konseling psikotes')) {
+            return 'Konseling Psikotes (SSCT - EPPS)';
+        }
+
+        if ($tier === 'non_industri_khusus') {
+            $clean = trim((string) (preg_replace('/\s*\([^)]*Rp[^)]*\)/i', '', $rawName) ?: $rawName));
+            if (preg_match_all('/\(\d+\)/', $clean) === 1) {
+                $clean = trim((string) preg_replace('/\s*\(\d+\)\s*$/', '', $clean));
+            }
+            return 'MNA — ' . $clean;
+        }
+
+        if ($rawName !== '') {
+            $clean = trim((string) (preg_replace('/\s*\([^)]*Rp[^)]*\)/i', '', $rawName) ?: $rawName));
+            if (preg_match_all('/\(\d+\)/', $clean) === 1) {
+                $clean = trim((string) preg_replace('/\s*\(\d+\)\s*$/', '', $clean));
+            }
+            return $clean;
+        }
+
+        return $tier !== '' ? ucwords(str_replace('_', ' ', $tier)) : 'Psikotes';
     }
 
     /**

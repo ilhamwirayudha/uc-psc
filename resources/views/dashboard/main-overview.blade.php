@@ -14,6 +14,7 @@
     $user = auth()->user();
     $isAdmin = $user->isAdmin();
     $isStaff = $user->isStaff();
+    $isPsikolog = $user->isPsikolog();
     $isAdminOrStaff = $isAdmin || $isStaff;
     $unbookedTotal = $unbookedForms->count() + ($pendingBiographyBookings ?? collect())->count();
     $totalKonselingCount = $serviceBreakdown['reguler_v'][0] + $serviceBreakdown['internal_i'][0] + $serviceBreakdown['rekap_r'][0];
@@ -78,7 +79,7 @@
         $slaOverdue = (int) ($stats['sla_overdue'] ?? 0);
         $kilatCount = (int) ($stats['kilat_active'] ?? 0);
     @endphp
-    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7 gap-3 shrink-0">
+    <div class="grid grid-cols-2 {{ $isPsikolog ? 'lg:grid-cols-4' : 'sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7' }} gap-3 shrink-0">
         @if($isAdminOrStaff)
             {{-- KPI 1: Warm Ochre (#D4942A) = Belum Terbooking --}}
             <div class="relative group">
@@ -121,6 +122,7 @@
             </div>
         @endif
 
+        @if($isAdminOrStaff)
         {{-- KPI 2: Burnt Terracotta (#D46B34) = Menunggu Jadwal --}}
         <div class="relative group">
             <div class="w-full h-full text-left bg-[#D46B34] border border-[#AE5323]/30 text-white rounded-2xl p-3.5 shadow-xs flex items-center justify-between gap-2 select-none">
@@ -139,6 +141,7 @@
                 <p class="text-xs font-normal text-slate-200 leading-relaxed mt-1">Seluruh booking yang sedang dalam proses pencocokkan jadwal atau konfirmasi pairing psikolog dan staf sebelum layanan dijadwalkan.</p>
             </div>
         </div>
+        @endif
 
         {{-- KPI 3: Slate Steel (#566A82) = Terbooking --}}
         <div class="relative group">
@@ -178,13 +181,14 @@
             </div>
         </div>
 
-        {{-- KPI 5: Berry / Muted Magenta (#A6437A) = Klien KILAT & SLA --}}
+        @if($isAdminOrStaff)
+        {{-- KPI 5: Berry / Muted Magenta (#A6437A) = Klien Kilat & SLA --}}
         <div class="relative group">
             <div class="w-full h-full text-left bg-[#A6437A] border border-[#7F2F5C]/30 text-white rounded-2xl p-3.5 shadow-xs flex items-center justify-between gap-2 select-none">
                 <div class="min-w-0">
-                    <span class="text-xs font-medium text-white/90 block truncate">Klien KILAT &amp; SLA</span>
+                    <span class="text-xs font-medium text-white/90 block truncate">Klien Kilat &amp; SLA</span>
                     <span class="text-2xl font-semibold text-white block leading-tight mt-1">{{ $stats['kilat_sla_total'] }}</span>
-                    <span class="text-[11px] font-medium text-white/90 block mt-1 truncate">{{ $kilatCount }} KILAT · {{ $slaOverdue > 0 ? $slaOverdue . ' telat' : $stats['sla_active'] . ' SLA' }}</span>
+                    <span class="text-[11px] font-medium text-white/90 block mt-1 truncate">{{ $kilatCount }} Kilat · {{ $slaOverdue > 0 ? $slaOverdue . ' telat' : $stats['sla_active'] . ' SLA' }}</span>
                 </div>
                 <div class="w-9 h-9 rounded-xl bg-white/15 border border-white/20 text-white flex items-center justify-center shrink-0">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
@@ -192,47 +196,52 @@
             </div>
             <div role="tooltip" class="pointer-events-none opacity-0 invisible translate-y-1 group-hover:opacity-100 group-hover:visible group-hover:translate-y-0 transition-all duration-150 absolute left-1/2 -translate-x-1/2 top-full mt-2 w-72 z-40 rounded-xl bg-slate-900 text-white px-4 py-3 shadow-lg">
                 <span class="absolute -top-1 left-1/2 -translate-x-1/2 w-2.5 h-2.5 rotate-45 bg-slate-900"></span>
-                <p class="text-xs font-semibold text-white">Klien KILAT &amp; SLA</p>
-                <p class="text-xs font-normal text-slate-200 leading-relaxed mt-1">Kandidat Psikotes jalur kirim cepat KILAT (H+1) serta laporan Draft HPP Psikolog yang sedang dipantau tenggat SLA-nya.</p>
+                <p class="text-xs font-semibold text-white">Klien Kilat &amp; SLA</p>
+                <p class="text-xs font-normal text-slate-200 leading-relaxed mt-1">Kandidat Psikotes jalur kirim cepat Kilat (H+1) serta laporan Draft HPP Psikolog yang sedang dipantau tenggat SLA-nya.</p>
             </div>
         </div>
 
-        {{-- KPI 6: Muted Crimson (#C44952) = Belum Bayar / Sinkron GCal --}}
+        {{-- KPI 6: Muted Crimson (#C44952) = Belum Bayar (Admin) / Tugas Psikotes Saya (Staff) --}}
         <div class="relative group">
             <div class="w-full h-full text-left bg-[#C44952] border border-[#9E353D]/30 text-white rounded-2xl p-3.5 shadow-xs flex items-center justify-between gap-2 select-none">
                 <div class="min-w-0">
-                    <span class="text-xs font-medium text-white/90 block truncate">{{ $isAdmin ? 'Belum Bayar' : 'Sinkron GCal' }}</span>
-                    <span class="text-2xl font-semibold text-white block leading-tight mt-1">{{ $isAdmin ? $stats['unpaid_direct_count'] : $stats['gcal_pending'] }}</span>
+                    <span class="text-xs font-medium text-white/90 block truncate">{{ $isAdmin ? 'Belum Bayar' : 'Tugas Psikotes Saya' }}</span>
+                    <span class="text-2xl font-semibold text-white block leading-tight mt-1">{{ $isAdmin ? $stats['unpaid_direct_count'] : ($stats['my_staff_tasks_count'] ?? 0) }}</span>
                     <span class="text-[11px] font-medium text-white/90 block mt-1 truncate">
                         @if($isAdmin)
                             {{ $stats['unpaid_direct_amount'] > 0 ? 'Rp ' . number_format($stats['unpaid_direct_amount'], 0, ',', '.') : 'Reguler lunas' }} · {{ $stats['recap_ir_count'] }} I/R
                         @else
-                            {{ $executiveRecap['gcal_synced_pct'] }}% tersinkron
+                            {{ ($stats['my_staff_tasks_kilat'] ?? 0) > 0 ? ($stats['my_staff_tasks_kilat'] . ' Kilat') : 'Penugasan aktif saya' }}
                         @endif
                     </span>
                 </div>
                 <div class="w-9 h-9 rounded-xl bg-white/15 border border-white/20 text-white flex items-center justify-center shrink-0">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
+                    @if($isAdmin)
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
+                    @else
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="m9 14 2 2 4-4"/></svg>
+                    @endif
                 </div>
             </div>
             <div role="tooltip" class="pointer-events-none opacity-0 invisible translate-y-1 group-hover:opacity-100 group-hover:visible group-hover:translate-y-0 transition-all duration-150 absolute left-1/2 -translate-x-1/2 top-full mt-2 w-72 z-40 rounded-xl bg-slate-900 text-white px-4 py-3 shadow-lg">
                 <span class="absolute -top-1 left-1/2 -translate-x-1/2 w-2.5 h-2.5 rotate-45 bg-slate-900"></span>
-                <p class="text-xs font-semibold text-white">{{ $isAdmin ? 'Belum Bayar' : 'Sinkron GCal' }}</p>
+                <p class="text-xs font-semibold text-white">{{ $isAdmin ? 'Belum Bayar' : 'Tugas Psikotes Saya' }}</p>
                 <p class="text-xs font-normal text-slate-200 leading-relaxed mt-1">
                     @if($isAdmin)
                         Seluruh tagihan layanan langsung yang belum lunas (Reguler, H-1 Konseling, dan Overtime). Order Rekap Bulanan (I/R) dipisahkan dari angka ini.
                     @else
-                        Jumlah jadwal layanan terjadwal yang belum tersinkronisasi ke Google Calendar petugas terkait.
+                        Jumlah layanan Psikotes aktif di mana Anda ditugaskan sebagai Tester, Skorer Manual, Skorer Software, atau Editor yang perlu diperbarui di Psikotes Checklist.
                     @endif
                 </p>
             </div>
         </div>
+        @endif
 
         {{-- KPI 7: Muted Emerald (#2E8B6E) = Layanan Selesai --}}
         <div class="relative group">
             <div class="w-full h-full text-left bg-[#2E8B6E] border border-[#1F6A53]/30 text-white rounded-2xl p-3.5 shadow-xs flex items-center justify-between gap-2 select-none">
                 <div class="min-w-0">
-                    <span class="text-xs font-medium text-white/90 block truncate">Layanan Selesai ({{ $completedCurrentMonthLabel ?? now('Asia/Jakarta')->locale('id')->isoFormat('MMM Y') }})</span>
+                    <span class="text-xs font-medium text-white/90 block truncate">Selesai ({{ $completedCurrentMonthLabel ?? now('Asia/Jakarta')->locale('id')->isoFormat('MMM Y') }})</span>
                     <span class="text-2xl font-semibold text-white block leading-tight mt-1">{{ $stats['completed_total'] }}</span>
                     <span class="text-[11px] font-medium text-white/90 block mt-1 leading-snug">{{ $stats['completed_konseling'] }} Konseling · {{ $stats['completed_psikotes'] }} Psikotes</span>
                 </div>
@@ -253,11 +262,11 @@
     {{-- ===================================================================== --}}
     <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 lg:flex-[1.05] lg:min-h-0">
 
-        {{-- KARTU TENGAH 1 (6/12 — KIRI): RINCIAN STATUS & TINDAK LANJUT (2-HEAD: UNGU -> ABU -> PUTIH) --}}
-        <div id="ucpsc-priority-queue" class="xl:col-span-6 bg-white rounded-2xl border border-[#EDE1FA] shadow-xs overflow-hidden flex flex-col min-h-[340px] lg:min-h-0">
+        {{-- KARTU TENGAH 1 (6/12 Admin/Staff, 8/12 Psikolog): RINCIAN STATUS & TINDAK LANJUT --}}
+        <div id="ucpsc-priority-queue" class="{{ $isPsikolog ? 'xl:col-span-8' : 'xl:col-span-6' }} bg-white rounded-2xl border border-[#EDE1FA] shadow-xs overflow-hidden flex flex-col min-h-[340px] lg:min-h-0">
             {{-- Header Ungu 1-Baris (Sejajar dengan Card Kanan) --}}
             <div class="px-5 py-3.5 bg-purple-deep/95 text-white border-b border-purple-900/30 flex items-center justify-between gap-2 shrink-0">
-                <h3 class="text-sm font-bold text-white truncate">Rincian Tahap &amp; Tindak Lanjut</h3>
+                <h3 class="text-sm font-bold text-white truncate">{{ $isPsikolog ? 'Jadwal & Peserta Bagian Saya (Lihat-Saja)' : 'Rincian Tahap & Tindak Lanjut' }}</h3>
                 <div x-show="activeTab === 'selesai'" x-cloak class="inline-flex items-center rounded-lg bg-white/15 p-0.5 text-[11px] font-medium shrink-0">
                     <button type="button" @click="completedScope = 'bulan_ini'" :class="completedScope === 'bulan_ini' ? 'bg-white text-purple-deep font-semibold' : 'text-white/90 hover:text-white'" class="px-2 py-0.5 rounded-md transition cursor-pointer">Bulan Ini</button>
                     <button type="button" @click="completedScope = 'bulan_lalu'" :class="completedScope === 'bulan_lalu' ? 'bg-white text-purple-deep font-semibold' : 'text-white/90 hover:text-white'" class="px-2 py-0.5 rounded-md transition cursor-pointer">Bulan Lalu</button>
@@ -265,21 +274,28 @@
                 </div>
             </div>
 
-            {{-- Sub-header 7-Tab Switcher (Sinkron 1-to-1 dengan 7 KPI Cards) --}}
+            {{-- Sub-header Tab Switcher (Sinkron dengan KPI Cards) --}}
             @php
-                $queueTabs = [
-                    $isAdminOrStaff
-                        ? ['key' => 'antrean', 'label' => 'Belum Terbooking', 'count' => $unbookedTotal, 'tone' => $unbookedTotal > 0 ? 'orange' : 'neutral']
-                        : ['key' => 'klien_saya', 'label' => 'Klien Saya', 'count' => $stats['total_clients'], 'tone' => 'neutral'],
-                    ['key' => 'menunggu_jadwal', 'label' => 'Menunggu Jadwal', 'count' => $stats['waiting_schedule_total'], 'tone' => $stats['waiting_schedule_total'] > 0 ? 'orange' : 'neutral'],
-                    ['key' => 'terbooking', 'label' => 'Terbooking', 'count' => $stats['booked_total'], 'tone' => 'neutral'],
-                    ['key' => 'sedang_berjalan', 'label' => 'Sedang Berjalan', 'count' => $stats['active_service_total'], 'tone' => 'neutral'],
-                    ['key' => 'kilat_sla', 'label' => 'KILAT & SLA', 'count' => $stats['kilat_sla_total'], 'tone' => $slaOverdue > 0 ? 'rose' : ($stats['kilat_sla_total'] > 0 ? 'orange' : 'neutral')],
-                    $isAdmin
-                        ? ['key' => 'belum_bayar', 'label' => 'Belum Bayar', 'count' => $stats['unpaid_direct_count'], 'tone' => $stats['unpaid_direct_count'] > 0 ? 'rose' : 'neutral']
-                        : ['key' => 'gcal', 'label' => 'Sinkron GCal', 'count' => $stats['gcal_pending'], 'tone' => 'neutral'],
-                    ['key' => 'selesai', 'label' => 'Layanan Selesai', 'count' => $stats['completed_total'], 'tone' => 'neutral'],
-                ];
+                if ($isPsikolog) {
+                    $queueTabs = [
+                        ['key' => 'klien_saya', 'label' => 'Klien Saya', 'count' => $stats['total_clients'], 'tone' => 'neutral'],
+                        ['key' => 'terbooking', 'label' => 'Terbooking', 'count' => $stats['booked_total'], 'tone' => 'neutral'],
+                        ['key' => 'sedang_berjalan', 'label' => 'Sedang Berjalan', 'count' => $stats['active_service_total'], 'tone' => 'neutral'],
+                        ['key' => 'selesai', 'label' => 'Layanan Selesai', 'count' => $stats['completed_total'], 'tone' => 'neutral'],
+                    ];
+                } else {
+                    $queueTabs = [
+                        ['key' => 'antrean', 'label' => 'Belum Terbooking', 'count' => $unbookedTotal, 'tone' => $unbookedTotal > 0 ? 'orange' : 'neutral'],
+                        ['key' => 'menunggu_jadwal', 'label' => 'Menunggu Jadwal', 'count' => $stats['waiting_schedule_total'], 'tone' => $stats['waiting_schedule_total'] > 0 ? 'orange' : 'neutral'],
+                        ['key' => 'terbooking', 'label' => 'Terbooking', 'count' => $stats['booked_total'], 'tone' => 'neutral'],
+                        ['key' => 'sedang_berjalan', 'label' => 'Sedang Berjalan', 'count' => $stats['active_service_total'], 'tone' => 'neutral'],
+                        ['key' => 'kilat_sla', 'label' => 'Kilat & SLA', 'count' => $stats['kilat_sla_total'], 'tone' => $slaOverdue > 0 ? 'rose' : ($stats['kilat_sla_total'] > 0 ? 'orange' : 'neutral')],
+                        $isAdmin
+                            ? ['key' => 'belum_bayar', 'label' => 'Belum Bayar', 'count' => $stats['unpaid_direct_count'], 'tone' => $stats['unpaid_direct_count'] > 0 ? 'rose' : 'neutral']
+                            : ['key' => 'tugas_saya', 'label' => 'Tugas Psikotes Saya', 'count' => ($stats['my_staff_tasks_count'] ?? 0), 'tone' => ($stats['my_staff_tasks_count'] ?? 0) > 0 ? 'orange' : 'neutral'],
+                        ['key' => 'selesai', 'label' => 'Layanan Selesai', 'count' => $stats['completed_total'], 'tone' => 'neutral'],
+                    ];
+                }
             @endphp
             <div class="px-5 py-2.5 bg-slate-50/80 border-b border-[#EDE1FA] flex flex-wrap items-center gap-1.5 shrink-0" role="tablist">
                 @foreach($queueTabs as $qt)
@@ -355,12 +371,12 @@
                                 <th class="px-4 py-3.5 text-left font-semibold whitespace-nowrap">Nominal</th>
                                 <th class="px-4 py-3.5 text-left font-semibold whitespace-nowrap">Keterangan</th>
                             </tr>
-                        @else
-                            <tr x-show="activeTab === 'gcal'" x-cloak class="bg-slate-100 text-slate-700 font-semibold select-none border-b border-slate-200">
-                                <th class="px-4 py-3.5 text-center font-semibold whitespace-nowrap">Tanggal</th>
-                                <th class="px-4 py-3.5 text-left font-semibold whitespace-nowrap">Layanan</th>
+                        @elseif($isStaff)
+                            <tr x-show="activeTab === 'tugas_saya'" x-cloak class="bg-slate-100 text-slate-700 font-semibold select-none border-b border-slate-200">
+                                <th class="px-4 py-3.5 text-center font-semibold whitespace-nowrap">Tanggal Tes</th>
                                 <th class="px-4 py-3.5 text-left font-semibold whitespace-nowrap">Klien / Perusahaan</th>
-                                <th class="px-4 py-3.5 text-right font-semibold whitespace-nowrap">Aksi</th>
+                                <th class="px-4 py-3.5 text-left font-semibold whitespace-nowrap">Peran Saya</th>
+                                <th class="px-4 py-3.5 text-right font-semibold whitespace-nowrap">Progres</th>
                             </tr>
                         @endif
                         <tr x-show="activeTab === 'selesai'" x-cloak class="bg-slate-100 text-slate-700 font-semibold select-none border-b border-slate-200">
@@ -491,7 +507,7 @@
                                 <td class="p-0"><a href="{{ $bbUrl }}" class="block w-full h-full px-4 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $bbTarget }}</a></td>
                                 <td class="p-0"><a href="{{ $bbUrl }}" class="block w-full h-full px-4 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ ucfirst($bb->kategori) }}</a></td>
                                 <td class="p-0"><a href="{{ $bbUrl }}" class="block w-full h-full px-4 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $bbPsikolog }}</a></td>
-                                @if($bbNeedsGcal)
+                                @if($bbNeedsGcal && $isAdminOrStaff)
                                     <td class="px-4 py-3.5 text-right whitespace-nowrap">
                                         <form method="POST" action="{{ route('bookings.sync-gcal', $bb) }}" class="inline">
                                             @csrf
@@ -540,7 +556,7 @@
                                 <td class="p-0"><a href="{{ $abUrl }}" class="block w-full h-full px-4 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $abTarget }}</a></td>
                                 <td class="p-0"><a href="{{ $abUrl }}" class="block w-full h-full px-4 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ ucfirst($ab->kategori) }}</a></td>
                                 <td class="p-0"><a href="{{ $abUrl }}" class="block w-full h-full px-4 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $abPsikolog }}</a></td>
-                                @if($abNeedsGcal)
+                                @if($abNeedsGcal && $isAdminOrStaff)
                                     <td class="px-4 py-3.5 text-right whitespace-nowrap">
                                         <form method="POST" action="{{ route('bookings.sync-gcal', $ab) }}" class="inline">
                                             @csrf
@@ -569,7 +585,7 @@
                                 $kscUrl = route('psychotest-bookings.show', $ksc->booking_id);
                                 $isKilatQ = (bool) ($ksc->is_kilat_queue ?? false);
                                 $isSlaQ = (bool) ($ksc->is_sla_queue ?? false);
-                                $katLabel = ($isKilatQ && $isSlaQ) ? 'KILAT & SLA' : ($isKilatQ ? 'KILAT' : 'SLA');
+                                $katLabel = ($isKilatQ && $isSlaQ) ? 'Kilat & SLA' : ($isKilatQ ? 'Kilat' : 'SLA');
                                 $deadlineDate = $isKilatQ
                                     ? ($ksc->client_deadline_date ?? $ksc->psychologist_deadline_date)
                                     : $ksc->psychologist_deadline_date;
@@ -600,13 +616,13 @@
                         @empty
                             <tr>
                                 <td colspan="5" class="px-4 py-10 text-center text-slate-400 text-xs font-medium bg-white">
-                                    Tidak ada antrean KILAT maupun SLA psikolog saat ini.
+                                    Tidak ada antrean Kilat maupun SLA psikolog saat ini.
                                 </td>
                             </tr>
                         @endforelse
                     </tbody>
 
-                    {{-- TAB 5: BELUM BAYAR (ADMIN) ATAU SINKRON GCAL (STAFF/PSIKOLOG) --}}
+                    {{-- TAB 5: BELUM BAYAR (ADMIN) ATAU TUGAS PSIKOTES SAYA (STAFF) --}}
                     @if($isAdmin)
                         <tbody x-show="activeTab === 'belum_bayar'" x-cloak class="divide-y divide-[#F3EAFB] bg-white">
                             @forelse($unpaidDirectBookings as $ub)
@@ -633,27 +649,19 @@
                                 </tr>
                             @endforelse
                         </tbody>
-                    @else
-                        <tbody x-show="activeTab === 'gcal'" x-cloak class="divide-y divide-[#F3EAFB] bg-white">
-                            @forelse($gcalPendingBookings as $gb)
-                                @php $gbUrl = $gb->kategori === 'psikotes' ? route('psychotest-bookings.show', $gb) : route('bookings.show', $gb); @endphp
+                    @elseif($isStaff)
+                        <tbody x-show="activeTab === 'tugas_saya'" x-cloak class="divide-y divide-[#F3EAFB] bg-white">
+                            @forelse($myStaffPsychotestTasks as $stTask)
                                 <tr class="table-row-clickable hover:bg-slate-100 active:bg-slate-200 transition-colors duration-150 cursor-pointer">
-                                    <td class="p-0 text-center"><a href="{{ $gbUrl }}" class="block w-full h-full px-4 py-3.5 text-center text-black text-xs font-medium whitespace-nowrap">{{ $gb->tanggal_dijadwalkan ? $gb->tanggal_dijadwalkan->format('d/m/Y') : '-' }}</a></td>
-                                    <td class="p-0"><a href="{{ $gbUrl }}" class="block w-full h-full px-4 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ ucfirst($gb->kategori) }}</a></td>
-                                    <td class="p-0"><a href="{{ $gbUrl }}" class="block w-full h-full px-4 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $gb->company?->name ?? $gb->client?->name ?? '-' }}</a></td>
-                                    <td class="px-4 py-3.5 text-right whitespace-nowrap">
-                                        <form method="POST" action="{{ route('bookings.sync-gcal', $gb) }}">
-                                            @csrf
-                                            <button type="submit" class="px-3 py-1.5 rounded-lg bg-white border border-[#D9C2F0] text-purple-deep hover:bg-purple-50 text-xs font-semibold cursor-pointer">
-                                                Sync ke GCal
-                                            </button>
-                                        </form>
-                                    </td>
+                                    <td class="p-0 text-center"><a href="{{ $stTask['url'] }}" class="block w-full h-full px-4 py-3.5 text-center text-black text-xs font-medium whitespace-nowrap">{{ $stTask['date_text'] }}</a></td>
+                                    <td class="p-0"><a href="{{ $stTask['url'] }}" class="block w-full h-full px-4 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $stTask['target'] }}{{ $stTask['has_kilat'] ? ' · Kilat' : '' }}</a></td>
+                                    <td class="p-0"><a href="{{ $stTask['url'] }}" class="block w-full h-full px-4 py-3.5 text-black text-xs font-medium whitespace-nowrap">{{ $stTask['roles_label'] }}</a></td>
+                                    <td class="p-0 text-right"><a href="{{ $stTask['url'] }}" class="block w-full h-full px-4 py-3.5 text-right text-black text-xs font-medium whitespace-nowrap">{{ $stTask['progress'] }}</a></td>
                                 </tr>
                             @empty
                                 <tr>
                                     <td colspan="4" class="px-4 py-10 text-center text-slate-400 text-xs font-medium bg-white">
-                                        Semua jadwal terjadwal sudah tersinkron ke Google Calendar.
+                                        Tidak ada tugas Psikotes aktif yang ditugaskan kepada Anda saat ini.
                                     </td>
                                 </tr>
                             @endforelse
@@ -702,7 +710,8 @@
             </div>
         </div>
 
-        {{-- KARTU TENGAH 2 (3/12 — TENGAH): LOG AKTIVITAS --}}
+        {{-- KARTU TENGAH 2 (3/12 — TENGAH): LOG AKTIVITAS (KHUSUS ADMIN & STAFF) --}}
+        @if($isAdminOrStaff)
         <div id="ucpsc-activity-log" class="xl:col-span-3 bg-white rounded-2xl border border-[#EDE1FA] shadow-xs overflow-hidden flex flex-col min-h-[340px] lg:min-h-0">
             <div class="px-5 py-3.5 bg-purple-deep/95 text-white border-b border-purple-900/30 flex items-center justify-between gap-2 shrink-0">
                 <h3 class="text-sm font-bold text-white truncate">Log Aktivitas</h3>
@@ -727,11 +736,17 @@
                 @endforelse
             </div>
         </div>
+        @endif
 
-        {{-- KARTU TENGAH 3 (3/12 — KANAN): AGENDA TERDEKAT --}}
-        <div id="ucpsc-upcoming-agenda" class="xl:col-span-3 bg-white rounded-2xl border border-[#EDE1FA] shadow-xs overflow-hidden flex flex-col min-h-[340px] lg:min-h-0">
+        {{-- KARTU TENGAH 3 (3/12 Admin/Staff, 4/12 Psikolog): AGENDA TERDEKAT --}}
+        <div id="ucpsc-upcoming-agenda" class="{{ $isPsikolog ? 'xl:col-span-4' : 'xl:col-span-3' }} bg-white rounded-2xl border border-[#EDE1FA] shadow-xs overflow-hidden flex flex-col min-h-[340px] lg:min-h-0">
             <div class="px-5 py-3.5 bg-purple-deep/95 text-white border-b border-purple-900/30 flex items-center justify-between gap-2 shrink-0">
                 <h3 class="text-sm font-bold text-white truncate">Agenda Terdekat</h3>
+                @if($isPsikolog)
+                    <a href="{{ route('profile.edit', ['tab' => 'pengaturan']) }}" class="text-[11px] font-medium text-white/90 hover:text-white underline whitespace-nowrap">
+                        {{ $user->hasGoogleCalendarConnected() ? 'GCal Terhubung' : 'Hubungkan GCal' }}
+                    </a>
+                @endif
             </div>
 
             <div class="p-3.5 space-y-2 overflow-y-auto custom-scrollbar flex-1 min-h-0">
@@ -740,7 +755,7 @@
                         $agDate = $ag->tanggal_dijadwalkan;
                         $agIsToday = $agDate && $agDate->isToday();
                         $agDayText = $agDate ? ($agIsToday ? 'Hari Ini' : $agDate->locale('id')->isoFormat('D MMM')) : '-';
-                        $agTime = $ag->session_start ? substr($ag->session_start, 0, 5) : 'Tentatif';
+                        $agTime = $ag->session_start ? substr($ag->session_start, 0, 5) : ($ag->kategori === 'psikotes' ? 'Seharian' : 'Tentatif');
                         $agTarget = $ag->kategori === 'psikotes'
                             ? ($ag->company?->name ?? $ag->client?->name ?? '-')
                             : ($ag->display_client_name ?: ($ag->client?->name ?? '-'));
@@ -784,8 +799,9 @@
     </div>
 
     {{-- ===================================================================== --}}
-    {{-- SECTION BAWAH: ANALYTICAL DATA VISUALIZATION SUITE (LINE+DONUT+BAR)   --}}
+    {{-- SECTION BAWAH: ANALYTICAL DATA VISUALIZATION SUITE (ADMIN & STAFF)    --}}
     {{-- ===================================================================== --}}
+    @if($isAdminOrStaff)
     @php
         $analyticsPresets = [
             '7_hari' => '7 Hari',
@@ -953,6 +969,7 @@
             </div>
         </div>
     </div>
+    @endif
 
 </div>
 @endsection
@@ -1086,6 +1103,7 @@
                     ]
                 },
                 options: {
+                    animation: false,
                     responsive: true,
                     maintainAspectRatio: false,
                     layout: {
@@ -1196,6 +1214,7 @@
                     }]
                 },
                 options: {
+                    animation: false,
                     responsive: true,
                     maintainAspectRatio: false,
                     layout: {

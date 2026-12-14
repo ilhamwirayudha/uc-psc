@@ -63,10 +63,12 @@
                                                 <td style="padding:4px 0;color:#0f172a;font-weight:500;">{{ $clientForm->company_name }}</td>
                                             </tr>
                                             @endif
+                                            @if(!empty($clientForm->service_preference))
                                             <tr>
                                                 <td style="padding:4px 0;color:#64748b;vertical-align:top;">Preferensi Layanan</td>
-                                                <td style="padding:4px 0;color:#0f172a;font-weight:500;text-transform:capitalize;">{{ $clientForm->service_preference ?: 'Offline' }}</td>
+                                                <td style="padding:4px 0;color:#0f172a;font-weight:500;text-transform:capitalize;">{{ $clientForm->service_preference }}</td>
                                             </tr>
+                                            @endif
                                             <tr>
                                                 <td style="padding:4px 0;color:#64748b;vertical-align:top;">Waktu Masuk</td>
                                                 <td style="padding:4px 0;color:#0f172a;font-weight:500;">{{ $submittedAtFormatted }}</td>
@@ -80,9 +82,9 @@
                             <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-bottom:18px;">
                                 <tr>
                                     <td align="left" style="padding-bottom:10px;">
-                                        <a href="{{ $portalDetailUrl }}"
+                                        <a href="{{ $incomingLogUrl }}"
                                            style="display:inline-block;background-color:#4b2380;color:#ffffff;text-decoration:none;font-size:13px;font-weight:600;padding:11px 20px;border-radius:8px;margin-right:8px;">
-                                            Buka di Portal UC PSC
+                                            Buka Formulir di Portal UC PSC
                                         </a>
                                         @if(!empty($clientWhatsappUrl))
                                         <a href="{{ $clientWhatsappUrl }}"
@@ -95,8 +97,8 @@
                             </table>
 
                             <p style="margin:0;font-size:12px;line-height:1.6;color:#64748b;">
-                                Atau tindak lanjuti langsung di Log Formulir Masuk:
-                                <a href="{{ $incomingLogUrl }}" style="color:#4b2380;text-decoration:underline;">{{ $incomingLogUrl }}</a>
+                                Atau lihat profil klien / detail layanan langsung:
+                                <a href="{{ $portalDetailUrl }}" style="color:#4b2380;text-decoration:underline;">{{ $portalDetailUrl }}</a>
                             </p>
                         </td>
                     </tr>

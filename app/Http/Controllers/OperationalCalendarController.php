@@ -165,7 +165,7 @@ class OperationalCalendarController extends Controller
                 'role_label' => 'Hari Libur & Cuti Bersama (SLA Psikotes Mundur)',
                 'status' => 'holiday',
                 'status_label' => 'Hari Libur',
-                'notes' => $holiday->notes ?: 'Tanggal ini tidak dihitung sebagai hari kerja pada SLA pengiriman hasil Psikotes (5 hari kerja / KILAT 1 hari kerja).',
+                'notes' => $holiday->notes ?: 'Tanggal ini tidak dihitung sebagai hari kerja pada SLA pengiriman hasil Psikotes (5 hari kerja / Kilat 1 hari kerja).',
                 'url' => null,
             ];
         }

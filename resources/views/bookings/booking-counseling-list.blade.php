@@ -51,7 +51,6 @@
         $scheme = $booking->billing_scheme ?: 'v';
         $isCancelled = $statusKey === 'batal';
         $isRekapScheme = in_array($scheme, ['I', 'R'], true);
-        $isFreeScheme = $scheme === '-';
         $isBasePaid = in_array($booking->payment_workflow_status, ['lunas', 'lunas_overtime'], true);
         $hasOvertime = (bool) $booking->is_overtime;
         $isOtPaid = $booking->overtime_payment_status === 'lunas';
@@ -60,14 +59,12 @@
         $hasSchedulePairing = !empty($booking->tanggal_dijadwalkan) && !empty($booking->session_start) && !empty($booking->counselor_id);
         $isWaitingBooking = !$isRealizedOrCompleted && !$hasSchedulePairing;
 
-        $isBaseUnpaid = !$isCancelled && !$isFreeScheme && !$isRekapScheme && !$isBasePaid;
-        $isOtUnpaid = !$isCancelled && !$isFreeScheme && !$isRekapScheme && $hasOvertime && !$isOtPaid;
+        $isBaseUnpaid = !$isCancelled && !$isRekapScheme && !$isBasePaid;
+        $isOtUnpaid = !$isCancelled && !$isRekapScheme && $hasOvertime && !$isOtPaid;
         $isUnpaidDirect = (!$isWaitingBooking && $isBaseUnpaid) || $isOtUnpaid;
 
         if ($isCancelled) {
             $basePaymentLabel = 'Dibatalkan';
-        } elseif ($isFreeScheme) {
-            $basePaymentLabel = 'Gratis';
         } elseif ($scheme === 'I') {
             $basePaymentLabel = 'Rekap Internal (I)';
         } elseif ($scheme === 'R') {
@@ -82,8 +79,6 @@
 
         if (!$hasOvertime || $isCancelled) {
             $overtimePaymentLabel = '-';
-        } elseif ($isFreeScheme) {
-            $overtimePaymentLabel = 'Gratis';
         } elseif ($scheme === 'I') {
             $overtimePaymentLabel = 'Rekap Internal (I)';
         } elseif ($scheme === 'R') {
@@ -518,7 +513,7 @@
                             @endif
                         </th>
                         @endforeach
-                        @if($isAdminOrStaff)
+                        @if($isAdmin)
                         <th x-show="showBasePaymentCol()" class="px-4 py-3 text-left whitespace-nowrap">
                             <button type="button"
                                     @click="toggleSort('bayar_konseling')"
@@ -575,14 +570,14 @@
                             <td class="p-0 text-center"><a :href="row.url" @click="if (!$event.ctrlKey && !$event.metaKey && !$event.shiftKey && $event.button === 0) { $event.preventDefault(); openBookingDrawer(row.id); }" class="block w-full h-full px-4 py-3.5 text-center text-black text-[13px] font-medium whitespace-nowrap" x-text="row.jam_selesai_text"></a></td>
                             <td class="p-0"><a :href="row.url" @click="if (!$event.ctrlKey && !$event.metaKey && !$event.shiftKey && $event.button === 0) { $event.preventDefault(); openBookingDrawer(row.id); }" class="block w-full h-full px-4 py-3.5 text-black text-[13px] font-medium" x-text="row.paket_text"></a></td>
                             <td x-show="showStageCol()" class="p-0"><a :href="row.url" @click="if (!$event.ctrlKey && !$event.metaKey && !$event.shiftKey && $event.button === 0) { $event.preventDefault(); openBookingDrawer(row.id); }" class="block w-full h-full px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap" x-text="stageDisplayLabel(row)"></a></td>
-                            @if($isAdminOrStaff)
+                            @if($isAdmin)
                             <td x-show="showBasePaymentCol()" class="p-0"><a :href="row.url" @click="if (!$event.ctrlKey && !$event.metaKey && !$event.shiftKey && $event.button === 0) { $event.preventDefault(); openBookingDrawer(row.id); }" class="block w-full h-full px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap" x-text="row.base_payment_label"></a></td>
                             <td x-show="showOvertimePaymentCol()" class="p-0"><a :href="row.url" @click="if (!$event.ctrlKey && !$event.metaKey && !$event.shiftKey && $event.button === 0) { $event.preventDefault(); openBookingDrawer(row.id); }" class="block w-full h-full px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap" x-text="row.overtime_payment_label"></a></td>
                             @endif
                         </tr>
                     </template>
                     <tr x-show="sortedActiveRows().length === 0" x-cloak>
-                        <td colspan="{{ $isAdminOrStaff ? 10 : 8 }}" class="px-4 py-12 text-center text-slate-400 text-xs font-medium bg-white" x-text="activeTabEmptyText()"></td>
+                        <td colspan="{{ $isAdmin ? 10 : 8 }}" class="px-4 py-12 text-center text-slate-400 text-xs font-medium bg-white" x-text="activeTabEmptyText()"></td>
                     </tr>
                 </tbody>
             </table>
@@ -645,6 +640,7 @@
                     </div>
                     <div class="flex items-center gap-2.5 shrink-0">
                         <a x-show="form.clientProfileUrl" x-cloak :href="form.clientProfileUrl"
+                           target="_blank" rel="noopener noreferrer"
                            class="h-9 px-4 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-semibold transition inline-flex items-center gap-1.5 whitespace-nowrap">
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
                             <span>Profil Klien</span>
@@ -1022,6 +1018,7 @@
                             {{-- ================================================= --}}
                             {{-- KOLOM 4: PEMBAYARAN (KHUSUS ADMIN)                --}}
                             {{-- ================================================= --}}
+                            @if($isAdmin)
                             <div x-show="canViewBilling" x-cloak class="relative bg-white rounded-xl border border-[#EDE1FA] p-4 flex flex-col gap-2.5 transition-opacity"
                                  :class="isScheduleUnlocked() ? '' : 'opacity-50'"
                                  @focusin="if (!isScheduleUnlocked()) { $event.target.blur(); showLockedHint(); }">
@@ -1039,14 +1036,14 @@
                                             class="w-full px-3.5 py-2.5 border border-[#D9C2F0] rounded-lg text-sm font-medium text-black min-h-[42px] focus:outline-none focus:ring-2 focus:ring-purple-deep bg-white">
                                         <option value="v">Pribadi (Tagihan H-1)</option>
                                         <option value="I">Internal UC / HCM (Rekap Bulanan — I)</option>
-                                        <option value="-">Gratis / Deal Khusus (-)</option>
+                                        <option value="-">Tanpa Invoice Finance (-)</option>
                                     </select>
                                 </div>
 
                                 <div>
                                     <label class="block text-xs font-medium text-slate-500 mb-1">Tarif Resmi Konseling</label>
                                     <div class="px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-100 min-h-[42px] flex items-center text-sm font-medium text-black"
-                                         x-text="form.billingScheme === '-' ? 'Gratis (Rp 0)' : formatRupiah(resolvedCounselingPrice())"></div>
+                                         x-text="formatRupiah(resolvedCounselingPrice())"></div>
                                 </div>
 
                                 <div>
@@ -1080,6 +1077,7 @@
                                     </div>
                                 </div>
                             </div>
+                            @endif
                         </div>
                     </div>
 

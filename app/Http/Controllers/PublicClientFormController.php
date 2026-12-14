@@ -1394,7 +1394,7 @@ class PublicClientFormController extends Controller
                     'occupation' => 'Peserta Non-Industri',
                     'email' => $request->email,
                     'service_type' => 'Layanan Non-Industri',
-                    'counseling_type' => 'offline',
+                    'counseling_type' => null,
                     'source' => 'other',
                 ]);
                 $client->ensureInitialStatus();
@@ -1419,7 +1419,7 @@ class PublicClientFormController extends Controller
                     'client_phone' => trim($request->phone),
                     'consent_agreed' => true,
                     'consent_agreed_at' => now(),
-                    'service_preference' => 'offline',
+                    'service_preference' => null,
                     'booking_status' => 'belum_dibooking',
                     'answers' => $answers,
                     'ip_address' => $request->ip(),
@@ -1564,7 +1564,7 @@ class PublicClientFormController extends Controller
                     'education' => $request->pendidikan_terakhir,
                     'email' => $request->email,
                     'service_type' => 'Layanan Industri',
-                    'counseling_type' => 'offline',
+                    'counseling_type' => null,
                     'source' => 'other',
                 ]);
                 $client->ensureInitialStatus();
@@ -1582,7 +1582,7 @@ class PublicClientFormController extends Controller
                     'company_name' => $company !== '' ? $company : null,
                     'consent_agreed' => true,
                     'consent_agreed_at' => now(),
-                    'service_preference' => 'offline',
+                    'service_preference' => null,
                     'booking_status' => 'belum_dibooking',
                     'answers' => $request->except(['_token', 'consent_agree', 'website_url']),
                     'ip_address' => $request->ip(),

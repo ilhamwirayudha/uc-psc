@@ -11,9 +11,7 @@
         $breadcrumbTabLabel = ($initialJenis === 'industri') ? 'Psikotes' : 'Konseling';
     @endphp
     <x-ui.breadcrumbs :items="[
-        ['label' => 'Klien & Psikolog'],
         ['label' => 'Daftar Klien', 'url' => route('clients.index')],
-        ['label' => 'Detail Klien', 'url' => route('clients.show', $existingClient)],
         ['label' => $existingClient->name, 'url' => route('clients.show', $existingClient)],
         ['label' => $breadcrumbTabLabel, 'url' => route('clients.show', ['client' => $existingClient->id, 'tab' => $breadcrumbTabKey])],
         ['label' => 'Isi Formulir Baru'],

@@ -1,25 +1,67 @@
 # Catatan Konfirmasi & Keputusan Final Kak Ayu (Tim UC PSC)
 
-Dokumen ini mencatat seluruh keputusan operasional yang telah dikonfirmasi oleh **Kak Ayu (UC PSC)** pada Gelombang 1 & Gelombang 2 beserta status implementasinya di sistem.
+Dokumen ini mencatat seluruh keputusan operasional yang telah dikonfirmasi oleh **Kak Ayu (UC PSC)** beserta status implementasinya di sistem dan daftar pertanyaan lanjutan (jika masih ada).
 
-> **Terakhir diperbarui:** 2 Desember 2026 — Seluruh pertanyaan **Gelombang 1 (18 poin)**, **Gelombang 2 (4 poin)**, dan **Gelombang 3 (6 poin)** telah **100% dijawab oleh Kak Ayu dan selesai diterapkan di sistem**.
+> **Terakhir diperbarui:** 9 Desember 2026 — Seluruh konfirmasi operasional **Gelombang 1 (18 poin)**, **Gelombang 2 (4 poin)**, **Gelombang 3 (6 poin)**, **Gelombang 4 (7 poin)**, **Gelombang 5 (3 poin)**, **Gelombang 6 (4 poin)**, dan **Gelombang 7 (10 poin penutup hasil simulasi total 25 paket Pricelist)** telah **100% tuntas dijawab oleh Kak Ayu** (**52 keputusan final**). **Tidak ada lagi pertanyaan terbuka** untuk stakeholder.
 
 ---
 
-## 1. Rekap Keputusan Final — Gelombang 3 (2 Desember 2026)
+## 0A. Rekap Keputusan Final — Gelombang 7 (9 Desember 2026 — Simulasi Total 25 Paket Pricelist & Audit Excel)
+
+| No. | Topik | Jawaban Kak Ayu / Keputusan Final | Tindakan di Sistem |
+|---:|---|---|---|
+| 1 | Arti tanda **`-`** di kolom `Invoice` (`Baris 3: Ananda Tama`) | *"1. nda perlu dibuatkan di finance wkwk jadi dibiarin"* → Tanda **`-` BUKAN gratis (`Rp 0`)**, melainkan **Tanpa Invoice Finance (`-`)** (klien individu bayar langsung tanpa surat invoice Finance). Harga **tetap tarif resmi katalog** dan **tetap dipantau di `Belum Bayar`** hingga Lunas. | **Selesai Diterapkan** |
+| 2 | Pengiriman **Hardcopy** skema Reguler (`v`) sebelum Lunas | *"2. benar, sebab malah dikirimnya bareng invoice"* → Laporan Hardcopy skema Reguler (`v`) **boleh dikirim dulu sebelum Lunas** (karena Invoice dikirim bersama Hardcopy, baru dibayar klien). | **Selesai Diterapkan** |
+| 3 | **Hardcopy tanpa `No. Resi`** (`Baris 9: Ananda Timi`) | *"3. boleh, sebab ada juga yang ambil langsung sih ya"* → Input **`Nomor Resi Ekspedisi` menjadi opsional** (cukup **`Tanggal Kirim / Ambil`** yang wajib diisi). | **Selesai Diterapkan** |
+| 4 | SLA **`MNA` & `Non-Industri Short Online`** | *"4. Benarrr"* → Target kirim **`5 hari kerja` (Non-KILAT)** & **`1 hari kerja` (KILAT)** berlaku sama. | **Sudah 100% Sesuai** |
+| 5 | SLA **`Konseling Psikotes (SSCT - EPPS)`** | *"5. iyes, ini pokok sebelum konseling"* → Tanpa batas hari kerja baku (cukup selesai skoring sebelum sesi konseling berikutnya). | **Sudah 100% Sesuai** |
+| 6 | Penagihan **`Konseling Psikotes (SSCT - EPPS)` (Rp 75.000)** | *"6. Biasanya kalo pas nagih, kita nagih bareng konseling"* → Tetap dicatat sebagai item Rp 75.000 agar Rekap Bulanan & Rekap Fee Skorer akurat, dengan keterangan/penanda jelas bahwa penagihannya **dibarengkan dengan tagihan sesi Konseling klien** (dan menyembunyikan opsi `Surat Keluar` / `Pengiriman Hardcopy` yang tidak relevan di form buat booking). | **Selesai Diterapkan** |
+| 7 | QC **`Approval` untuk laporan `KILAT`** | *"7. benar, tetap ada approval"* → Laporan **`KILAT` tetap wajib `Approval` Kepala Editor** sebelum boleh ditandai terkirim. | **Selesai Diterapkan** |
+| 8 | Alur **revisi dari Kepala Editor ke Editor** | *"8. kita ada grup wa editing, tapi mungkin dibatalkan centangnya aja ya biar mudah"* → Cukup Admin batalkan centang **`Editing`** + koordinasi di grup WA editing (tanpa kolom catatan revisi khusus). | **Sudah 100% Sesuai** |
+| 9 | Pengelompokan keahlian akun **Staff** | *"9. Biarin bebas, sebab kalo mereka lolos tester jadi skorer terus lolos lagi bisa editing"* → Semua akun Staff tetap bebas dipilih di semua peran (`Tester`, `Skorer Manual`, `Skorer Software`, `Editor`). | **Sudah 100% Sesuai** |
+| 10 | Kolom nama sponsor/penanggung internal Konseling (`Prof. Dennis`, dll.) | *"10. Ini nda usah, sebab sebetulnya kita tetap hitung itu sebagai komersil, cuma pembayarannya ahead time, gitu aja"* → Tidak perlu kolom teks nama sponsor khusus di Konseling. | **Sudah 100% Sesuai** |
+
+---
+
+## 0B. Rekap Keputusan Final — Gelombang 6 (8 Desember 2026 — Melengkapi 100% Pricelist Psikotes)
+
+| No. | Paket Pricelist | Jawaban Kak Ayu / Keputusan Final | Status di Sistem |
+|---:|---|---|---|
+| 1 | **Psikotes Industri — `Short` (`Online` & `Offline`, Staf)** | *"1. Bener kepake semua"* → Menggunakan alur & peran tim lengkap (**Psikolog, Tester, Skorer Manual, Editor**, plus **Skorer Software** khusus Offline) sama seperti Industri Long. | **Sudah 100% Sesuai** (`full`) |
+| 2 | **Non-Industri Bakat Minat — `Short Offline`** | *"2. Short offline kalo yang bukan mmpi dkk itu dia ada psikolog tester dkk juga"* → Berbeda dari `Short Online`, untuk `Short Offline` tetap memakai peran lengkap (**Psikolog, Tester, Skorer Manual, Skorer Software, Editor**) & alur lengkap. | **Sudah 100% Sesuai** (`full` saat Offline; `skorer_editor` hanya saat Online) |
+| 3 | **MNA `UCS-DEM (FCAT-FEAST)` & `UCS-PPSY (FCAT - FTPI - FEAST)`** | *"3. Ini nanti fee nya mereka cuma editor dan skorer aja, jadi ngga pake tester"* → Sama seperti MMPI: hanya **Skorer Manual & Editor** (tanpa Tester/Psikolog/Skorer Software), alur 4 tahap (`Skoring → Editing → Approval → Kirim`), dan masuk kelompok fee **`Short`** dengan jenis layanan tertulis jelas di logbook. | **Sudah 100% Sesuai** (`skorer_editor`, fee `Short`) |
+| 4 | **Konseling Psikotes (`SSCT - EPPS`) — `Online` & `Offline`** | *"4. betul, keduanya tetap skorer aja"* → Baik Online maupun Offline tetap hanya menugaskan **Skorer Manual** saja (tanpa Tester maupun Skorer Software) dengan checklist 1 tahap (`Skoring`). | **Sudah 100% Sesuai** (`skorer_only`, `skorer_software = false` meski Offline) |
+
+---
+
+## 1. Rekap Keputusan Final — Gelombang 4 & 5 (7 Desember 2026)
+
+| No. | Topik | Jawaban Kak Ayu / Keputusan Final | Status di Sistem |
+|---:|---|---|---|
+| 1 | Aturan baku **5 Peran Tim Psikotes** per paket & metode | *"benar ini udah baku untuk yang begini, sangat jarang ada yang custom"* → `Skorer Software` hanya muncul saat **Offline**; `MNA (MMPI)` & `Non-Industri Short Online` hanya **Skorer Manual & Editor**; `Industri` & `Non-Industri Long / Offline` menampilkan **Psikolog, Tester, Skorer Manual, Editor** (+ `Skorer Software` jika Offline). *(Dengan toggle opsional custom untuk kasus sangat langka).* | **Selesai Diterapkan** |
+| 2 | Peran tim & checklist paket **`Konseling Psikotes (SSCT - EPPS)`** | *"skorer aja kalo yang ini"* & *"Ini bener cuma skorer"* → Hanya menugaskan **Skorer Manual** saja, dan tahapan checklist progresnya **cukup 1 tahap (`Skoring` selesai)** lalu langsung beres diserahkan ke psikolog konselingnya. | **Selesai Diterapkan** |
+| 3 | Checklist progres paket **`MNA (MMPI)` & `Non-Industri Short Online`** | *"Kalo mmpi skoring editing approval kirim"* → Melewati tahap `Psikotes` & `Draft HPP`; tahapan checklist langsung **4 tahap: `Skoring` → `Editing` → `Approval` → `Kirim`**. | **Selesai Diterapkan** |
+| 4 | Hitungan **Rekap Fee Bulanan Asisten** untuk MNA & Konseling Psikotes | *"jenisnya tetap dituliskan aja ya, sebab di logbook perlu clear untuk apa, meski fee nya sama. ini tapi ngikut yang poin 1 yak"* → Masuk kelompok tarif **`Short`**, namun **jenis paket tetap ditulis jelas di logbook** dan hanya menghitung peran aktif sesuai aturan baku poin #1 & #2. | **Selesai Diterapkan** |
+| 5 | Fitur **`Daily Psikotes`** | *"Ini nda usah dimasukkan, sebab banyak asisten yang pake caranya mereka sendiri dalam rekap"*, *"Ini sepenuhnya ikut booking psikotes biasa"*, & *"ini nda usah dibuatin ya... ga masalah asal mereka update aja di psikotes checklist"* → **`Daily Psikotes` resmi *out-of-scope* / dihapus dari web**; semua operasional terpusat di **Booking Psikotes & Psikotes Checklist**. | **Selesai Dihapus** |
+| 6 | Hak centang **`Psikotes Checklist`** oleh **Staff/Asisten** | *"Yes bener"* → Akun **`staff` (Staf / Asisten Psikolog)** diperbolehkan langsung mencentang progres tugasnya sendiri di *Psikotes Checklist* (`Tester`, `Skorer`, `Editor`). | **Selesai Diterapkan** |
+| 7 | Peran akun **`psikolog`** & centang **`Draft HPP`** | *"biasanya fokus e ke pesertanya sendiri di hari itu"* & *"Ini nda, psikolog ga buka2"* → Operasional harian web dijalankan **Admin & Staff**; **Psikolog tidak membuka web** untuk mencentang `Draft HPP` (sehingga `Draft HPP` dicentang oleh **Admin/Staff** setelah draf diterima dari Psikolog). Akun `psikolog` bersifat **opsional murni *read-only*** (hanya melihat jadwal & peserta bagiannya sendiri bila suatu saat login). | **Selesai Diterapkan** |
+
+---
+
+## 2. Rekap Keputusan Final — Gelombang 3 (2 Desember 2026)
 
 | No. | Topik | Jawaban Kak Ayu / Keputusan Final | Status di Sistem |
 |---:|---|---|---|
 | 1 | Sumber penentuan detail paket & tarif per klien (**Konseling & Psikotes**) | *"Jangan, sebab sebetulnya kita yahg 'membedakan' itu berdasarkan chatnya kita"* → **Jangan** tambah pilihan paket/afiliasi di formulir pendaftaran klien; penentuan paket tetap dilakukan Admin saat booking sesuai chat WA. | **Sudah Sesuai** (formulir publik tetap 100% murni sesuai Google Form resmi) |
-| 2 | Kebutuhan fitur **Daily Psikotes** | *"Tampilan aja, sebab mereka biasanya punya catatan sendiri2"* → Cukup sediakan **tampilan ringkas Daily Psikotes** per tanggal di web (daftar gabungan lintas booking: Perusahaan/Klien, Peserta, Posisi, Psikolog, Kehadiran), **tanpa** ekspor Excel & tanpa kolom catatan asisten. | **Selesai Diterapkan** (tab **Daily Psikotes** dengan pemilih tanggal harian di halaman `Layanan Psikotes`) |
+| 2 | Kebutuhan fitur **Daily Psikotes** | *"Tampilan aja, sebab mereka biasanya punya catatan sendiri2"* → *(Diperjelas final pada Gelombang 4 #5 tanggal 7 Des 2026: **"Ini nda usah dimasukkan / nda usah dibuatin ya"** → resmi dihapus / *out-of-scope*)* | **Selesai Dihapus** |
 | 3 | Pengelolaan data **PIC Non-Industri Khusus** (MNA) | *"PIC sih ya, sebab itu terhitung MNA semua"* → Cukup dicatat sebagai field **Nama PIC** (tidak perlu masuk master `Daftar Perusahaan`), dilengkapi saran otomatis (*autocomplete*) dari riwayat nama PIC sebelumnya. | **Selesai Diterapkan** (`Nama PIC` di Booking Psikotes + `<datalist>` saran otomatis dari riwayat PIC) |
 | 4 | Pencatatan **Jam Mulai – Selesai** pada Booking Psikotes | *"Cukup tgl aja, sebab waktunya selalu fix"* → **Hapus input Jam Mulai – Selesai** pada Booking Psikotes (buat & edit jadwal); cukup **Tanggal Pelaksanaan** saja, dan Kalender menampilkan Psikotes sebagai jadwal harian (*all-day*). | **Selesai Diterapkan** (hapus jam di form buat, edit detail, list Psikotes, & *all-day* Google Calendar) |
-| 5 | Alur pendaftaran **Psikotes Non-Industri Khusus** (`UCS-MED/DEM/PPSY` & `Konseling Psikotes`) | *"Untuk yang ini mereka ngga perlu isi FRH dari kita, sebab datanya dari MNA. Untuk konseling psikotes, bener, nda perlu isi lagi"* → (a) Untuk **MNA (`UCS-MED/DEM/PPSY`)**, Admin dapat langsung menginput daftar peserta dari data MNA tanpa FRH & tanpa membuat profil kosong di Daftar Klien; (b) Untuk **`Konseling Psikotes (SSCT - EPPS)`**, peserta dapat dipilih langsung dari **klien konseling yang sudah terdaftar** tanpa isi FRH psikotes lagi. | **Selesai Diterapkan** (tombol **+ Tambah Peserta MNA (Tanpa FRH)** & tab **Klien Konseling** di Card 1 Booking Psikotes + auto-pilih paket terkait) |
+| 5 | Alur pendaftaran **Psikotes Non-Industri Khusus** (`UCS-MED/DEM/PPSY` & `Konseling Psikotes`) | *"Untuk yang ini mereka ngga perlu isi FRH dari kita, sebab datanya dari MNA. Untuk konseling psikotes, bener, nda perlu isi lagi"* → (a) Untuk **MNA (`UCS-MED/DEM/PPSY`)**, Admin dapat langsung menginput daftar peserta dari data MNA tanpa FRH dan otomatis tercatat ke `Daftar Klien` untuk pelacakan laporan bulanan; (b) Untuk **`Konseling Psikotes (SSCT - EPPS)`**, peserta dipilih langsung dari **klien konseling yang sudah terdaftar** tanpa isi FRH psikotes lagi. | **Selesai Diterapkan** (Card 1 **Pilih Daftar Klien** kontekstual untuk Industri, Bakat Minat Biasa, MNA, & Konseling Psikotes → Card 2 **Paket & Tarif Layanan** tersinkron otomatis) |
 | 6 | Pilihan tujuan layanan di **Biography Form (English)** (WNA) | *"Baik ngga apaa"* → Disetujui menambah **1 pertanyaan pilihan layanan** (*Counseling / Psychotest*) di awal *Biography Form (English)* agar formulir WNA otomatis masuk ke layanan yang sesuai. | **Selesai Diterapkan** (field `service_interest` di Biography Form publik & internal + routing otomatis antrean Formulir Masuk Konseling vs Psikotes) |
 
 ---
 
-## 2. Rekap Keputusan Final — Gelombang 2 (30 November 2026)
+## 3. Rekap Keputusan Final — Gelombang 2 (30 November 2026)
 
 | No. | Topik | Jawaban Kak Ayu / Keputusan Final | Status di Sistem |
 |---:|---|---|---|
@@ -30,7 +72,7 @@ Dokumen ini mencatat seluruh keputusan operasional yang telah dikonfirmasi oleh 
 
 ---
 
-## 3. Rekap Keputusan Final — Gelombang 1 (30 November 2026)
+## 4. Rekap Keputusan Final — Gelombang 1 (30 November 2026)
 
 | No. | Topik | Jawaban / Keputusan Final | Status di Sistem |
 |---:|---|---|---|
@@ -55,7 +97,8 @@ Dokumen ini mencatat seluruh keputusan operasional yang telah dikonfirmasi oleh 
 
 ---
 
-## 4. Backlog Berikutnya (Di Luar Konfirmasi Operasional Kak Ayu)
+## 5. Backlog Implementasi Berikutnya (Seluruh Spesifikasi Sudah 100% Final)
 
-- **Workspace Khusus Role `Staff` & `Psikolog` *(Backlog #3 PRD, acuan batas akses Poin #17)***: Tampilan kerja khusus yang lebih ringkas sesuai peran (*Staff* fokus pada formulir masuk & tugas Psikotes; *Psikolog* fokus pada jadwal sesi konseling pribadi & progres Psikotes miliknya).
-- **Konfigurasi Produksi Google Calendar OAuth & SMTP Email** saat deployment.
+- ~~**Backlog #3 — Implementasi Finalisasi Psikotes Gelombang 4 & 5**~~ → **Selesai Diterapkan & Terverifikasi (7 Des 2026)**.
+- ~~**Backlog #4 — Workspace Khusus Role `staff` (& `psikolog` Opsional *Read-Only*)**~~ → **Selesai Diterapkan & Terverifikasi (7 Des 2026)**.
+- **Prioritas 3 — Fitur Penunjang & Produksi:** Lupa/Reset Password via email, Cek Ketersediaan Slot Cepat (Psikolog & Ruang 2133) + Template WA, serta Konfigurasi Produksi VPS Mandiri, Google Calendar OAuth, & SMTP Email.

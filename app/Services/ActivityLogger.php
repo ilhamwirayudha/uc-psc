@@ -61,6 +61,15 @@ class ActivityLogger
         ?string $meta = null,
         array $context = []
     ): void {
+        $req = app()->runningInConsole() && ! app()->runningUnitTests() ? null : request();
+        if ($req && $req->routeIs('public.client-form.*')) {
+            $context['actor_name'] = $context['actor_name'] ?? 'Formulir Publik';
+            $context['actor_role'] = $context['actor_role'] ?? 'client';
+
+            UserActivityLog::record(null, $category, $action, $title, $description, $meta, $context);
+            return;
+        }
+
         $userId = auth()->id();
         if (! $userId) {
             return;
@@ -455,7 +464,7 @@ class ActivityLogger
                 'v' => 'Reguler (v)',
                 'I' => 'Rekap Internal UCS (I)',
                 'R' => 'Rekap Perusahaan (R)',
-                '-' => 'Gratis / Deal Khusus (-)',
+                '-' => 'Tanpa Invoice Finance (-)',
                 default => (string) $value,
             };
         }

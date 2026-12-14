@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Mail\IncomingClientFormMail;
 use App\Models\Booking;
 use App\Models\BookingAssignee;
 use App\Models\BookingCandidate;
@@ -11,7 +12,9 @@ use App\Models\ClientForm;
 use App\Models\Company;
 use App\Models\Counselor;
 use App\Models\User;
+use App\Models\UserActivityLog;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
 
 class KakAyuConfirmedWorkflowTest extends TestCase
@@ -597,5 +600,553 @@ class KakAyuConfirmedWorkflowTest extends TestCase
             'client_id' => $existingWni->id,
             'client_phone' => '+6281277778888',
         ]);
+    }
+
+    public function test_daily_psikotes_tab_removed_from_psychotest_list(): void
+    {
+        $res = $this->actingAs($this->admin)->get(route('bookings.psychotest', ['tab' => 'daily_psikotes']));
+        $res->assertStatus(200)
+            ->assertDontSee('Daily Psikotes');
+    }
+
+    public function test_role_matrix_and_three_checklist_workflows_for_psychotest_packages(): void
+    {
+        $testDate = now()->addDays(2)->toDateString();
+
+        // 1. Konseling Psikotes (SSCT - EPPS): skorer_only -> hanya Skorer Manual, 1 tahap (Skoring) langsung Selesai
+        $konselingBooking = Booking::create([
+            'kategori' => 'psikotes',
+            'service_tier' => 'non_industri_khusus',
+            'service_package_key' => 'konseling_ssct_epps',
+            'service_package_name' => 'Konseling Psikotes - SSCT - EPPS (Rp 75.000)',
+            'session_type' => 'online',
+            'tanggal_booking_dibuat' => now()->toDateString(),
+            'tanggal_dijadwalkan' => $testDate,
+            'status' => 'baru',
+            'billing_scheme' => 'v',
+            'delivery_mode' => 'softcopy',
+            'price' => 75000,
+        ]);
+        $kItem = BookingServiceItem::create([
+            'booking_id' => $konselingBooking->id,
+            'service_tier' => 'non_industri_khusus',
+            'service_package_key' => 'konseling_ssct_epps',
+            'service_package_name' => 'Konseling Psikotes - SSCT - EPPS (Rp 75.000)',
+            'quantity' => 1,
+            'unit_price' => 75000,
+            'subtotal_price' => 75000,
+        ]);
+        $kCand = BookingCandidate::create([
+            'booking_id' => $konselingBooking->id,
+            'booking_service_item_id' => $kItem->id,
+            'candidate_name' => 'Peserta Konseling SSCT',
+            'attendance_status' => 'pending',
+        ]);
+        $kSkorer = BookingAssignee::create([
+            'booking_id' => $konselingBooking->id,
+            'role_type' => 'skorer_manual',
+            'user_id' => $this->staff->id,
+        ]);
+
+        $this->assertSame('skorer_only', $kCand->workflowProfile());
+        $this->assertSame([
+            'psikolog' => false,
+            'tester' => false,
+            'skorer_manual' => true,
+            'skorer_software' => false,
+            'editor' => false,
+        ], $konselingBooking->activeRoleMatrix());
+
+        // Staff (Skorer Manual) menandai tugas batch selesai -> otomatis centang Skoring & booking jadi selesai
+        $this->actingAs($this->staff)
+            ->post(route('psychotest-bookings.assignee.toggle', [$konselingBooking, $kSkorer]))
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        $kCand->refresh();
+        $konselingBooking->refresh();
+        $this->assertNotNull($kCand->step_skoring_at);
+        $this->assertTrue($kCand->isCompletedForDelivery());
+        $this->assertSame('selesai', $konselingBooking->status);
+
+        // 2. MNA (MMPI): skorer_editor -> 4 tahap (Skoring -> Editing -> Approval -> Kirim) tanpa Psikotes / Draft HPP
+        $mnaBooking = Booking::create([
+            'kategori' => 'psikotes',
+            'service_tier' => 'non_industri_khusus',
+            'service_package_key' => 'ucs_med_mmpi',
+            'service_package_name' => 'UCS-MED - MMPI (Online UCS MNA - Rp 50.000)',
+            'session_type' => 'online',
+            'tanggal_booking_dibuat' => now()->toDateString(),
+            'tanggal_dijadwalkan' => $testDate,
+            'status' => 'baru',
+            'billing_scheme' => 'I',
+            'delivery_mode' => 'softcopy',
+            'price' => 50000,
+        ]);
+        $mItem = BookingServiceItem::create([
+            'booking_id' => $mnaBooking->id,
+            'service_tier' => 'non_industri_khusus',
+            'service_package_key' => 'ucs_med_mmpi',
+            'service_package_name' => 'UCS-MED - MMPI (Online UCS MNA - Rp 50.000)',
+            'quantity' => 1,
+            'unit_price' => 50000,
+            'subtotal_price' => 50000,
+        ]);
+        $mCand = BookingCandidate::create([
+            'booking_id' => $mnaBooking->id,
+            'booking_service_item_id' => $mItem->id,
+            'candidate_name' => 'Peserta MNA MMPI',
+            'attendance_status' => 'pending',
+            'assigned_editor_id' => $this->staff->id,
+        ]);
+        BookingAssignee::create([
+            'booking_id' => $mnaBooking->id,
+            'role_type' => 'skorer_manual',
+            'user_id' => $this->staff->id,
+            'batch_completed_at' => now(),
+        ]);
+
+        $this->assertSame('skorer_editor', $mCand->workflowProfile());
+        $this->assertSame([
+            'psikolog' => false,
+            'tester' => false,
+            'skorer_manual' => true,
+            'skorer_software' => false,
+            'editor' => true,
+        ], $mnaBooking->activeRoleMatrix());
+
+        // Jalankan 4 tahap tanpa Psikotes & tanpa Draft HPP
+        $this->actingAs($this->staff)->post(route('psychotest-bookings.candidate.step', [$mnaBooking, $mCand]), ['step' => 'skoring'])->assertSessionHas('success');
+        $this->actingAs($this->staff)->post(route('psychotest-bookings.candidate.step', [$mnaBooking, $mCand]), ['step' => 'editing'])->assertSessionHas('success');
+        $this->actingAs($this->admin)->post(route('psychotest-bookings.candidate.step', [$mnaBooking, $mCand]), ['step' => 'approval'])->assertSessionHas('success');
+        $this->actingAs($this->admin)->post(route('psychotest-bookings.candidate.step', [$mnaBooking, $mCand]), ['step' => 'kirim'])->assertSessionHas('success');
+
+        $mCand->refresh();
+        $mnaBooking->refresh();
+        $this->assertNull($mCand->step_psikotes_at);
+        $this->assertNull($mCand->step_draft_hpp_at);
+        $this->assertNotNull($mCand->step_kirim_at);
+        $this->assertSame('selesai', $mnaBooking->status);
+
+        // 3. Non-Industri Short Online -> skorer_editor (tanpa Psikolog, Tester, Skorer Software)
+        $niShortOnline = Booking::create([
+            'kategori' => 'psikotes',
+            'service_tier' => 'non_industri_bakat_minat',
+            'service_package_key' => 'short_umum',
+            'service_package_name' => 'Short - Umum (Rp 625.000)',
+            'session_type' => 'online',
+            'tanggal_booking_dibuat' => now()->toDateString(),
+            'tanggal_dijadwalkan' => $testDate,
+            'status' => 'baru',
+            'billing_scheme' => 'v',
+            'delivery_mode' => 'softcopy',
+            'price' => 625000,
+        ]);
+        $this->assertSame([
+            'psikolog' => false,
+            'tester' => false,
+            'skorer_manual' => true,
+            'skorer_software' => false,
+            'editor' => true,
+        ], $niShortOnline->activeRoleMatrix());
+
+        // 4. Industri Online vs Offline: Skorer Software hanya aktif saat Offline (tatap_muka)
+        $indOnline = Booking::create([
+            'kategori' => 'psikotes',
+            'service_tier' => 'industri',
+            'service_package_key' => 'long_staf_umum',
+            'service_package_name' => 'Long - Staf - Umum (Rp 700.000)',
+            'session_type' => 'online',
+            'tanggal_booking_dibuat' => now()->toDateString(),
+            'tanggal_dijadwalkan' => $testDate,
+            'status' => 'baru',
+            'billing_scheme' => 'v',
+            'price' => 700000,
+        ]);
+        $this->assertFalse($indOnline->activeRoleMatrix()['skorer_software']);
+
+        $indOnline->update(['session_type' => 'tatap_muka']);
+        $this->assertTrue($indOnline->fresh()->activeRoleMatrix()['skorer_software']);
+    }
+
+    public function test_staff_can_toggle_draft_hpp_and_psikolog_is_strictly_read_only(): void
+    {
+        $booking = Booking::create([
+            'kategori' => 'psikotes',
+            'service_tier' => 'industri',
+            'service_package_key' => 'long_staf_umum',
+            'service_package_name' => 'Long - Staf - Umum (Rp 700.000)',
+            'session_type' => 'online',
+            'tanggal_booking_dibuat' => now()->toDateString(),
+            'tanggal_dijadwalkan' => now()->addDay()->toDateString(),
+            'status' => 'baru',
+            'billing_scheme' => 'v',
+            'delivery_mode' => 'softcopy',
+            'price' => 700000,
+        ]);
+        $cand = BookingCandidate::create([
+            'booking_id' => $booking->id,
+            'candidate_name' => 'Kandidat Industri Full',
+            'attendance_status' => 'hadir',
+            'assigned_psikolog_id' => $this->counselor->id,
+            'assigned_editor_id' => $this->staff->id,
+            'step_psikotes_at' => now(),
+            'step_skoring_at' => now(),
+        ]);
+
+        // Psikolog read-only: ditolak saat mencoba centang Draft HPP
+        $this->actingAs($this->psikologUser)
+            ->post(route('psychotest-bookings.candidate.step', [$booking, $cand]), ['step' => 'draft_hpp'])
+            ->assertSessionHas('error');
+        $this->assertNull($cand->fresh()->step_draft_hpp_at);
+
+        // Staff diizinkan mencentang Draft HPP setelah menerima draf dari Psikolog
+        $this->actingAs($this->staff)
+            ->post(route('psychotest-bookings.candidate.step', [$booking, $cand]), ['step' => 'draft_hpp'])
+            ->assertSessionHas('success');
+        $this->assertNotNull($cand->fresh()->step_draft_hpp_at);
+    }
+
+    public function test_monthly_fee_recap_groups_mna_and_konseling_psikotes_under_short_with_clear_logbook_labels(): void
+    {
+        $testDate = now()->startOfMonth()->addDays(4)->toDateString();
+        $monthKey = now()->format('Y-m');
+
+        // Booking MNA (Online) -> Skorer Manual + Editor, tarif fee = Short, logbook jelas menyebut MNA
+        $mnaBooking = Booking::create([
+            'pic_name' => 'Ibu Nana',
+            'kategori' => 'psikotes',
+            'service_tier' => 'non_industri_khusus',
+            'service_package_key' => 'ucs_med_mmpi',
+            'service_package_name' => 'UCS-MED - MMPI (Online UCS MNA - Rp 50.000)',
+            'session_type' => 'online',
+            'tanggal_booking_dibuat' => $testDate,
+            'tanggal_dijadwalkan' => $testDate,
+            'status' => 'baru',
+            'billing_scheme' => 'I',
+            'price' => 50000,
+        ]);
+        $mItem = BookingServiceItem::create([
+            'booking_id' => $mnaBooking->id,
+            'service_tier' => 'non_industri_khusus',
+            'service_package_key' => 'ucs_med_mmpi',
+            'service_package_name' => 'UCS-MED - MMPI (Online UCS MNA - Rp 50.000)',
+            'quantity' => 1,
+            'unit_price' => 50000,
+            'subtotal_price' => 50000,
+        ]);
+        BookingCandidate::create([
+            'booking_id' => $mnaBooking->id,
+            'booking_service_item_id' => $mItem->id,
+            'candidate_name' => 'Mahasiswa MNA A',
+            'attendance_status' => 'hadir',
+            'assigned_editor_id' => $this->staff->id,
+        ]);
+        BookingAssignee::create(['booking_id' => $mnaBooking->id, 'role_type' => 'skorer_manual', 'user_id' => $this->staff->id]);
+
+        // Booking Konseling Psikotes (SSCT - EPPS) -> Skorer Manual saja, tarif fee = Short, logbook jelas menyebut Konseling Psikotes
+        $kpBooking = Booking::create([
+            'kategori' => 'psikotes',
+            'service_tier' => 'non_industri_khusus',
+            'service_package_key' => 'konseling_ssct_epps',
+            'service_package_name' => 'Konseling Psikotes - SSCT - EPPS (Rp 75.000)',
+            'session_type' => 'online',
+            'tanggal_booking_dibuat' => $testDate,
+            'tanggal_dijadwalkan' => $testDate,
+            'status' => 'baru',
+            'billing_scheme' => 'v',
+            'price' => 75000,
+        ]);
+        $kpItem = BookingServiceItem::create([
+            'booking_id' => $kpBooking->id,
+            'service_tier' => 'non_industri_khusus',
+            'service_package_key' => 'konseling_ssct_epps',
+            'service_package_name' => 'Konseling Psikotes - SSCT - EPPS (Rp 75.000)',
+            'quantity' => 1,
+            'unit_price' => 75000,
+            'subtotal_price' => 75000,
+        ]);
+        BookingCandidate::create([
+            'booking_id' => $kpBooking->id,
+            'booking_service_item_id' => $kpItem->id,
+            'candidate_name' => 'Klien Konseling B',
+            'attendance_status' => 'hadir',
+        ]);
+        BookingAssignee::create(['booking_id' => $kpBooking->id, 'role_type' => 'skorer_manual', 'user_id' => $this->staff->id]);
+
+        $res = $this->actingAs($this->admin)
+            ->get(route('assignments.index', ['tab' => 'rekap_bulanan', 'month' => $monthKey]));
+
+        $res->assertStatus(200)
+            ->assertSee('3 (3 Short)') // 2 Skorer Manual (MNA + Konseling Psikotes) + 1 Editor (MNA)
+            ->assertSee('MNA — UCS-MED - MMPI')
+            ->assertSee('Konseling Psikotes (SSCT - EPPS)')
+            ->assertDontSee('Psikotes Khusus');
+    }
+
+    public function test_wave7_rules_tanpa_invoice_hardcopy_optional_resi_and_kilat_approval_gate(): void
+    {
+        $client = Client::create([
+            'name' => 'Ananda Tama Uji',
+            'jenis' => 'individu',
+            'phone' => '081234507777',
+            'status' => 'ongoing',
+        ]);
+
+        $form = ClientForm::create([
+            'client_id' => $client->id,
+            'form_type' => 'non_industri',
+            'ticket_number' => 'PSC-NIN-261209-W701',
+            'client_name' => 'Ananda Tama Uji',
+            'client_phone' => '081234507777',
+            'booking_status' => 'belum_dibooking',
+            'answers' => ['nama_lengkap' => 'Ananda Tama Uji'],
+        ]);
+
+        // 1. Skema '-' (Tanpa Invoice Finance): tetap tarif resmi Rp 625.000 & Belum Bayar (bukan Rp 0 / auto-Lunas)
+        $this->actingAs($this->admin)
+            ->post(route('psychotest-bookings.store'), [
+                'mode' => 'non_industri',
+                'tanggal_dijadwalkan' => now()->toDateString(),
+                'session_type' => 'online',
+                'billing_scheme' => '-',
+                'delivery_mode' => 'softcopy',
+                'items' => [
+                    ['service_tier' => 'non_industri_bakat_minat', 'service_package_key' => 'short_umum', 'quantity' => 1],
+                ],
+                'candidates' => [
+                    [
+                        'client_id' => $client->id,
+                        'client_form_id' => $form->id,
+                        'candidate_name' => 'Ananda Tama Uji',
+                        'service_item_index' => 0,
+                        'assigned_editor_id' => $this->staff->id,
+                    ],
+                ],
+                'skorer_manual_ids' => [$this->staff->id],
+            ])
+            ->assertRedirect();
+
+        $noInvBooking = Booking::where('client_id', $client->id)->where('billing_scheme', '-')->latest('id')->firstOrFail();
+        $this->assertEquals(625000.0, (float) $noInvBooking->price);
+        $this->assertEquals('menunggu_sesi_selesai', $noInvBooking->payment_workflow_status);
+        $this->assertNull($noInvBooking->paid_at);
+        $this->assertEquals('Tanpa Invoice Finance (-)', $noInvBooking->billing_scheme_label);
+
+        // Tampil di Detail Psikotes dengan tarif Rp 625.000, status Belum Bayar, & link PDF FRH untuk Admin/Staff
+        $this->actingAs($this->admin)
+            ->get(route('psychotest-bookings.show', $noInvBooking))
+            ->assertStatus(200)
+            ->assertSee('Rp 625.000')
+            ->assertSee('Tanpa Invoice Finance (-)')
+            ->assertSee('Belum Bayar')
+            ->assertSee('PDF FRH')
+            ->assertDontSee('Gratis / Deal Khusus');
+
+        // Rekap Bulanan tetap menghitung Rp 625.000 untuk skema '-'
+        $this->actingAs($this->admin)
+            ->get(route('psychotest-bookings.monthly-recap', ['month' => now()->format('Y-m'), 'scheme' => '-']))
+            ->assertStatus(200)
+            ->assertSee('Ananda Tama Uji')
+            ->assertSee('Rp 625.000')
+            ->assertSee('Belum Bayar');
+
+        // 2. Hardcopy Reguler (v) boleh dikirim sebelum Lunas + Nomor Resi opsional (diambil langsung)
+        $hcBooking = Booking::create([
+            'client_id' => $client->id,
+            'kategori' => 'psikotes',
+            'service_tier' => 'non_industri_bakat_minat',
+            'service_package_key' => 'long_umum',
+            'service_package_name' => 'Non-Industri Long (Umum) (1)',
+            'session_type' => 'tatap_muka',
+            'tanggal_booking_dibuat' => now()->toDateString(),
+            'tanggal_dijadwalkan' => now()->toDateString(),
+            'status' => 'baru',
+            'billing_scheme' => 'v',
+            'delivery_mode' => 'hardcopy',
+            'payment_workflow_status' => 'menunggu_sesi_selesai',
+            'price' => 750000,
+        ]);
+
+        $hcCand = BookingCandidate::create([
+            'booking_id' => $hcBooking->id,
+            'client_id' => $client->id,
+            'candidate_name' => 'Ananda Timi Hardcopy',
+            'attendance_status' => 'hadir',
+            'is_kilat' => true,
+            'assigned_psikolog_id' => $this->counselor->id,
+            'assigned_editor_id' => $this->staff->id,
+            'step_psikotes_at' => now(),
+            'step_skoring_at' => now(),
+            'step_draft_hpp_at' => now(),
+            'step_editing_at' => now(),
+        ]);
+
+        // 3. KILAT wajib Approval Kepala Editor dulu sebelum Tandai Kilat Terkirim
+        $this->actingAs($this->admin)
+            ->post(route('psychotest-bookings.candidate.kilat-sent', [$hcBooking, $hcCand]))
+            ->assertSessionHas('error');
+        $this->assertNull($hcCand->fresh()->kilat_sent_at);
+
+        // Setelah Approval selesai, Tandai Kilat Terkirim diizinkan
+        $hcCand->update(['step_approval_at' => now(), 'step_cetak_at' => now()]);
+        $this->actingAs($this->admin)
+            ->post(route('psychotest-bookings.candidate.kilat-sent', [$hcBooking, $hcCand]))
+            ->assertSessionHas('success');
+        $this->assertNotNull($hcCand->fresh()->kilat_sent_at);
+
+        // Hardcopy skema Reguler (v) yang belum Lunas tetap boleh Kirim tanpa Nomor Resi (cukup Tanggal Kirim/Ambil)
+        $this->actingAs($this->admin)
+            ->post(route('psychotest-bookings.candidate.step', [$hcBooking, $hcCand]), [
+                'step' => 'kirim',
+                'resi_date' => now()->toDateString(),
+                'resi_number' => '',
+            ])
+            ->assertSessionHas('success');
+
+        $hcCand->refresh();
+        $this->assertNotNull($hcCand->step_kirim_at);
+        $this->assertNotNull($hcCand->resi_date);
+        $this->assertNull($hcCand->resi_number);
+    }
+
+    public function test_live_e2e_nine_findings_fixes_are_locked(): void
+    {
+        Mail::fake();
+
+        // Poin #2 & #3: Submit formulir publik Non-Industri SAAT Staff sedang login di browser yang sama
+        $submitResp = $this->actingAs($this->staff)
+            ->post(route('public.client-form.non-industri.store'), [
+                'consent_agree' => 'Setuju',
+                'nama_lengkap' => 'Nadia Uji Live',
+                'jenis_kelamin' => 'Perempuan',
+                'tempat_lahir' => 'Surabaya',
+                'tanggal_lahir' => '2006-05-14',
+                'urutan_kelahiran' => 'Anak ke-1 dari 2 bersaudara',
+                'alamat_sekarang' => 'Jl. Citraland Surabaya No. 12',
+                'asal_kota' => 'Surabaya',
+                'phone' => '081234509988',
+                'email' => 'nadia.uji@example.com',
+                'agama' => 'Islam',
+                'suku_bangsa' => 'Jawa',
+                'pendidikan_terakhir' => 'SMA',
+                'riwayat_pendidikan_formal' => 'SMA Negeri 5 Surabaya',
+                'kelebihan_diri' => 'Disiplin dan tekun',
+                'kekurangan_diri' => 'Perfeksionis',
+                'cita_cita' => 'Psikolog Industri',
+            ]);
+
+        $submitResp->assertRedirect();
+
+        $form = ClientForm::where('client_name', 'Nadia Uji Live')->latest('id')->firstOrFail();
+        $client = Client::findOrFail($form->client_id);
+
+        // Poin #3: service_preference & counseling_type tidak boleh hardcoded 'offline'
+        $this->assertNull($form->service_preference);
+        $this->assertNull($client->counseling_type);
+
+        // Poin #2: Log aktivitas pendaftaran klien dari formulir publik wajib tercatat sebagai 'Formulir Publik', bukan akun Staff
+        $createdLog = UserActivityLog::where('action', 'client.created')
+            ->where('subject_id', $client->id)
+            ->latest('id')
+            ->firstOrFail();
+        $this->assertNull($createdLog->user_id);
+        $this->assertEquals('Formulir Publik', $createdLog->actor_name);
+        $this->assertEquals('client', $createdLog->actor_role);
+
+        // Poin #3: Halaman sukses publik tidak boleh menampilkan Preferensi Layanan: Offline
+        $successUrl = $submitResp->headers->get('Location');
+        $this->get($successUrl)
+            ->assertStatus(200)
+            ->assertSee('Nadia Uji Live')
+            ->assertDontSee('Preferensi Layanan');
+
+        // Poin #3 & #9: Email notifikasi menyembunyikan Preferensi Layanan & tombol CTA utama menuju Log Formulir Masuk
+        $mail = new IncomingClientFormMail($form->fresh(), $this->admin);
+        $renderedHtml = html_entity_decode($mail->render(), ENT_QUOTES, 'UTF-8');
+        $this->assertStringNotContainsString('Preferensi Layanan', $renderedHtml);
+        $this->assertStringContainsString('Buka Formulir di Portal UC PSC', $renderedHtml);
+        $this->assertStringContainsString('href="' . $mail->incomingLogUrl . '"', $renderedHtml);
+        $this->assertStringContainsString($mail->portalDetailUrl, $renderedHtml);
+
+        // Poin #3: Log Formulir Masuk menampilkan '-' (bukan 'Offline') untuk form tanpa preferensi
+        // & tombol + Jadwalkan Booking pada form Psikotes mengarah ke halaman pertama Layanan Psikotes (/layanan-psikotes)
+        $this->actingAs($this->admin)
+            ->get(route('incoming-forms.index', ['search' => $form->ticket_number]))
+            ->assertStatus(200)
+            ->assertSee($form->ticket_number)
+            ->assertViewHas('modalPayloads', function (array $payloads) use ($form) {
+                return ($payloads[$form->id]['booking_url'] ?? null) === route('bookings.psychotest');
+            })
+            ->assertDontSee('"service_preference":"Offline"');
+
+        // Buat Booking Non-Industri Short Online (tanpa Psikolog) terjadwal BESOK (agar muncul di Terbooking & Agenda Terdekat)
+        $tomorrowStr = now('Asia/Jakarta')->addDay()->toDateString();
+        $this->actingAs($this->admin)
+            ->post(route('psychotest-bookings.store'), [
+                'mode' => 'non_industri',
+                'tanggal_dijadwalkan' => $tomorrowStr,
+                'session_type' => 'online',
+                'billing_scheme' => '-',
+                'delivery_mode' => 'softcopy',
+                'items' => [
+                    ['service_tier' => 'non_industri_bakat_minat', 'service_package_key' => 'short_umum', 'quantity' => 1],
+                ],
+                'candidates' => [
+                    [
+                        'client_id' => $client->id,
+                        'client_form_id' => $form->id,
+                        'candidate_name' => 'Nadia Uji Live',
+                        'service_item_index' => 0,
+                        'assigned_editor_id' => $this->staff->id,
+                    ],
+                ],
+                'skorer_manual_ids' => [$this->staff->id],
+            ])
+            ->assertRedirect();
+
+        $booking = Booking::where('client_id', $client->id)->latest('id')->firstOrFail();
+
+        // Poin #1, #5, #7, #8: Cek Dashboard Admin
+        $dashResp = $this->actingAs($this->admin)->get(route('dashboard'));
+        $dashResp->assertStatus(200)
+            // Poin #1: Booking Non-Industri Short Online lengkap (Skorer + Editor, tanpa Psikolog) TIDAK masuk Menunggu Jadwal
+            ->assertViewHas('stats', function (array $stats) {
+                return ($stats['waiting_schedule_psikotes'] ?? -1) === 0
+                    && ($stats['booked_psikotes'] ?? 0) === 1;
+            })
+            // Poin #5: Chart.js non-animasi agar tidak meleset saat resize zoom
+            ->assertSee('animation: false', false)
+            // Poin #7: Agenda Terdekat untuk Psikotes tanpa jam spesifik berlabel 'Seharian'
+            ->assertSee('Seharian')
+            // Poin #8: Label KPI #7 ringkas 'Selesai (...)' agar tidak terpotong elipsis
+            ->assertSee('block truncate">Selesai (' . now('Asia/Jakarta')->locale('id')->isoFormat('MMM Y') . ')</span>', false)
+            ->assertDontSee('block truncate">Layanan Selesai (', false)
+            // Poin #2: Dashboard Log Aktivitas juga menampilkan 'Formulir Publik'
+            ->assertSee('Formulir Publik');
+
+        // Poin #4: Visual Sequential Gate Lock di halaman Detail Psikotes sebelum tahap prasyarat selesai
+        $this->actingAs($this->admin)
+            ->get(route('psychotest-bookings.show', $booking))
+            ->assertStatus(200)
+            ->assertSee('cursor-not-allowed')
+            ->assertSee('Tahap Editing wajib diselesaikan terlebih dahulu sebelum Approval.')
+            ->assertSee('Tahap Approval Admin wajib diselesaikan terlebih dahulu sebelum Kirim.');
+
+        // Poin #6: Rekap Fee Bulanan tidak menduplikasi nama klien individu atau '(1) (1)'
+        $monthKey = now('Asia/Jakarta')->addDay()->format('Y-m');
+        $feeResp = $this->actingAs($this->admin)
+            ->get(route('assignments.index', ['tab' => 'rekap_bulanan', 'month' => $monthKey]));
+        $feeResp->assertStatus(200)
+            ->assertSee('Nadia Uji Live')
+            ->assertDontSee('Nadia Uji Live — Nadia Uji Live')
+            ->assertDontSee('(1) (1)');
+
+        // Poin #6: Rekap Bulanan menghilangkan angka '(1)' berulang sebelum '1/1 hadir'
+        $this->actingAs($this->admin)
+            ->get(route('psychotest-bookings.monthly-recap', ['month' => $monthKey]))
+            ->assertStatus(200)
+            ->assertSee('· 1/1 hadir')
+            ->assertDontSee('(1) (1/1 hadir)');
     }
 }

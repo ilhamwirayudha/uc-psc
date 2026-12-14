@@ -14,7 +14,6 @@
         $parts = [];
         if (($counts['long'] ?? 0) > 0) $parts[] = $counts['long'] . ' Long';
         if (($counts['short'] ?? 0) > 0) $parts[] = $counts['short'] . ' Short';
-        if (($counts['khusus'] ?? 0) > 0) $parts[] = $counts['khusus'] . ' Khusus';
         return implode(' · ', $parts);
     };
 @endphp
@@ -103,7 +102,7 @@
                         <th class="px-6 py-3.5 text-left font-semibold">Nama Psikolog</th>
                         <th class="px-6 py-3.5 text-left font-semibold">Konseling Aktif</th>
                         <th class="px-6 py-3.5 text-left font-semibold">Kandidat Psikotes Aktif</th>
-                        <th class="px-6 py-3.5 text-left font-semibold">Prioritas KILAT</th>
+                        <th class="px-6 py-3.5 text-left font-semibold">Kilat</th>
                         <th class="px-6 py-3.5 text-left font-semibold">Terlambat SLA</th>
                         <th class="px-6 py-3.5 text-right font-semibold">Total Tugas</th>
                     </tr>
@@ -127,10 +126,14 @@
                                         @if($item['psychotest_candidates']->isNotEmpty())
                                             <div class="space-y-2">
                                                 @foreach($item['psychotest_candidates'] as $cand)
+                                                    @php
+                                                        $candOwnerName = $cand->booking?->company?->name ?? $cand->booking?->client?->name ?? '-';
+                                                        $candShowOwner = $candOwnerName !== '-' && mb_strtolower(trim((string) $cand->candidate_name)) !== mb_strtolower(trim((string) $candOwnerName));
+                                                    @endphp
                                                     <div class="p-3 bg-white rounded-lg border border-slate-200 flex flex-wrap items-center justify-between gap-3">
                                                         <div>
                                                             <a href="{{ route('psychotest-bookings.show', $cand->booking_id) }}" class="text-xs font-medium text-black hover:text-purple-deep">
-                                                                {{ $cand->candidate_name }}{{ $cand->is_kilat ? ' [KILAT]' : '' }} — {{ $cand->booking?->company?->name ?? $cand->booking?->client?->name ?? '-' }}
+                                                                {{ $cand->candidate_name }}{{ $cand->is_kilat ? ' [Kilat]' : '' }}{{ $candShowOwner ? ' — ' . $candOwnerName : '' }}
                                                             </a>
                                                             <p class="text-[11px] font-medium text-slate-500">
                                                                 Tanggal Tes: {{ $cand->booking?->tanggal_dijadwalkan ? $cand->booking->tanggal_dijadwalkan->format('d/m/Y') : '-' }} ·
@@ -202,7 +205,7 @@
                         <th class="px-6 py-3.5 text-left font-semibold">Nama Staff</th>
                         <th class="px-6 py-3.5 text-left font-semibold">Tugas Batch (Tester / Skorer)</th>
                         <th class="px-6 py-3.5 text-left font-semibold">Tugas Editor (Kandidat)</th>
-                        <th class="px-6 py-3.5 text-left font-semibold">Prioritas KILAT</th>
+                        <th class="px-6 py-3.5 text-left font-semibold">Kilat</th>
                         <th class="px-6 py-3.5 text-right font-semibold">Total Tugas Aktif</th>
                     </tr>
                 </thead>
@@ -251,10 +254,14 @@
                                         @if($item['editor_candidates']->isNotEmpty())
                                             <div class="space-y-2">
                                                 @foreach($item['editor_candidates'] as $ec)
+                                                    @php
+                                                        $ecOwnerName = $ec->booking?->company?->name ?? $ec->booking?->client?->name ?? '-';
+                                                        $ecShowOwner = $ecOwnerName !== '-' && mb_strtolower(trim((string) $ec->candidate_name)) !== mb_strtolower(trim((string) $ecOwnerName));
+                                                    @endphp
                                                     <div class="p-3 bg-white rounded-lg border border-slate-200 flex flex-wrap items-center justify-between gap-3">
                                                         <div>
                                                             <a href="{{ route('psychotest-bookings.show', $ec->booking_id) }}" class="text-xs font-medium text-black hover:text-purple-deep">
-                                                                Editor: {{ $ec->candidate_name }}{{ $ec->is_kilat ? ' [KILAT]' : '' }} — {{ $ec->booking?->company?->name ?? $ec->booking?->client?->name ?? '-' }}
+                                                                Editor: {{ $ec->candidate_name }}{{ $ec->is_kilat ? ' [Kilat]' : '' }}{{ $ecShowOwner ? ' — ' . $ecOwnerName : '' }}
                                                             </a>
                                                             <p class="text-[11px] font-medium text-slate-500">
                                                                 Deadline Klien: {{ $ec->client_deadline_date ? $ec->client_deadline_date->format('d/m/Y') : '-' }}
@@ -330,10 +337,10 @@
                                                 <div class="p-3 bg-white rounded-lg border border-slate-200 flex flex-wrap items-center justify-between gap-3">
                                                     <div>
                                                         <a href="{{ route('psychotest-bookings.show', $det['booking_id']) }}" class="text-xs font-medium text-black hover:text-purple-deep">
-                                                            {{ $det['role'] }} — {{ $det['subject'] }}{{ $det['is_kilat'] ? ' [KILAT]' : '' }}
+                                                            {{ $det['role'] }} — {{ $det['subject'] }}{{ $det['is_kilat'] ? ' [Kilat]' : '' }}
                                                         </a>
                                                         <p class="text-[11px] font-medium text-slate-500">
-                                                            Tanggal Tes: {{ $det['date'] }} · Format: {{ $det['format_summary'] }}
+                                                            Tanggal Tes: {{ $det['date'] }} · Tarif Fee: {{ $det['format_summary'] }}@if(!empty($det['package_label'])) · Jenis: {{ $det['package_label'] }}@endif
                                                         </p>
                                                     </div>
                                                     <a href="{{ route('psychotest-bookings.show', $det['booking_id']) }}"
@@ -371,8 +378,7 @@
                             <th class="px-4 py-3.5 text-center font-semibold">Sesi Konseling</th>
                             <th class="px-4 py-3.5 text-center font-semibold">Psikotes Long</th>
                             <th class="px-4 py-3.5 text-center font-semibold">Psikotes Short</th>
-                            <th class="px-4 py-3.5 text-center font-semibold">Psikotes Khusus</th>
-                            <th class="px-4 py-3.5 text-center font-semibold">KILAT</th>
+                            <th class="px-4 py-3.5 text-center font-semibold">Kilat</th>
                             <th class="px-5 py-3.5 text-right font-semibold">Total Penanganan</th>
                         </tr>
                     </thead>
@@ -383,12 +389,11 @@
                                 <td class="px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap text-center">{{ $prow['counseling_count'] }}</td>
                                 <td class="px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap text-center">{{ $prow['long'] }}</td>
                                 <td class="px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap text-center">{{ $prow['short'] }}</td>
-                                <td class="px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap text-center">{{ $prow['khusus'] }}</td>
                                 <td class="px-4 py-3.5 text-black text-[13px] font-medium whitespace-nowrap text-center">{{ $prow['kilat'] }}</td>
                                 <td class="px-5 py-3.5 text-black text-[13px] font-medium whitespace-nowrap text-right">{{ $prow['grand_total'] }}</td>
                             </tr>
                         @empty
-                            <tr><td colspan="7" class="px-6 py-10 text-center text-slate-400 text-[13px] font-medium">Belum ada Psikolog aktif.</td></tr>
+                            <tr><td colspan="6" class="px-6 py-10 text-center text-slate-400 text-[13px] font-medium">Belum ada Psikolog aktif.</td></tr>
                         @endforelse
                     </tbody>
                 </table>
